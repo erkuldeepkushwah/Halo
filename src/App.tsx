@@ -5,6 +5,7 @@ import { LobbyStage } from './components/LobbyStage';
 import { PromoStrip } from './components/PromoStrip';
 import { TopBar } from './components/TopBar';
 import { MiniGameModal } from './components/games/MiniGameModal';
+import { DragonVsTigerRoom } from './components/games/dragonTiger/DragonVsTigerRoom';
 import { BonusPotModal } from './components/modals/BonusPotModal';
 import { DailyBonusCardModal } from './components/modals/DailyBonusCardModal';
 import { FreeGiftPackModal } from './components/modals/FreeGiftPackModal';
@@ -476,8 +477,21 @@ export default function App() {
           />
         )}
 
-      {/* Playable Mini-Game Modal */}
-      {activeGame && (
+      {/* Full-Screen Dragon VS Tiger Room */}
+      {activeGame && activeGame.id === 'dragon-tiger' && (
+        <DragonVsTigerRoom
+          player={player}
+          onExit={() => setActiveGame(null)}
+          onAdjustBalance={handleAdjustBalance}
+          onOpenLobbyModal={setActiveModal}
+          onToggleSound={() =>
+            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+        />
+      )}
+
+      {/* Playable Mini-Game Modal for all other games */}
+      {activeGame && activeGame.id !== 'dragon-tiger' && (
         <MiniGameModal
           game={activeGame}
           balance={player.balance}
