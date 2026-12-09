@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  List,
-  MessageCircle,
-  Settings,
-  TrendingUp,
-  Users,
-  Volume2,
-} from 'lucide-react';
+import { MessageCircle, TrendingUp, Users, Volume2 } from 'lucide-react';
 import { TICKER_ANNOUNCEMENTS } from '../../../data/lobbyData';
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
@@ -37,8 +30,10 @@ interface PlacedChip {
   id: string;
   zone: BetZone;
   value: number;
-  x: number; // % 12..88
-  y: number; // % 18..76
+  x: number; // % inside middle playfield
+  y: number; // % inside middle playfield
+  fromX: number; // px origin offset for smooth fly-in
+  fromY: number; // px origin offset for smooth fly-in
 }
 
 interface DragonVsTigerRoomProps {
@@ -49,40 +44,73 @@ interface DragonVsTigerRoomProps {
   onToggleSound: () => void;
 }
 
-const CardFace: React.FC<{ card: PlayingCard | null; revealed: boolean }> = ({
-  card,
-  revealed,
-}) => {
-  if (!revealed || !card) {
-    return (
-      <img
-        src="/assets/sprites/dvt/card_back.png"
-        alt="Card back"
-        referrerPolicy="no-referrer"
-        className="w-[56px] h-[72px] rounded-[6px] object-cover shadow-[0_4px_12px_rgba(0,0,0,0.7)] border border-amber-200/70"
-      />
-    );
+function createStarterBoardChips(): PlacedChip[] {
+  const starters: PlacedChip[] = [];
+  const tieVals = [1, 5, 10, 20, 50, 100];
+  const sideVals = [10, 20, 50, 100, 100, 500, 2000];
+
+  for (let i = 0; i < 6; i += 1) {
+    starters.push({
+      id: `init-tie-${i}`,
+      zone: 'Tie',
+      value: tieVals[i % tieVals.length],
+      x: 24 + Math.random() * 52,
+      y: 26 + Math.random() * 48,
+      fromX: 0,
+      fromY: 0,
+    });
   }
-  return (
-    <div className="w-[56px] h-[72px] rounded-[6px] bg-white border border-slate-300 shadow-[0_4px_14px_rgba(0,0,0,0.75)] flex flex-col justify-between p-1 relative overflow-hidden">
-      <div
-        className={`leading-none font-black text-[18px] ${
-          card.isRed ? 'text-[#d91a1a]' : 'text-[#151824]'
-        }`}
-      >
-        <div>{card.label}</div>
-        <div className="text-[14px] -mt-0.5">{card.suit}</div>
-      </div>
-      <div
-        className={`self-end text-[28px] leading-none -mt-3 mr-0.5 ${
-          card.isRed ? 'text-[#d91a1a]' : 'text-[#151824]'
-        }`}
-      >
-        {card.suit}
-      </div>
+  for (let i = 0; i < 9; i += 1) {
+    starters.push({
+      id: `init-d-${i}`,
+      zone: 'D',
+      value: sideVals[i % sideVals.length],
+      x: 18 + Math.random() * 64,
+      y: 16 + Math.random() * 68,
+      fromX: 0,
+      fromY: 0,
+    });
+    starters.push({
+      id: `init-t-${i}`,
+      zone: 'T',
+      value: sideVals[(i + 2) % sideVals.length],
+      x: 18 + Math.random() * 64,
+      y: 16 + Math.random() * 68,
+      fromX: 0,
+      fromY: 0,
+    });
+  }
+  return starters;
+}
+
+const RevealedCard: React.FC<{ card: PlayingCard; isWinner: boolean }> = ({
+  card,
+  isWinner,
+}) => (
+  <div
+    className={`w-full h-full rounded-[5px] bg-gradient-to-b from-white to-[#f2f4f8] border border-slate-300 shadow-[0_4px_14px_rgba(0,0,0,0.8)] flex flex-col justify-between p-1 relative overflow-hidden transition-transform duration-300 ${
+      isWinner
+        ? 'scale-105 ring-[3px] ring-[#ffe873] shadow-[0_0_24px_rgba(255,232,115,0.95)]'
+        : ''
+    }`}
+  >
+    <div
+      className={`leading-none font-black text-[15px] sm:text-[17px] ${
+        card.isRed ? 'text-[#d91a1a]' : 'text-[#151824]'
+      }`}
+    >
+      <div>{card.label}</div>
+      <div className="text-[12px] sm:text-[14px] -mt-0.5">{card.suit}</div>
     </div>
-  );
-};
+    <div
+      className={`self-end text-[24px] sm:text-[28px] leading-none -mt-3 mr-0.5 ${
+        card.isRed ? 'text-[#d91a1a]' : 'text-[#151824]'
+      }`}
+    >
+      {card.suit}
+    </div>
+  </div>
+);
 
 export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   player,
@@ -94,7 +122,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   const [phase, setPhase] = useState<RoundPhase>('betting');
   const [timer, setTimer] = useState<number>(13);
   const [showStartBanner, setShowStartBanner] = useState<boolean>(true);
-  const [period, setPeriod] = useState<number>(202612093204);
+  const [period, setPeriod] = useState<number>(202612093205);
   const [history, setHistory] = useState<DvtOutcome[]>(INITIAL_DVT_HISTORY);
 
   // Betting state
@@ -107,11 +135,11 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     T: 0,
   });
   const [tablePools, setTablePools] = useState<Record<BetZone, number>>({
-    Tie: 162,
-    D: 4250,
-    T: 4890,
+    Tie: 591,
+    D: 18450,
+    T: 21320,
   });
-  const [boardChips, setBoardChips] = useState<PlacedChip[]>([]);
+  const [boardChips, setBoardChips] = useState<PlacedChip[]>(() => createStarterBoardChips());
 
   // Showdown cards & result
   const [dragonCard, setDragonCard] = useState<PlayingCard | null>(null);
@@ -165,8 +193,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
   // Dismiss initial Start Betting plaque & VIP entry banner cleanly
   useEffect(() => {
-    const t1 = setTimeout(() => setShowStartBanner(false), 1600);
-    const t2 = setTimeout(() => setVipBanner(null), 4500);
+    const t1 = setTimeout(() => setShowStartBanner(false), 1700);
+    const t2 = setTimeout(() => setVipBanner(null), 4200);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -189,34 +217,48 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     return () => clearInterval(iv);
   }, []);
 
-  // Simulated table bot chip tossing during Betting phase
+  // Simulated table bot chip tossing during Betting phase (builds authentic dense chip mounds)
   useEffect(() => {
     if (phase !== 'betting') return;
-    const botPoolChips = [1, 5, 10, 20, 50, 100, 500, 2000];
+    const tieBotChips = [1, 5, 10, 20, 50, 100];
+    const sideBotChips = [10, 20, 50, 100, 100, 500, 500, 2000, 5000];
+    const origins = [
+      { x: -135, y: -35 },
+      { x: -135, y: 20 },
+      { x: -135, y: 75 },
+      { x: 135, y: -35 },
+      { x: 135, y: 20 },
+      { x: 135, y: 75 },
+      { x: 65, y: 155 }, // bottom crowd
+    ];
+
     const iv = setInterval(() => {
       const batch: PlacedChip[] = [];
       let tieAdd = 0;
       let dAdd = 0;
       let tAdd = 0;
 
-      for (let k = 0; k < 3; k += 1) {
+      for (let k = 0; k < 4; k += 1) {
         const roll = Math.random();
-        const zone: BetZone = roll < 0.14 ? 'Tie' : roll < 0.57 ? 'D' : 'T';
+        const zone: BetZone = roll < 0.16 ? 'Tie' : roll < 0.58 ? 'D' : 'T';
         const val =
           zone === 'Tie'
-            ? [1, 5, 10, 20, 50, 100][Math.floor(Math.random() * 6)]
-            : botPoolChips[Math.floor(Math.random() * botPoolChips.length)];
+            ? tieBotChips[Math.floor(Math.random() * tieBotChips.length)]
+            : sideBotChips[Math.floor(Math.random() * sideBotChips.length)];
 
         if (zone === 'Tie') tieAdd += val;
         else if (zone === 'D') dAdd += val;
         else tAdd += val;
 
+        const orig = origins[Math.floor(Math.random() * origins.length)];
         batch.push({
-          id: `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id: `c-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
           zone,
           value: val,
-          x: zone === 'Tie' ? 24 + Math.random() * 52 : 18 + Math.random() * 64,
-          y: zone === 'Tie' ? 22 + Math.random() * 48 : 16 + Math.random() * 62,
+          x: zone === 'Tie' ? 25 + Math.random() * 50 : 18 + Math.random() * 64,
+          y: zone === 'Tie' ? 24 + Math.random() * 52 : 16 + Math.random() * 68,
+          fromX: orig.x,
+          fromY: orig.y,
         });
       }
 
@@ -225,8 +267,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         D: prev.D + dAdd,
         T: prev.T + tAdd,
       }));
-      setBoardChips((prev) => [...prev.slice(-72), ...batch]);
-    }, 420);
+      setBoardChips((prev) => [...prev.slice(-94), ...batch]);
+    }, 340);
 
     return () => clearInterval(iv);
   }, [phase]);
@@ -239,14 +281,12 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
         const curr = phaseRef.current;
         if (curr === 'betting') {
-          // Transition to Stop Betting
           setPhase('stop');
           soundFX.playClick();
           return 1;
         }
 
         if (curr === 'stop') {
-          // Transition to Showdown & Deal Cards
           setPhase('showdown');
           const dCard = drawRandomCard();
           const tCard = drawRandomCard();
@@ -268,7 +308,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             setRevealTiger(true);
             setRoundWinner(winner);
 
-            // Settle player bets
             const bets = myBetsRef.current;
             const totalStaked = bets.D + bets.T + bets.Tie;
             let payout = 0;
@@ -294,7 +333,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               setLastRoundBets({ ...bets });
             }
 
-            // Show authentic floating win amounts on seats
             setSeatWins({
               'seat-1': 560,
               'seat-2': 5800,
@@ -307,7 +345,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         }
 
         if (curr === 'showdown') {
-          // Push outcome into history & move to Waiting
           setPhase('waiting');
           setRoundWinner((w) => {
             if (w) {
@@ -331,7 +368,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         setRoundWinner(null);
         setSeatWins({});
         setShowStartBanner(true);
-        setTimeout(() => setShowStartBanner(false), 1500);
+        setTimeout(() => setShowStartBanner(false), 1600);
         return 14;
       });
     }, 1000);
@@ -361,13 +398,15 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     setMyBets((prev) => ({ ...prev, [zone]: prev[zone] + selectedChip }));
     setTablePools((prev) => ({ ...prev, [zone]: prev[zone] + selectedChip }));
     setBoardChips((prev) => [
-      ...prev.slice(-76),
+      ...prev.slice(-96),
       {
         id: `me-${Date.now()}-${Math.random()}`,
         zone,
         value: selectedChip,
         x: zone === 'Tie' ? 28 + Math.random() * 44 : 20 + Math.random() * 60,
-        y: zone === 'Tie' ? 22 + Math.random() * 44 : 18 + Math.random() * 56,
+        y: zone === 'Tie' ? 24 + Math.random() * 48 : 18 + Math.random() * 60,
+        fromX: zone === 'D' ? 30 : zone === 'T' ? -30 : 0,
+        fromY: 165,
       },
     ]);
   };
@@ -400,6 +439,22 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       D: prev.D + lastRoundBets.D,
       T: prev.T + lastRoundBets.T,
     }));
+
+    const rebetChips: PlacedChip[] = [];
+    (['Tie', 'D', 'T'] as BetZone[]).forEach((z) => {
+      if (lastRoundBets[z] > 0) {
+        rebetChips.push({
+          id: `rb-${z}-${Date.now()}-${Math.random()}`,
+          zone: z,
+          value: selectedChip,
+          x: z === 'Tie' ? 35 + Math.random() * 30 : 25 + Math.random() * 50,
+          y: 30 + Math.random() * 40,
+          fromX: 80,
+          fromY: 170,
+        });
+      }
+    });
+    setBoardChips((prev) => [...prev.slice(-94), ...rebetChips]);
     flashRoomToast(`Rebet ₹${needed} placed!`);
   };
 
@@ -410,112 +465,86 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 bg-[#0d0d1c] flex items-center justify-center sm:py-3">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-amber-400/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#1f1c42] overflow-hidden flex flex-col select-none">
+      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-amber-400/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#251f47] overflow-hidden flex flex-col select-none">
         {/* ================= TOP MOONLIT SKY + DRAGON VS TIGER ARENA ================= */}
-        <div
-          className="relative shrink-0 h-[196px] bg-cover bg-center border-b-2 border-[#3a2842]"
-          style={{
-            backgroundImage: 'url(/assets/sprites/dvt/arena_sky.jpg)',
-          }}
-        >
-          {/* Top Bar Controls over Sky */}
-          <div className="relative z-20 flex items-start justify-between px-3 pt-2.5">
-            {/* Hamburger Menu */}
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                setSubModal('menu');
-              }}
-              aria-label="Game menu"
-              className="w-10 h-10 rounded-full bg-black/45 border border-white/25 text-white flex items-center justify-center active:scale-90 transition cursor-pointer"
-            >
-              <List className="w-5 h-5" />
-            </button>
+        <div className="relative shrink-0 w-full aspect-[1080/610] max-h-[228px] overflow-hidden border-b-2 border-[#4d2724]">
+          <img
+            src="/assets/sprites/dvt/arena_sky.jpg"
+            alt="Dragon vs Tiger Arena"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-fill pointer-events-none"
+          />
 
-            {/* Tiger King Center Plaque */}
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                setSubModal('tiger_king');
-              }}
-              className="px-4 py-1 rounded-lg bg-gradient-to-b from-[#4a301e]/95 to-[#2b1a10]/95 border border-amber-400/60 shadow-[0_3px_10px_rgba(0,0,0,0.6)] text-center active:scale-95 transition cursor-pointer"
-            >
-              <div className="text-[11px] font-bold text-[#ffdca2] leading-tight">Tiger King</div>
-              <div className="text-[12px] font-black text-[#ffe46b] leading-tight">Get ₹10,000</div>
-            </button>
+          {/* Exact Hit-Target Overlays Matching Crisp Painted Top Bar Controls */}
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playClick();
+              setSubModal('menu');
+            }}
+            aria-label="Game menu"
+            className="absolute left-[2.2%] top-[5.5%] w-[11%] h-[19.5%] rounded-full active:scale-90 active:bg-white/15 transition cursor-pointer z-20"
+          />
 
-            {/* Right: Bonus Pot + Add Cash */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.playClick();
-                  onOpenLobbyModal('bonus_pot');
-                }}
-                className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
-              >
-                <img
-                  src="/assets/sprites/promo_bonus.png"
-                  alt="Bonus Pot"
-                  referrerPolicy="no-referrer"
-                  className="w-10 h-10 rounded-full object-cover"
-                />
-                <span className="absolute -top-1 -right-2 px-1 py-[0.5px] rounded bg-gradient-to-b from-[#ff9824] to-[#d95300] border border-amber-200 text-[8.5px] font-black text-white tabular-nums">
-                  ₹{player.bonusPotAvailable.toFixed(2)}
-                </span>
-                <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000]">
-                  Bonus
-                </span>
-              </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playClick();
+              setSubModal('tiger_king');
+            }}
+            aria-label="Tiger King Get 10000"
+            className="absolute left-[38.8%] top-[4.5%] w-[25%] h-[17.5%] rounded-lg active:scale-95 active:bg-amber-300/15 transition cursor-pointer z-20"
+          />
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.playClick();
-                  onOpenLobbyModal('add_cash');
-                }}
-                className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
-              >
-                <img
-                  src="/assets/sprites/dvt/add_cash_coin.png"
-                  alt="Add Cash"
-                  referrerPolicy="no-referrer"
-                  className="w-10 h-10 rounded-full object-cover"
-                />
-                <span className="notif-ring absolute top-0 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
-                <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000] whitespace-nowrap">
-                  Add Cash
-                </span>
-              </button>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playClick();
+              onOpenLobbyModal('bonus_pot');
+            }}
+            aria-label="Open Bonus Pot"
+            className="absolute left-[68%] top-[2.5%] w-[15%] h-[23%] active:scale-90 transition cursor-pointer z-20"
+          >
+            {/* Dynamic live Bonus Pot badge seamlessly over painted ₹0.25 pill */}
+            <span className="absolute top-[2%] right-[-10%] px-1.5 py-[1px] rounded-full bg-gradient-to-b from-[#ff7a18] to-[#d93d00] border border-amber-200/70 text-[9px] font-black text-white tabular-nums shadow">
+              ₹{player.bonusPotAvailable.toFixed(2)}
+            </span>
+          </button>
 
-          {/* Live Ticker Strip over Sky */}
-          <div className="relative z-10 px-10 mt-5">
-            <div className="h-[20px] rounded-full bg-black/55 border border-white/10 flex items-center overflow-hidden px-2">
-              <Volume2 className="w-3 h-3 text-sky-300 shrink-0 mr-1.5" />
-              <div className="overflow-hidden flex-1">
-                <div className="animate-marquee text-[10.5px] font-semibold">
-                  {[...TICKER_ANNOUNCEMENTS, ...TICKER_ANNOUNCEMENTS].map((item, idx) => (
-                    <span key={idx} className="inline-flex items-center mr-8">
-                      <span className="text-[#8ae3ff] font-bold">{item.vip}</span>
-                      <span className="mx-1 text-white/90">Won</span>
-                      <span className="text-[#ffd23f] font-extrabold">{item.amount}</span>
-                      <span className="mx-1 text-white/90">in</span>
-                      <span className="text-[#ff5947] font-bold">{item.game}</span>
-                    </span>
-                  ))}
-                </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playClick();
+              onOpenLobbyModal('add_cash');
+            }}
+            aria-label="Add Cash"
+            className="absolute left-[86.5%] top-[4.5%] w-[12%] h-[22%] rounded-full active:scale-90 active:bg-amber-300/15 transition cursor-pointer z-20"
+          >
+            <span className="notif-ring absolute top-[6%] right-[8%] w-2 h-2 rounded-full bg-red-500 border border-white" />
+          </button>
+
+          {/* Live Winner Marquee Cleanly Covering Static Ticker Strip */}
+          <div className="absolute left-[23%] right-[19%] top-[53.2%] h-[11.2%] rounded-[4px] bg-[#04070e] border border-white/10 flex items-center overflow-hidden px-1.5 z-10">
+            <Volume2 className="w-3 h-3 text-sky-300 shrink-0 mr-1" />
+            <div className="overflow-hidden flex-1">
+              <div className="animate-marquee text-[10px] font-bold leading-none">
+                {[...TICKER_ANNOUNCEMENTS, ...TICKER_ANNOUNCEMENTS].map((item, idx) => (
+                  <span key={idx} className="inline-flex items-center mr-7">
+                    <span className="text-[#8ae3ff] font-bold">{item.vip}</span>
+                    <span className="mx-1 text-white/95">Won</span>
+                    <span className="text-[#ffd23f] font-extrabold">{item.amount}</span>
+                    <span className="mx-1 text-white/95">in</span>
+                    <span className="text-[#ff5947] font-bold">{item.game}</span>
+                  </span>
+                ))}
               </div>
             </div>
           </div>
 
           {/* VIP Entry Greeting Toast */}
           {vipBanner && (
-            <div className="pointer-events-none absolute right-0 top-[56px] z-30 flex items-center gap-2 rounded-l-full bg-gradient-to-r from-[#5e2214]/95 to-[#3d130a]/95 border border-amber-400/50 pl-1.5 pr-3 py-1 shadow-lg">
-              <div className="relative w-9 h-9 rounded-full border-2 border-purple-300 shrink-0">
+            <div className="pointer-events-none absolute right-0 top-[29%] z-30 flex items-center gap-2 rounded-l-full bg-gradient-to-r from-[#5e2214]/95 to-[#3d130a]/95 border border-amber-400/50 pl-1.5 pr-3 py-1 shadow-lg">
+              <div className="relative w-8 h-8 rounded-full border-2 border-purple-300 shrink-0">
                 <img
                   src="/assets/sprites/dvt/seat_4.png"
                   alt={vipBanner.name}
@@ -527,47 +556,43 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 </span>
               </div>
               <div className="leading-tight">
-                <div className="text-[10px] font-bold text-amber-200">
+                <div className="text-[9.5px] font-bold text-amber-200">
                   VIP{vipBanner.vip} {vipBanner.name}
                 </div>
-                <div className="text-[10px] font-semibold text-amber-300/95">
+                <div className="text-[9.5px] font-semibold text-amber-300/95">
                   I'm here,hello everyone.
                 </div>
               </div>
             </div>
           )}
 
-          {/* Two Card Slots Flanking VS Emblem */}
-          <div className="absolute bottom-2 inset-x-0 z-20 flex items-center justify-center gap-9 pointer-events-none">
-            <div
-              className={`transition-transform duration-300 ${
-                roundWinner === 'D'
-                  ? 'scale-110 ring-[3px] ring-[#ffe873] shadow-[0_0_22px_rgba(255,232,115,0.95)] rounded-[6px]'
-                  : ''
-              }`}
-            >
-              <CardFace card={dragonCard} revealed={revealDragon} />
-            </div>
-            <div
-              className={`transition-transform duration-300 ${
-                roundWinner === 'T'
-                  ? 'scale-110 ring-[3px] ring-[#ffe873] shadow-[0_0_22px_rgba(255,232,115,0.95)] rounded-[6px]'
-                  : ''
-              }`}
-            >
-              <CardFace card={tigerCard} revealed={revealTiger} />
-            </div>
+          {/* Exact Card Reveal Overlays Aligned Directly Over Baked Card Backs */}
+          <div className="pointer-events-none absolute left-[28.1%] top-[63.5%] w-[14.6%] h-[33%] z-20">
+            {revealDragon && dragonCard && (
+              <RevealedCard card={dragonCard} isWinner={roundWinner === 'D'} />
+            )}
+          </div>
+          <div className="pointer-events-none absolute left-[59.4%] top-[63.5%] w-[14.6%] h-[33%] z-20">
+            {revealTiger && tigerCard && (
+              <RevealedCard card={tigerCard} isWinner={roundWinner === 'T'} />
+            )}
           </div>
         </div>
 
-        {/* ================= STATUS & RECENT ROAD BAR ================= */}
-        <div className="relative shrink-0 bg-gradient-to-b from-[#171636] to-[#1e1b40] px-2 pt-1.5 pb-2 border-b border-indigo-400/20">
-          {/* Hanging yellow temple lanterns on far left & right edges */}
-          <span className="pointer-events-none absolute left-0 top-1 w-2.5 h-8 rounded-r-full bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-600 shadow-[0_0_12px_#ffb703]" />
-          <span className="pointer-events-none absolute right-0 top-1 w-2.5 h-8 rounded-l-full bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-600 shadow-[0_0_12px_#ffb703]" />
+        {/* ================= STATUS & RECENT ROAD BAR WITH TEMPLE LANTERNS ================= */}
+        <div className="relative shrink-0 bg-gradient-to-b from-[#1a1839] to-[#231e44] px-3 pt-1 pb-2 border-b border-[#4d355e]">
+          {/* Left & Right Wooden Pillar Caps + Hanging Glowing Yellow Lanterns */}
+          <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-[13px] bg-gradient-to-r from-[#5c2529] to-[#3a161a] flex flex-col items-center pt-1">
+            <span className="w-[12px] h-[28px] rounded-r-full bg-gradient-to-b from-[#fff7ad] via-[#ffbe2e] to-[#eb6b00] shadow-[0_0_14px_#ffbe2e]" />
+            <span className="w-[3px] h-[14px] bg-red-600/90 mt-0.5 rounded-full" />
+          </div>
+          <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-[13px] bg-gradient-to-l from-[#5c2529] to-[#3a161a] flex flex-col items-center pt-1">
+            <span className="w-[12px] h-[28px] rounded-l-full bg-gradient-to-b from-[#fff7ad] via-[#ffbe2e] to-[#eb6b00] shadow-[0_0_14px_#ffbe2e]" />
+            <span className="w-[3px] h-[14px] bg-red-600/90 mt-0.5 rounded-full" />
+          </div>
 
           {/* Countdown Status Line */}
-          <div className="text-center text-[14px] font-extrabold text-[#ffe494] tracking-wide mb-2 tabular-nums drop-shadow">
+          <div className="text-center text-[13.5px] font-extrabold text-[#ffe494] tracking-wide mb-1.5 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
             {phase === 'betting' && `Bet time... ${timer}`}
             {phase === 'stop' && `Stop Betting...`}
             {phase === 'showdown' && `Showdown... ${timer}`}
@@ -576,7 +601,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
           {/* 11-Chip Road Strip + Trend Button */}
           <div className="flex items-center justify-between gap-1 px-2">
-            <div className="flex items-center gap-1 flex-1 justify-between">
+            <div className="flex items-center gap-[3px] flex-1 justify-between">
               {recent11.map((res, idx) => (
                 <ResultOctagon
                   key={idx}
@@ -593,185 +618,252 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 setSubModal('trend');
               }}
               aria-label="Open Trend Road"
-              className="ml-1 w-9 h-7 rounded-md bg-gradient-to-b from-[#7a7ce8] to-[#4f52b8] border border-indigo-200/70 text-white flex items-center justify-center shadow active:scale-90 transition cursor-pointer shrink-0"
+              className="ml-1 w-9 h-7 rounded-[6px] bg-gradient-to-b from-[#8b8df0] via-[#6669d4] to-[#4b4eb0] border border-indigo-200/80 text-white flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.5)] active:scale-90 transition cursor-pointer shrink-0"
             >
               <TrendingUp className="w-5 h-5 stroke-[2.8]" />
             </button>
           </div>
         </div>
 
-        {/* ================= MAIN 3-ZONE BETTING BOARD + 6 VIP SEATS ================= */}
-        <div className="relative flex-1 px-6 pt-2.5 pb-1 flex flex-col justify-between overflow-hidden">
-          {/* Top Full-Width Green TIE (1:9) Box */}
+        {/* ================= MAIN 3-ZONE BETTING BOARD + 6 WINGED VIP SEATS ================= */}
+        <div className="relative flex-1 px-[26px] pt-2.5 pb-1 flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#251f47] via-[#2b2452] to-[#231d42]">
+          {/* Left & Right Maroon Temple Pillars Framing the Arena */}
+          <div className="pointer-events-none absolute left-0 inset-y-0 w-[12px] bg-gradient-to-r from-[#5e272b] via-[#471c20] to-[#2e1014] border-r border-black/40" />
+          <div className="pointer-events-none absolute right-0 inset-y-0 w-[12px] bg-gradient-to-l from-[#5e272b] via-[#471c20] to-[#2e1014] border-l border-black/40" />
+
+          {/* TOP FULL-WIDTH GREEN TIE (1:9) BOX — Exact 3-Band Reference Layout */}
           <button
             type="button"
             onClick={() => placeBet('Tie')}
-            className={`relative w-full h-[88px] rounded-xl border-2 transition cursor-pointer overflow-hidden flex flex-col items-center justify-between py-1.5 ${
+            className={`relative w-full h-[98px] rounded-[10px] border transition cursor-pointer overflow-hidden flex flex-col shadow-[0_4px_12px_rgba(0,0,0,0.45)] ${
               roundWinner === 'Tie'
-                ? 'border-amber-300 ring-2 ring-amber-300 bg-gradient-to-b from-[#39b839] to-[#238a23]'
-                : 'border-[#5be85b]/80 bg-gradient-to-b from-[#2f9c34] via-[#278c2d] to-[#1d7324] active:brightness-110'
+                ? 'border-amber-300 ring-[3px] ring-amber-300 shadow-[0_0_24px_rgba(255,220,80,0.9)]'
+                : 'border-[#6ee067]/75 active:brightness-110'
             }`}
           >
-            {/* Background Watermark */}
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center opacity-30">
-              <span className="text-[28px] font-black text-emerald-950 leading-none">Tie</span>
-              <span className="text-[16px] font-extrabold text-emerald-950 leading-none">1:9</span>
+            {/* Top Pool Strip */}
+            <div className="relative z-20 w-full h-[22px] bg-[#248b25] flex items-center justify-center shrink-0">
+              <span className="dvt-pool-num text-[15px] font-black tabular-nums leading-none">
+                {tablePools.Tie}
+              </span>
             </div>
 
-            {/* Total Pool Counter */}
-            <span className="relative z-10 text-[16px] font-black text-[#5aff4d] tabular-nums drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.85)]">
-              {tablePools.Tie}
-            </span>
-
-            {/* Scattered Table Chips */}
-            <div className="pointer-events-none absolute inset-0">
-              {tieChips.map((c) => (
-                <div
-                  key={c.id}
-                  className="absolute -translate-x-1/2 -translate-y-1/2"
-                  style={{ left: `${c.x}%`, top: `${c.y}%` }}
-                >
-                  <CasinoChip value={c.value} size="xs" />
-                </div>
-              ))}
-            </div>
-
-            {/* Player's Own Bet */}
-            <span className="relative z-10 text-[14px] font-black text-[#ffcf33] tabular-nums drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.9)]">
-              {myBets.Tie}
-            </span>
-          </button>
-
-          {/* Bottom 2-Column Row: DRAGON (1:2) vs TIGER (1:2) */}
-          <div className="grid grid-cols-2 gap-2.5 flex-1 my-2.5 min-h-[185px]">
-            {/* DRAGON ZONE */}
-            <button
-              type="button"
-              onClick={() => placeBet('D')}
-              className={`relative rounded-xl border-2 transition cursor-pointer overflow-hidden flex flex-col items-center justify-between py-2 ${
-                roundWinner === 'D'
-                  ? 'border-[#8cf3ff] ring-[3px] ring-[#66e5ff] shadow-[0_0_26px_rgba(88,219,255,0.9)] bg-gradient-to-b from-[#697cff] to-[#4a52d4]'
-                  : 'border-[#8f9dff]/80 bg-gradient-to-b from-[#6875e8] via-[#5d68db] to-[#4c4ec2] active:brightness-110'
-              }`}
-            >
-              {/* Dragon Watermark */}
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center opacity-35">
-                <img
-                  src="/assets/sprites/dvt/dragon_art.png"
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  className="w-28 h-28 object-contain opacity-65"
-                />
-                <span className="-mt-4 text-[24px] font-black text-[#141d63] leading-none">
-                  Dragon
+            {/* Middle Bright Green Playfield + Chips */}
+            <div className="relative flex-1 w-full bg-[#52a847] flex items-center justify-center overflow-hidden">
+              <div className="pointer-events-none flex flex-col items-center justify-center select-none">
+                <span className="text-[28px] font-black text-[#1d5e1c]/65 leading-none tracking-tight">
+                  Tie
                 </span>
-                <span className="text-[16px] font-extrabold text-[#141d63]">1:2</span>
+                <span className="text-[15px] font-extrabold text-[#1d5e1c]/60 leading-none">
+                  1:9
+                </span>
               </div>
 
-              <span className="relative z-10 text-[16px] font-black text-[#5aff4d] tabular-nums drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.85)]">
-                {tablePools.D}
-              </span>
-
+              {/* Stacked Real Casino Chips */}
               <div className="pointer-events-none absolute inset-0">
-                {dragonChips.map((c) => (
+                {tieChips.map((c) => (
                   <div
                     key={c.id}
                     className="absolute -translate-x-1/2 -translate-y-1/2"
                     style={{ left: `${c.x}%`, top: `${c.y}%` }}
                   >
-                    <CasinoChip value={c.value} size="xs" />
+                    <div
+                      className={c.fromX !== 0 || c.fromY !== 0 ? 'animate-chip-fly' : ''}
+                      style={
+                        {
+                          '--from-x': `${c.fromX}px`,
+                          '--from-y': `${c.fromY}px`,
+                        } as React.CSSProperties
+                      }
+                    >
+                      <CasinoChip value={c.value} size="board" />
+                    </div>
                   </div>
                 ))}
               </div>
+            </div>
 
-              {/* Showdown Glowing Blue Dragon Roar Burst matching Screenshot 21-22-22 */}
-              {roundWinner === 'D' && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center animate-pulse">
-                  <img
-                    src="/assets/sprites/dvt/dragon_roar.png"
-                    alt="Dragon Wins"
-                    referrerPolicy="no-referrer"
-                    className="w-[146px] h-[160px] object-contain drop-shadow-[0_0_24px_rgba(110,235,255,0.95)]"
-                  />
-                </div>
-              )}
-
-              <span className="relative z-10 text-[14px] font-black text-[#ffcf33] tabular-nums drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.9)]">
-                {myBets.D}
+            {/* Bottom Player Bet Strip */}
+            <div className="relative z-20 w-full h-[22px] bg-[#248b25] flex items-center justify-center shrink-0">
+              <span className="dvt-mybet-num text-[14px] font-black tabular-nums leading-none">
+                {myBets.Tie}
               </span>
+            </div>
+          </button>
+
+          {/* BOTTOM 2-COLUMN ROW: DRAGON (1:2) vs TIGER (1:2) — Exact 3-Band Reference Layout */}
+          <div className="grid grid-cols-2 gap-2.5 flex-1 my-2 min-h-[196px]">
+            {/* DRAGON ZONE */}
+            <button
+              type="button"
+              onClick={() => placeBet('D')}
+              className={`relative rounded-[10px] border transition cursor-pointer overflow-hidden flex flex-col shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
+                roundWinner === 'D'
+                  ? 'border-[#8cf3ff] ring-[3px] ring-[#66e5ff] shadow-[0_0_26px_rgba(88,219,255,0.95)]'
+                  : 'border-[#a7b2ff]/70 active:brightness-110'
+              }`}
+            >
+              {/* Top Royal Indigo Strip */}
+              <div className="relative z-20 w-full h-[26px] bg-[#5f5ac4] flex items-center justify-center shrink-0">
+                <span className="dvt-pool-num text-[16px] font-black tabular-nums leading-none">
+                  {tablePools.D}
+                </span>
+              </div>
+
+              {/* Middle Periwinkle Blue Playfield + Clean Dragon Art + Chips */}
+              <div className="relative flex-1 w-full bg-[#8e98df] flex flex-col items-center justify-end pb-2 overflow-hidden">
+                <img
+                  src="/assets/sprites/dvt/board_dragon_wm.png"
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[82%] max-w-[132px] h-[72%] object-contain opacity-95"
+                />
+                <div className="pointer-events-none relative z-0 flex flex-col items-center leading-none">
+                  <span className="text-[24px] font-black text-[#2e3882] tracking-tight drop-shadow-[0_1px_0_rgba(255,255,255,0.35)]">
+                    Dragon
+                  </span>
+                  <span className="text-[16px] font-extrabold text-[#2e3882] mt-0.5">
+                    1:2
+                  </span>
+                </div>
+
+                {/* Stacked Real Casino Chips */}
+                <div className="pointer-events-none absolute inset-0 z-10">
+                  {dragonChips.map((c) => (
+                    <div
+                      key={c.id}
+                      className="absolute -translate-x-1/2 -translate-y-1/2"
+                      style={{ left: `${c.x}%`, top: `${c.y}%` }}
+                    >
+                      <div
+                        className={c.fromX !== 0 || c.fromY !== 0 ? 'animate-chip-fly' : ''}
+                        style={
+                          {
+                            '--from-x': `${c.fromX}px`,
+                            '--from-y': `${c.fromY}px`,
+                          } as React.CSSProperties
+                        }
+                      >
+                        <CasinoChip value={c.value} size="board" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Showdown Glowing Blue Dragon Roar Burst */}
+                {roundWinner === 'D' && (
+                  <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center animate-pulse">
+                    <img
+                      src="/assets/sprites/dvt/dragon_roar.png"
+                      alt="Dragon Wins"
+                      referrerPolicy="no-referrer"
+                      className="w-[144px] h-[156px] object-contain drop-shadow-[0_0_24px_rgba(110,235,255,0.95)]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Royal Indigo Strip */}
+              <div className="relative z-20 w-full h-[25px] bg-[#5f5ac4] flex items-center justify-center shrink-0">
+                <span className="dvt-mybet-num text-[15px] font-black tabular-nums leading-none">
+                  {myBets.D}
+                </span>
+              </div>
             </button>
 
             {/* TIGER ZONE */}
             <button
               type="button"
               onClick={() => placeBet('T')}
-              className={`relative rounded-xl border-2 transition cursor-pointer overflow-hidden flex flex-col items-center justify-between py-2 ${
+              className={`relative rounded-[10px] border transition cursor-pointer overflow-hidden flex flex-col shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
                 roundWinner === 'T'
-                  ? 'border-[#ffe57a] ring-[3px] ring-[#ffbe3b] shadow-[0_0_26px_rgba(255,190,59,0.9)] bg-gradient-to-b from-[#dfa059] to-[#b56a1f]'
-                  : 'border-[#f5be78]/80 bg-gradient-to-b from-[#d1985e] via-[#bd7e3e] to-[#9c5f24] active:brightness-110'
+                  ? 'border-[#ffe57a] ring-[3px] ring-[#ffbe3b] shadow-[0_0_26px_rgba(255,190,59,0.95)]'
+                  : 'border-[#f5c78e]/70 active:brightness-110'
               }`}
             >
-              {/* Tiger Watermark */}
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center opacity-35">
+              {/* Top Darker Bronze Strip */}
+              <div className="relative z-20 w-full h-[26px] bg-[#ab743d] flex items-center justify-center shrink-0">
+                <span className="dvt-pool-num text-[16px] font-black tabular-nums leading-none">
+                  {tablePools.T}
+                </span>
+              </div>
+
+              {/* Middle Warm Tan-Gold Playfield + Clean Tiger Art + Chips */}
+              <div className="relative flex-1 w-full bg-[#d7a66f] flex flex-col items-center justify-end pb-2 overflow-hidden">
                 <img
-                  src="/assets/sprites/dvt/tiger_art.png"
+                  src="/assets/sprites/dvt/board_tiger_wm.png"
                   alt=""
                   referrerPolicy="no-referrer"
-                  className="w-28 h-28 object-contain opacity-65"
+                  className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 w-[88%] max-w-[142px] h-[68%] object-contain opacity-85"
                 />
-                <span className="-mt-4 text-[24px] font-black text-[#542402] leading-none">
-                  Tiger
-                </span>
-                <span className="text-[16px] font-extrabold text-[#542402]">1:2</span>
-              </div>
-
-              <span className="relative z-10 text-[16px] font-black text-[#5aff4d] tabular-nums drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.85)]">
-                {tablePools.T}
-              </span>
-
-              <div className="pointer-events-none absolute inset-0">
-                {tigerChips.map((c) => (
-                  <div
-                    key={c.id}
-                    className="absolute -translate-x-1/2 -translate-y-1/2"
-                    style={{ left: `${c.x}%`, top: `${c.y}%` }}
-                  >
-                    <CasinoChip value={c.value} size="xs" />
-                  </div>
-                ))}
-              </div>
-
-              {/* Showdown Glowing Golden Tiger Roar Burst */}
-              {roundWinner === 'T' && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center animate-pulse">
-                  <img
-                    src="/assets/sprites/dvt/tiger_art.png"
-                    alt="Tiger Wins"
-                    referrerPolicy="no-referrer"
-                    className="w-[140px] h-[140px] object-contain drop-shadow-[0_0_24px_rgba(255,205,60,0.95)]"
-                  />
+                <div className="pointer-events-none relative z-0 flex flex-col items-center leading-none">
+                  <span className="text-[24px] font-black text-[#73380d] tracking-tight drop-shadow-[0_1px_0_rgba(255,235,200,0.35)]">
+                    Tiger
+                  </span>
+                  <span className="text-[16px] font-extrabold text-[#73380d] mt-0.5">
+                    1:2
+                  </span>
                 </div>
-              )}
 
-              <span className="relative z-10 text-[14px] font-black text-[#ffcf33] tabular-nums drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.9)]">
-                {myBets.T}
-              </span>
+                {/* Stacked Real Casino Chips */}
+                <div className="pointer-events-none absolute inset-0 z-10">
+                  {tigerChips.map((c) => (
+                    <div
+                      key={c.id}
+                      className="absolute -translate-x-1/2 -translate-y-1/2"
+                      style={{ left: `${c.x}%`, top: `${c.y}%` }}
+                    >
+                      <div
+                        className={c.fromX !== 0 || c.fromY !== 0 ? 'animate-chip-fly' : ''}
+                        style={
+                          {
+                            '--from-x': `${c.fromX}px`,
+                            '--from-y': `${c.fromY}px`,
+                          } as React.CSSProperties
+                        }
+                      >
+                        <CasinoChip value={c.value} size="board" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Showdown Glowing Golden Tiger Roar Burst */}
+                {roundWinner === 'T' && (
+                  <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center animate-pulse">
+                    <img
+                      src="/assets/sprites/dvt/board_tiger_wm.png"
+                      alt="Tiger Wins"
+                      referrerPolicy="no-referrer"
+                      className="w-[146px] h-[146px] object-contain drop-shadow-[0_0_24px_rgba(255,205,60,0.95)]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Darker Bronze Strip */}
+              <div className="relative z-20 w-full h-[25px] bg-[#ab743d] flex items-center justify-center shrink-0">
+                <span className="dvt-mybet-num text-[15px] font-black tabular-nums leading-none">
+                  {myBets.T}
+                </span>
+              </div>
             </button>
           </div>
 
           {/* Period Number Row */}
-          <div className="text-center text-[11px] font-bold text-slate-300/80 mb-1 tabular-nums">
+          <div className="relative z-10 text-center text-[11px] font-bold text-slate-300/85 mb-0.5 tabular-nums">
             Period{' '}
-            <span className="px-2 py-0.5 rounded bg-black/45 text-white font-extrabold tracking-wide">
+            <span className="px-2 py-0.5 rounded bg-[#181433]/90 text-white font-extrabold tracking-wide border border-white/10">
               {period}
             </span>
           </div>
 
-          {/* 6 Clickable Floating VIP Player Seats on Left & Right Edges */}
+          {/* 6 Clickable Floating Ornate Winged VIP Player Seats on Left & Right Edges */}
           {TABLE_SEATS.map((seat, idx) => {
             const isLeft = seat.side === 'left';
             const rowIndex = isLeft ? idx : idx - 3;
-            const topPos = rowIndex === 0 ? 'top-[22px]' : rowIndex === 1 ? 'top-[116px]' : 'top-[206px]';
+            const topPos =
+              rowIndex === 0 ? 'top-[18px]' : rowIndex === 1 ? 'top-[118px]' : 'top-[206px]';
             const seatWinAmt = seatWins[seat.id];
             const hasMagic = magicFx && magicFx.seatId === seat.id;
 
@@ -794,8 +886,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 }}
                 aria-label={`View ${seat.name} profile`}
                 className={`absolute z-20 ${
-                  isLeft ? 'left-1' : 'right-1'
-                } ${topPos} flex flex-col items-center w-[62px] active:scale-92 transition cursor-pointer`}
+                  isLeft ? 'left-0.5' : 'right-0.5'
+                } ${topPos} flex flex-col items-center w-[64px] active:scale-92 transition cursor-pointer`}
               >
                 {seatWinAmt && (
                   <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 text-[14px] font-black text-[#ffe44d] drop-shadow-[0_2px_2px_#000] tabular-nums">
@@ -807,42 +899,34 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                     {magicFx.icon}
                   </span>
                 )}
-                <div
-                  className={`relative w-[48px] h-[48px] rounded-full p-[2.5px] bg-gradient-to-b ${seat.ringClass} shadow-[0_3px_10px_rgba(0,0,0,0.65)]`}
-                >
-                  <img
-                    src={seat.sprite}
-                    alt={seat.name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full rounded-full object-cover"
-                  />
-                  <span
-                    className={`absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full ${seat.badgeBg} border border-amber-200 text-[9px] font-black text-white flex items-center justify-center`}
-                  >
-                    {seat.vip}
-                  </span>
-                </div>
-                <span className="mt-1 px-1.5 py-[1px] rounded-full bg-black/65 text-[9px] font-bold text-amber-200 truncate max-w-[60px]">
+                <img
+                  src={seat.frameSprite}
+                  alt={seat.name}
+                  referrerPolicy="no-referrer"
+                  className="w-[56px] h-[56px] rounded-full object-cover drop-shadow-[0_4px_8px_rgba(0,0,0,0.75)]"
+                />
+                <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/70 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[62px] shadow">
                   {seat.name}
                 </span>
               </button>
             );
           })}
 
-          {/* Golden START BETTING / Purple STOP BETTING Center Banner */}
+          {/* Exact Ornate Gold START BETTING Plaque / Purple STOP BETTING Banner */}
           {showStartBanner && phase === 'betting' && (
-            <div className="pointer-events-none absolute inset-x-6 top-[32%] z-30 flex items-center justify-center">
-              <div className="w-full py-3 rounded-xl bg-gradient-to-b from-[#fff3b5] via-[#e8c674] to-[#b58734] border-2 border-[#fff9d9] shadow-[0_10px_28px_rgba(0,0,0,0.75)] text-center">
-                <span className="font-arcade text-[28px] text-[#7a2304] tracking-wide drop-shadow-[0_1px_0_rgba(255,255,255,0.6)]">
-                  Start Betting
-                </span>
-              </div>
+            <div className="pointer-events-none absolute inset-x-4 top-[25%] z-30 flex items-center justify-center">
+              <img
+                src="/assets/sprites/dvt/start_betting_plaque.png"
+                alt="Start Betting"
+                referrerPolicy="no-referrer"
+                className="w-full max-w-[335px] h-auto object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.85)]"
+              />
             </div>
           )}
 
           {phase === 'stop' && (
-            <div className="pointer-events-none absolute inset-x-8 top-[34%] z-30 flex items-center justify-center">
-              <div className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#5a3b82]/95 via-[#7d5aa8]/95 to-[#5a3b82]/95 border-2 border-purple-200/80 shadow-[0_10px_28px_rgba(0,0,0,0.75)] text-center">
+            <div className="pointer-events-none absolute inset-x-6 top-[32%] z-30 flex items-center justify-center">
+              <div className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#5a3b82]/95 via-[#7d5aa8]/95 to-[#5a3b82]/95 border-2 border-purple-200/80 shadow-[0_10px_28px_rgba(0,0,0,0.8)] text-center">
                 <span className="font-arcade text-[26px] text-white tracking-wide drop-shadow">
                   Stop Betting
                 </span>
@@ -852,16 +936,22 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
           {/* Sent Emote / Quick Chat Bubble */}
           {activeEmote && (
-            <div className="pointer-events-none absolute bottom-10 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-2xl bg-black/80 border border-amber-300 text-center shadow-xl">
-              <span className={activeEmote.length <= 3 ? 'text-4xl' : 'text-xs font-extrabold text-amber-200'}>
+            <div className="pointer-events-none absolute bottom-8 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-2xl bg-black/80 border border-amber-300 text-center shadow-xl">
+              <span
+                className={
+                  activeEmote.length <= 3
+                    ? 'text-4xl'
+                    : 'text-xs font-extrabold text-amber-200'
+                }
+              >
                 {activeEmote}
               </span>
             </div>
           )}
         </div>
 
-        {/* ================= LOWER ACTION ICONS + BALANCE NOTCH ================= */}
-        <div className="relative z-20 shrink-0 px-3 pt-1 flex items-end justify-between">
+        {/* ================= LOWER ACTION ICONS + CURVED BALANCE ARCH ================= */}
+        <div className="relative z-20 shrink-0 px-3 pt-0.5 flex items-end justify-between bg-gradient-to-b from-transparent to-[#231d42]">
           {/* Left: Jackpot AAA Lucky 3Patti + Chat */}
           <div className="flex items-center gap-3 pb-1">
             <button
@@ -877,7 +967,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 src="/assets/sprites/dvt/jackpot_badge.png"
                 alt="Jackpot Lucky 3Patti"
                 referrerPolicy="no-referrer"
-                className="w-[48px] h-[48px] object-contain drop-shadow"
+                className="w-[46px] h-[46px] object-contain drop-shadow"
               />
             </button>
 
@@ -894,12 +984,14 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             </button>
           </div>
 
-          {/* Center Balance Notch */}
-          <div className="px-5 py-1 rounded-t-xl bg-[#4d2f2b] border-t-2 border-x-2 border-[#a87564] text-[12px] font-black text-[#ffdf66] tabular-nums shadow">
-            ₹{player.balance.toFixed(2)}
+          {/* Center Raised Curved Wooden Balance Arch Matching Reference Photo */}
+          <div className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#693d37] to-[#57312c] border-t-2 border-x-2 border-[#a87564] shadow">
+            <div className="px-4 py-[2px] rounded-full bg-[#381a19] text-[12px] font-black text-[#ffdf66] tabular-nums">
+              ₹{player.balance.toFixed(2)}
+            </div>
           </div>
 
-          {/* Right: Online Players + Bet Chips Config */}
+          {/* Right: Online Players + Exact Green Gear-Chip Button */}
           <div className="flex items-center gap-3 pb-1">
             <button
               type="button"
@@ -920,15 +1012,20 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 setSubModal('chips');
               }}
               aria-label="Customize bet chips"
-              className="w-10 h-10 rounded-full bg-gradient-to-b from-emerald-400 to-emerald-700 border-2 border-white/80 text-white flex items-center justify-center shadow active:scale-90 transition cursor-pointer"
+              className="w-10 h-10 rounded-full active:scale-90 transition cursor-pointer"
             >
-              <Settings className="w-5 h-5" />
+              <img
+                src="/assets/sprites/dvt/btn_gear_chip.png"
+                alt="Bet Chips Settings"
+                referrerPolicy="no-referrer"
+                className="w-full h-full rounded-full object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.6)]"
+              />
             </button>
           </div>
         </div>
 
-        {/* ================= BOTTOM 4 CHIPS + REBET TRAY ================= */}
-        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#5c3631] via-[#422320] to-[#2c1513] border-t-2 border-[#9e6c5b] px-2.5 py-2 flex items-center justify-between gap-1.5">
+        {/* ================= BOTTOM 4 REAL CHIPS + EXACT REBET TRAY ================= */}
+        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#57312c] via-[#40211e] to-[#291311] border-t-2 border-[#a87564] px-2.5 py-2 flex items-center justify-between gap-1.5">
           {chipSlots.map((val) => (
             <button
               key={val}
@@ -948,13 +1045,19 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             </button>
           ))}
 
-          {/* Coral-Red REBET Button */}
+          {/* Exact Glossy Coral-Red REBET Button Sprite */}
           <button
             type="button"
             onClick={handleRebet}
-            className="w-[58px] h-[58px] rounded-full bg-gradient-to-b from-[#ff7b54] via-[#e34729] to-[#a82411] border-2 border-[#ffb99e] shadow-[0_4px_10px_rgba(0,0,0,0.55),inset_0_2px_2px_rgba(255,255,255,0.45)] flex items-center justify-center text-[13px] font-black text-white tracking-tight active:scale-92 transition cursor-pointer shrink-0"
+            aria-label="Rebet previous round"
+            className="w-[62px] h-[62px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
           >
-            REBET
+            <img
+              src="/assets/sprites/dvt/btn_rebet.png"
+              alt="REBET"
+              referrerPolicy="no-referrer"
+              className="w-full h-full rounded-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]"
+            />
           </button>
         </div>
 

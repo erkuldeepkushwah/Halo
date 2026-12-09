@@ -30,53 +30,49 @@ export const CHIP_MAP: Record<number, ChipDef> = Object.fromEntries(
 
 export const CasinoChip: React.FC<{
   value: number;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'board' | 'sm' | 'md' | 'lg';
   selected?: boolean;
   dimmed?: boolean;
   className?: string;
 }> = ({ value, size = 'md', selected = false, dimmed = false, className = '' }) => {
-  const chip = CHIP_MAP[value] || ALL_DVT_CHIPS[0];
+  const validVal = CHIP_MAP[value] ? value : 1;
   const dims =
     size === 'xs'
-      ? 'w-6 h-6 text-[7px]'
+      ? 'w-7 h-7'
+      : size === 'board'
+      ? 'w-[34px] h-[34px]'
       : size === 'sm'
-      ? 'w-8 h-8 text-[9px]'
+      ? 'w-9 h-9'
       : size === 'md'
-      ? 'w-[50px] h-[50px] text-[13px]'
-      : 'w-[58px] h-[58px] text-[15px]';
+      ? 'w-[54px] h-[54px]'
+      : 'w-[62px] h-[62px]';
 
   return (
     <div
-      className={`relative rounded-full flex flex-col items-center justify-center font-black select-none shrink-0 transition-transform ${dims} ${
+      className={`relative rounded-full flex items-center justify-center select-none shrink-0 transition-transform duration-150 ${dims} ${
         selected
-          ? '-translate-y-1.5 scale-108 shadow-[0_0_16px_rgba(255,222,89,0.95)] ring-2 ring-amber-300'
-          : 'shadow-[0_3px_6px_rgba(0,0,0,0.55)]'
-      } ${dimmed ? 'opacity-50' : ''} ${className}`}
-      style={{
-        background: `repeating-conic-gradient(${chip.outer} 0deg 30deg, ${chip.stripe} 30deg 45deg)`,
-        padding: size === 'xs' ? '2px' : size === 'sm' ? '2.5px' : '4px',
-      }}
+          ? '-translate-y-1.5 scale-105'
+          : ''
+      } ${className}`}
     >
-      <div
-        className="w-full h-full rounded-full flex flex-col items-center justify-center border border-white/50 shadow-inner leading-none"
-        style={{
-          background: `radial-gradient(circle at 35% 30%, ${chip.inner}, ${chip.outer})`,
-          color: chip.text,
-        }}
-      >
-        <span className="font-arcade tracking-tight drop-shadow-[0_1px_1px_rgba(0,0,0,0.65)]">
-          {chip.label}
-        </span>
-        {size !== 'xs' && (
-          <span
-            className={`${
-              size === 'sm' ? 'text-[5.5px]' : 'text-[7.5px]'
-            } font-extrabold opacity-90 tracking-wider`}
-          >
-            CHIP
-          </span>
-        )}
-      </div>
+      {/* Golden glowing halo behind selected chip matching reference photo */}
+      {selected && (
+        <span
+          className="pointer-events-none absolute -inset-1.5 rounded-full"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(255,220,90,0.9) 45%, rgba(255,170,20,0.45) 68%, transparent 76%)',
+          }}
+        />
+      )}
+      <img
+        src={`/assets/sprites/dvt/chip_${validVal}.png`}
+        alt={`${CHIP_MAP[validVal].label} Chip`}
+        referrerPolicy="no-referrer"
+        className={`relative z-10 w-full h-full rounded-full object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.65)] transition ${
+          dimmed ? 'brightness-[0.55] saturate-[0.85]' : 'brightness-100'
+        }`}
+      />
     </div>
   );
 };
@@ -130,6 +126,7 @@ export interface TableSeat {
   balance: number;
   vip: number;
   sprite: string;
+  frameSprite: string;
   side: 'left' | 'right';
   ringClass: string;
   badgeBg: string;
@@ -144,6 +141,7 @@ export const TABLE_SEATS: TableSeat[] = [
     balance: 18420,
     vip: 4,
     sprite: '/assets/sprites/dvt/seat_1.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_1.png',
     side: 'left',
     ringClass: 'from-amber-200 via-amber-400 to-orange-600',
     badgeBg: 'bg-amber-600',
@@ -156,6 +154,7 @@ export const TABLE_SEATS: TableSeat[] = [
     balance: 64890,
     vip: 7,
     sprite: '/assets/sprites/dvt/seat_2.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_2.png',
     side: 'left',
     ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700',
     badgeBg: 'bg-purple-700',
@@ -168,6 +167,7 @@ export const TABLE_SEATS: TableSeat[] = [
     balance: 12950,
     vip: 3,
     sprite: '/assets/sprites/dvt/seat_3.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_3.png',
     side: 'left',
     ringClass: 'from-sky-200 via-cyan-400 to-blue-700',
     badgeBg: 'bg-sky-600',
@@ -180,6 +180,7 @@ export const TABLE_SEATS: TableSeat[] = [
     balance: 25557,
     vip: 5,
     sprite: '/assets/sprites/dvt/seat_4.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_4.png',
     side: 'right',
     ringClass: 'from-cyan-200 via-indigo-400 to-purple-700',
     badgeBg: 'bg-indigo-700',
@@ -192,21 +193,23 @@ export const TABLE_SEATS: TableSeat[] = [
     balance: 31240,
     vip: 4,
     sprite: '/assets/sprites/dvt/seat_5.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_5.png',
     side: 'right',
     ringClass: 'from-amber-200 via-yellow-400 to-orange-600',
     badgeBg: 'bg-amber-600',
   },
   {
     id: 'seat-6',
-    name: 'Kamala B..',
-    fullName: 'Kamala B..',
+    name: 'Love Alo..',
+    fullName: 'Love Alone',
     region: 'India Karnataka',
-    balance: 14780,
-    vip: 3,
+    balance: 44780,
+    vip: 8,
     sprite: '/assets/sprites/dvt/seat_6.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_6.png',
     side: 'right',
-    ringClass: 'from-sky-200 via-blue-400 to-indigo-700',
-    badgeBg: 'bg-blue-600',
+    ringClass: 'from-yellow-200 via-amber-400 to-red-600',
+    badgeBg: 'bg-red-600',
   },
 ];
 

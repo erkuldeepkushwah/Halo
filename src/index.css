@@ -203,6 +203,47 @@
   border-radius: 999px;
 }
 
+/* Dragon vs Tiger Board Pool & Bet Number Outlines (exact photo style) */
+.dvt-pool-num {
+  color: #66ff47;
+  text-shadow:
+    0 1.5px 0 #073800,
+    0 -1px 0 #073800,
+    1.5px 0 0 #073800,
+    -1.5px 0 0 #073800,
+    0 2px 5px rgba(0, 0, 0, 0.75);
+}
+
+.dvt-mybet-num {
+  color: #ffd026;
+  text-shadow:
+    0 1.5px 0 #4d1900,
+    0 -1px 0 #4d1900,
+    1.5px 0 0 #4d1900,
+    -1.5px 0 0 #4d1900,
+    0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* Smooth flying chip toss onto board */
+@keyframes chip-fly-in {
+  0% {
+    opacity: 0.4;
+    transform: translate3d(var(--from-x, 0px), var(--from-y, 90px), 0) scale(1.25);
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-chip-fly {
+  animation: chip-fly-in 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
   .bokeh-orb,
@@ -210,7 +251,8 @@
   .chevron-seq-1,
   .chevron-seq-2,
   .chevron-seq-3,
-  .chevron-seq-4 {
+  .chevron-seq-4,
+  .animate-chip-fly {
     animation: none !important;
   }
 }
