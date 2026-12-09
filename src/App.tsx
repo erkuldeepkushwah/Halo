@@ -5,6 +5,7 @@ import { LobbyStage } from './components/LobbyStage';
 import { PromoStrip } from './components/PromoStrip';
 import { TopBar } from './components/TopBar';
 import { MiniGameModal } from './components/games/MiniGameModal';
+import { CricketBattleRoom } from './components/games/cricketBattle/CricketBattleRoom';
 import { DragonVsTigerRoom } from './components/games/dragonTiger/DragonVsTigerRoom';
 import { BonusPotModal } from './components/modals/BonusPotModal';
 import { DailyBonusCardModal } from './components/modals/DailyBonusCardModal';
@@ -490,16 +491,31 @@ export default function App() {
         />
       )}
 
-      {/* Playable Mini-Game Modal for all other games */}
-      {activeGame && activeGame.id !== 'dragon-tiger' && (
-        <MiniGameModal
-          game={activeGame}
-          balance={player.balance}
-          onClose={() => setActiveGame(null)}
+      {/* Full-Screen Cricket Battle Room */}
+      {activeGame && activeGame.id === 'cricket-battle' && (
+        <CricketBattleRoom
+          player={player}
+          onExit={() => setActiveGame(null)}
           onAdjustBalance={handleAdjustBalance}
-          onOpenAddCash={() => setActiveModal('add_cash')}
+          onOpenLobbyModal={setActiveModal}
+          onToggleSound={() =>
+            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
         />
       )}
+
+      {/* Playable Mini-Game Modal for all other games */}
+      {activeGame &&
+        activeGame.id !== 'dragon-tiger' &&
+        activeGame.id !== 'cricket-battle' && (
+          <MiniGameModal
+            game={activeGame}
+            balance={player.balance}
+            onClose={() => setActiveGame(null)}
+            onAdjustBalance={handleAdjustBalance}
+            onOpenAddCash={() => setActiveModal('add_cash')}
+          />
+        )}
     </div>
   );
 }

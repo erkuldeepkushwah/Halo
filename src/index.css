@@ -244,6 +244,38 @@
   animation: chip-fly-in 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes sunburst-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-sunburst {
+  animation: sunburst-spin 9s linear infinite;
+}
+
+@keyframes victory-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-victory-pop {
+  animation: victory-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
   .bokeh-orb,
@@ -252,7 +284,9 @@
   .chevron-seq-2,
   .chevron-seq-3,
   .chevron-seq-4,
-  .animate-chip-fly {
+  .animate-chip-fly,
+  .animate-sunburst,
+  .animate-victory-pop {
     animation: none !important;
   }
 }
