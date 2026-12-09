@@ -1,0 +1,1073 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { List, MessageCircle, TrendingUp, Users, Volume2, X } from 'lucide-react';
+import { TICKER_ANNOUNCEMENTS } from '../../../data/lobbyData';
+import { ModalType, PlayerState } from '../../../types/app';
+import { soundFX } from '../../../utils/sound';
+import {
+  BetChipsModal,
+  DvtMenuModal,
+  EmoteDrawer,
+  Lucky3PattiModal,
+  PlayerInfoModal,
+  PlayersListModal,
+} from '../dragonTiger/DvtSubModals';
+import { CasinoChip } from '../dragonTiger/dvtData';
+
+export type CarBrandId =
+  | 'ferrari'
+  | 'lambo'
+  | 'maserati'
+  | 'porsche'
+  | 'mercedes'
+  | 'bmw'
+  | 'lexus'
+  | 'vw';
+
+interface CarBrandDef {
+  id: CarBrandId;
+  name: string;
+  multiplier: number;
+  logo: string;
+  weight: number;
+}
+
+const CAR_BRANDS: CarBrandDef[] = [
+  { id: 'ferrari', name: 'Ferrari', multiplier: 40, logo: '/assets/sprites/car/logo_ferrari.png', weight: 2.3 },
+  { id: 'lambo', name: 'Lamborghini', multiplier: 30, logo: '/assets/sprites/car/logo_lambo.png', weight: 3.1 },
+  { id: 'maserati', name: 'Maserati', multiplier: 20, logo: '/assets/sprites/car/logo_maserati.png', weight: 4.8 },
+  { id: 'porsche', name: 'Porsche', multiplier: 10, logo: '/assets/sprites/car/logo_porsche.png', weight: 9.8 },
+  { id: 'mercedes', name: 'Mercedes-Benz', multiplier: 5, logo: '/assets/sprites/car/logo_mercedes.png', weight: 20.0 },
+  { id: 'bmw', name: 'BMW', multiplier: 5, logo: '/assets/sprites/car/logo_bmw.png', weight: 20.0 },
+  { id: 'lexus', name: 'Lexus', multiplier: 5, logo: '/assets/sprites/car/logo_lexus.png', weight: 20.0 },
+  { id: 'vw', name: 'Volkswagen', multiplier: 5, logo: '/assets/sprites/car/logo_vw.png', weight: 20.0 },
+];
+
+const CAR_MAP: Record<CarBrandId, CarBrandDef> = Object.fromEntries(
+  CAR_BRANDS.map((b) => [b.id, b])
+) as Record<CarBrandId, CarBrandDef>;
+
+// Exact 24-slot clockwise perimeter track verified from ef299e70.jpg
+const CAR_TRACK_24: Array<{ index: number; row: number; col: number; brandId: CarBrandId }> = [
+  // Top row (0..6)
+  { index: 0, row: 1, col: 1, brandId: 'porsche' },
+  { index: 1, row: 1, col: 2, brandId: 'vw' },
+  { index: 2, row: 1, col: 3, brandId: 'mercedes' },
+  { index: 3, row: 1, col: 4, brandId: 'ferrari' },
+  { index: 4, row: 1, col: 5, brandId: 'lexus' },
+  { index: 5, row: 1, col: 6, brandId: 'bmw' },
+  { index: 6, row: 1, col: 7, brandId: 'maserati' },
+  // Right col (7..11)
+  { index: 7, row: 2, col: 7, brandId: 'vw' },
+  { index: 8, row: 3, col: 7, brandId: 'mercedes' },
+  { index: 9, row: 4, col: 7, brandId: 'lambo' },
+  { index: 10, row: 5, col: 7, brandId: 'lexus' },
+  { index: 11, row: 6, col: 7, brandId: 'bmw' },
+  // Bottom row right->left (12..18)
+  { index: 12, row: 7, col: 7, brandId: 'porsche' },
+  { index: 13, row: 7, col: 6, brandId: 'vw' },
+  { index: 14, row: 7, col: 5, brandId: 'mercedes' },
+  { index: 15, row: 7, col: 4, brandId: 'ferrari' },
+  { index: 16, row: 7, col: 3, brandId: 'lexus' },
+  { index: 17, row: 7, col: 2, brandId: 'bmw' },
+  { index: 18, row: 7, col: 1, brandId: 'maserati' },
+  // Left col bottom->top (19..23)
+  { index: 19, row: 6, col: 1, brandId: 'vw' },
+  { index: 20, row: 5, col: 1, brandId: 'mercedes' },
+  { index: 21, row: 4, col: 1, brandId: 'lambo' },
+  { index: 22, row: 3, col: 1, brandId: 'lexus' },
+  { index: 23, row: 2, col: 1, brandId: 'bmw' },
+];
+
+const CAR_SEATS = [
+  { id: 'car-s1', name: 'Mangala ..', fullName: 'Mangala Singh', region: 'India Gujarat', balance: 31820, vip: 3, sprite: '/assets/sprites/dvt/seat_5.png', frameSprite: '/assets/sprites/dvt/seat_frame_3.png', side: 'left' as const, ringClass: 'from-sky-200 via-cyan-400 to-blue-700', badgeBg: 'bg-sky-600' },
+  { id: 'car-s2', name: 'Santosh ..', fullName: 'Santosh Verma', region: 'India Bihar', balance: 24500, vip: 3, sprite: '/assets/sprites/dvt/seat_3.png', frameSprite: '/assets/sprites/dvt/seat_frame_3.png', side: 'left' as const, ringClass: 'from-sky-200 via-cyan-400 to-blue-700', badgeBg: 'bg-sky-600' },
+  { id: 'car-s3', name: 'Aryan ga..', fullName: 'Aryan Gamer', region: 'India Delhi', balance: 48200, vip: 4, sprite: '/assets/sprites/dvt/seat_3.png', frameSprite: '/assets/sprites/dvt/seat_frame_1.png', side: 'left' as const, ringClass: 'from-amber-200 via-amber-400 to-orange-600', badgeBg: 'bg-amber-600' },
+  { id: 'car-s4', name: 'namasvis..', fullName: 'Namasvis Pro', region: 'India Karnataka', balance: 79240, vip: 7, sprite: '/assets/sprites/dvt/seat_6.png', frameSprite: '/assets/sprites/dvt/seat_frame_2.png', side: 'right' as const, ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700', badgeBg: 'bg-purple-700' },
+  { id: 'car-s5', name: 'Abhishri..', fullName: 'Abhishri Sharma', region: 'India Mumbai', balance: 61900, vip: 6, sprite: '/assets/sprites/dvt/seat_1.png', frameSprite: '/assets/sprites/dvt/seat_frame_5.png', side: 'right' as const, ringClass: 'from-amber-200 via-yellow-400 to-red-600', badgeBg: 'bg-red-600' },
+  { id: 'car-s6', name: 'traffic ..', fullName: 'Traffic Rider', region: 'India Punjab', balance: 53400, vip: 6, sprite: '/assets/sprites/dvt/seat_5.png', frameSprite: '/assets/sprites/dvt/seat_frame_6.png', side: 'right' as const, ringClass: 'from-yellow-200 via-amber-400 to-red-600', badgeBg: 'bg-red-600' },
+];
+
+const INITIAL_CAR_HISTORY: CarBrandId[] = [
+  'bmw', 'mercedes', 'vw', 'lexus', 'porsche', 'bmw',
+  'vw', 'mercedes', 'lexus', 'vw', 'bmw', 'mercedes',
+  'maserati', 'bmw', 'vw', 'lexus', 'porsche', 'vw',
+  'maserati', 'vw', 'vw', 'mercedes',
+];
+
+const EMPTY_CAR_NUMS = (): Record<CarBrandId, number> => ({
+  ferrari: 0,
+  lambo: 0,
+  maserati: 0,
+  porsche: 0,
+  mercedes: 0,
+  bmw: 0,
+  lexus: 0,
+  vw: 0,
+});
+
+function createInitialCarPools(): Record<CarBrandId, number> {
+  return {
+    ferrari: 4071,
+    lambo: 6039,
+    maserati: 8779,
+    porsche: 18534,
+    mercedes: 59455,
+    bmw: 46576,
+    lexus: 48940,
+    vw: 38473,
+  };
+}
+
+interface PlacedCarChip {
+  id: string;
+  brandId: CarBrandId;
+  value: number;
+  x: number;
+  y: number;
+  fromX: number;
+  fromY: number;
+}
+
+function createInitialCarChips(): PlacedCarChip[] {
+  const chips: PlacedCarChip[] = [];
+  const vals = [1, 5, 10, 20, 50, 100, 500];
+  CAR_BRANDS.forEach((b, idx) => {
+    const count = idx >= 4 ? 4 : 2;
+    for (let i = 0; i < count; i += 1) {
+      chips.push({
+        id: `init-car-${b.id}-${i}`,
+        brandId: b.id,
+        value: vals[(idx + i * 2) % vals.length],
+        x: 24 + Math.random() * 52,
+        y: 32 + Math.random() * 44,
+        fromX: 0,
+        fromY: 0,
+      });
+    }
+  });
+  return chips;
+}
+
+function pickWeightedCarSlot(): number {
+  const total = CAR_BRANDS.reduce((a, b) => a + b.weight, 0);
+  let r = Math.random() * total;
+  let chosen: CarBrandId = 'mercedes';
+  for (const b of CAR_BRANDS) {
+    r -= b.weight;
+    if (r <= 0) {
+      chosen = b.id;
+      break;
+    }
+  }
+  const matching = CAR_TRACK_24.filter((s) => s.brandId === chosen);
+  return matching[Math.floor(Math.random() * matching.length)].index;
+}
+
+function formatNowClock(): string {
+  const d = new Date();
+  let h = d.getHours();
+  const suffix = h >= 12 ? 'pm' : 'am';
+  h = h % 12 || 12;
+  return `${h.toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}:${d
+    .getSeconds()
+    .toString()
+    .padStart(2, '0')} ${suffix}`;
+}
+
+interface CarRouletteRoomProps {
+  player: PlayerState;
+  onExit: () => void;
+  onAdjustBalance: (delta: number, label: string, wagered: number) => void;
+  onOpenLobbyModal: (modal: ModalType) => void;
+  onToggleSound: () => void;
+}
+
+export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
+  player,
+  onExit,
+  onAdjustBalance,
+  onOpenLobbyModal,
+  onToggleSound,
+}) => {
+  const [phase, setPhase] = useState<'betting' | 'spinning' | 'result'>('betting');
+  const [timer, setTimer] = useState<number>(11);
+  const [period, setPeriod] = useState<number>(202612092405);
+  const [history, setHistory] = useState<CarBrandId[]>(INITIAL_CAR_HISTORY);
+  const [lastBigTimes, setLastBigTimes] = useState({
+    ferrari: '10:10:30 pm',
+    lambo: '09:43:52 pm',
+    maserati: '10:40:32 pm',
+  });
+
+  const [activeSlot, setActiveSlot] = useState<number>(0);
+  const [trailSlots, setTrailSlots] = useState<number[]>([0]);
+  const [winnerBrand, setWinnerBrand] = useState<CarBrandId | null>(null);
+  const [showVictory, setShowVictory] = useState<boolean>(false);
+
+  const [chipSlots, setChipSlots] = useState<number[]>([1, 5, 10, 20]);
+  const [selectedChip, setSelectedChip] = useState<number>(1);
+  const [myBets, setMyBets] = useState<Record<CarBrandId, number>>(EMPTY_CAR_NUMS);
+  const [lastRoundBets, setLastRoundBets] = useState<Record<CarBrandId, number>>(EMPTY_CAR_NUMS);
+  const [tablePools, setTablePools] = useState<Record<CarBrandId, number>>(createInitialCarPools);
+  const [boardChips, setBoardChips] = useState<PlacedCarChip[]>(createInitialCarChips);
+
+  const [drawingNotice, setDrawingNotice] = useState<string | null>(null);
+  const [roomToast, setRoomToast] = useState<string | null>(null);
+  const [activeEmote, setActiveEmote] = useState<string | null>(null);
+  const [subModal, setSubModal] = useState<
+    null | 'trend' | 'chips' | 'emote' | 'jackpot' | 'players' | 'menu'
+  >(null);
+  const [selectedPlayerInfo, setSelectedPlayerInfo] = useState<{
+    id: string;
+    name: string;
+    region: string;
+    vip: number;
+    balance: number;
+    sprite: string;
+    ringClass: string;
+    badgeBg: string;
+  } | null>(null);
+  const [magicFx, setMagicFx] = useState<{ icon: string; seatId: string; text: string } | null>(
+    null
+  );
+
+  const myBetsRef = useRef(myBets);
+  myBetsRef.current = myBets;
+  const activeSlotRef = useRef(activeSlot);
+  activeSlotRef.current = activeSlot;
+  const onAdjustRef = useRef(onAdjustBalance);
+  onAdjustRef.current = onAdjustBalance;
+  const spinTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
+    };
+  }, []);
+
+  const flashToast = useCallback((msg: string) => {
+    setRoomToast(msg);
+    setTimeout(() => setRoomToast((c) => (c === msg ? null : c)), 2500);
+  }, []);
+
+  const flashDrawing = useCallback((msg: string) => {
+    setDrawingNotice(msg);
+    setTimeout(() => setDrawingNotice((c) => (c === msg ? null : c)), 2000);
+  }, []);
+
+  // Bot chip tossing during Betting phase
+  useEffect(() => {
+    if (phase !== 'betting') return;
+    const weighted: CarBrandId[] = [
+      'mercedes', 'mercedes', 'bmw', 'bmw', 'lexus', 'lexus', 'vw', 'vw',
+      'porsche', 'maserati', 'lambo', 'ferrari',
+    ];
+    const botVals = [1, 5, 10, 20, 50, 100, 500];
+    const iv = window.setInterval(() => {
+      const batch: PlacedCarChip[] = [];
+      const addPools = EMPTY_CAR_NUMS();
+      for (let k = 0; k < 3; k += 1) {
+        const brandId = weighted[Math.floor(Math.random() * weighted.length)];
+        const val = botVals[Math.floor(Math.random() * botVals.length)];
+        addPools[brandId] += val;
+        batch.push({
+          id: `cc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
+          brandId,
+          value: val,
+          x: 20 + Math.random() * 60,
+          y: 28 + Math.random() * 48,
+          fromX: Math.random() < 0.5 ? -110 : 110,
+          fromY: -90 + Math.random() * 160,
+        });
+      }
+      setTablePools((prev) => ({
+        ferrari: prev.ferrari + addPools.ferrari,
+        lambo: prev.lambo + addPools.lambo,
+        maserati: prev.maserati + addPools.maserati,
+        porsche: prev.porsche + addPools.porsche,
+        mercedes: prev.mercedes + addPools.mercedes,
+        bmw: prev.bmw + addPools.bmw,
+        lexus: prev.lexus + addPools.lexus,
+        vw: prev.vw + addPools.vw,
+      }));
+      setBoardChips((prev) => [...prev.slice(-56), ...batch]);
+    }, 420);
+
+    return () => window.clearInterval(iv);
+  }, [phase]);
+
+  const runCarSpin = useCallback(() => {
+    const targetSlot = pickWeightedCarSlot();
+    const startSlot = activeSlotRef.current;
+    const dist = (targetSlot - startSlot + 24) % 24;
+    const totalSteps = 48 + (dist === 0 ? 24 : dist);
+    let step = 0;
+    let cur = startSlot;
+
+    const advance = () => {
+      if (!mountedRef.current) return;
+      step += 1;
+      cur = (cur + 1) % 24;
+      setActiveSlot(cur);
+      setTrailSlots([cur, (cur + 23) % 24, (cur + 22) % 24, (cur + 21) % 24]);
+
+      if (step % 2 === 0 || step > totalSteps - 10) soundFX.playClick();
+
+      if (step < totalSteps) {
+        const rem = totalSteps - step;
+        let delay = 52;
+        if (rem <= 15) delay = 72 + (15 - rem) * 14;
+        if (rem <= 6) delay = 190 + (6 - rem) * 34;
+        spinTimerRef.current = window.setTimeout(advance, delay);
+      } else {
+        const winId = CAR_TRACK_24[targetSlot].brandId;
+        const winDef = CAR_MAP[winId];
+        setTrailSlots([targetSlot]);
+        setWinnerBrand(winId);
+        setPhase('result');
+        setShowVictory(true);
+        setHistory((h) => [...h.slice(-29), winId]);
+        if (winId === 'ferrari' || winId === 'lambo' || winId === 'maserati') {
+          setLastBigTimes((prev) => ({ ...prev, [winId]: formatNowClock() }));
+        }
+
+        const bets = myBetsRef.current;
+        const totalStaked = Object.values(bets).reduce((a, b) => a + b, 0);
+        const winBet = bets[winId] || 0;
+        if (winBet > 0) {
+          const payout = winBet * winDef.multiplier;
+          soundFX.playWin();
+          onAdjustRef.current(payout, `Car Roulette (${winDef.name} x${winDef.multiplier})`, 0);
+          flashToast(`YOU WON ₹${payout.toFixed(2)} ON ${winDef.name}!`);
+        } else if (totalStaked > 0) {
+          soundFX.playLoss();
+        }
+        if (totalStaked > 0) setLastRoundBets({ ...bets });
+
+        spinTimerRef.current = window.setTimeout(() => {
+          if (!mountedRef.current) return;
+          setShowVictory(false);
+          setWinnerBrand(null);
+          setBoardChips([]);
+          setTablePools(EMPTY_CAR_NUMS());
+          setMyBets(EMPTY_CAR_NUMS());
+          setPeriod((p) => p + 1);
+          setPhase('betting');
+          setTimer(14);
+        }, 3200);
+      }
+    };
+
+    spinTimerRef.current = window.setTimeout(advance, 80);
+  }, [flashToast]);
+
+  useEffect(() => {
+    if (phase !== 'betting') return;
+    const iv = window.setInterval(() => {
+      setTimer((prev) => {
+        if (prev > 1) return prev - 1;
+        setPhase('spinning');
+        runCarSpin();
+        return 0;
+      });
+    }, 1000);
+    return () => window.clearInterval(iv);
+  }, [phase, runCarSpin]);
+
+  const placeCarBet = (brandId: CarBrandId) => {
+    if (phase !== 'betting') {
+      flashDrawing('The game is drawing a lottery, waiting for the next round!');
+      return;
+    }
+    if (player.balance < selectedChip) {
+      soundFX.playLoss();
+      flashToast('Insufficient balance! Tap Add Cash.');
+      onOpenLobbyModal('add_cash');
+      return;
+    }
+    soundFX.playClick();
+    onAdjustBalance(-selectedChip, `Car Roulette (${CAR_MAP[brandId].name})`, selectedChip);
+    setMyBets((prev) => ({ ...prev, [brandId]: prev[brandId] + selectedChip }));
+    setTablePools((prev) => ({ ...prev, [brandId]: prev[brandId] + selectedChip }));
+    setBoardChips((prev) => [
+      ...prev.slice(-60),
+      {
+        id: `me-car-${Date.now()}-${Math.random()}`,
+        brandId,
+        value: selectedChip,
+        x: 24 + Math.random() * 52,
+        y: 30 + Math.random() * 44,
+        fromX: 0,
+        fromY: 135,
+      },
+    ]);
+  };
+
+  const handleRepeat = () => {
+    if (phase !== 'betting') {
+      flashDrawing('The game is drawing a lottery, waiting for the next round!');
+      return;
+    }
+    const needed = Object.values(lastRoundBets).reduce((a, b) => a + b, 0);
+    if (needed <= 0) {
+      flashToast('Place a bet first to use REPEAT.');
+      return;
+    }
+    if (player.balance < needed) {
+      soundFX.playLoss();
+      flashToast('Not enough balance for REPEAT!');
+      onOpenLobbyModal('add_cash');
+      return;
+    }
+    soundFX.playCoin();
+    onAdjustBalance(-needed, 'Car Roulette Repeat', needed);
+    setMyBets((prev) => {
+      const next = { ...prev };
+      (Object.keys(lastRoundBets) as CarBrandId[]).forEach((k) => {
+        next[k] += lastRoundBets[k];
+      });
+      return next;
+    });
+    setTablePools((prev) => {
+      const next = { ...prev };
+      (Object.keys(lastRoundBets) as CarBrandId[]).forEach((k) => {
+        next[k] += lastRoundBets[k];
+      });
+      return next;
+    });
+    flashToast(`Repeat ₹${needed} placed!`);
+  };
+
+  const recent6 = history.slice(-6);
+  const circ = 2 * Math.PI * 36;
+  const ringOffset = circ * (1 - (phase === 'betting' ? timer / 14 : 1));
+
+  return (
+    <div className="fixed inset-0 z-40 bg-[#080b14] flex items-center justify-center sm:py-3">
+      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-cyan-400/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-gradient-to-b from-[#130e1c] via-[#0e1629] to-[#121926] overflow-hidden flex flex-col select-none">
+        {/* ================= TOP BAR ================= */}
+        <div className="relative z-20 shrink-0 flex items-start justify-between px-3 pt-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playClick();
+              setSubModal('menu');
+            }}
+            aria-label="Game menu"
+            className="w-10 h-10 rounded-full bg-[#132945] border-2 border-cyan-300/60 text-cyan-200 flex items-center justify-center active:scale-90 transition cursor-pointer shadow"
+          >
+            <List className="w-5 h-5" />
+          </button>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                onOpenLobbyModal('bonus_pot');
+              }}
+              className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
+            >
+              <img
+                src="/assets/sprites/promo_bonus.png"
+                alt="Bonus Pot"
+                referrerPolicy="no-referrer"
+                className="w-10 h-10 rounded-full object-cover"
+              />
+              <span className="absolute -top-1 -right-2.5 px-1.5 py-[0.5px] rounded-full bg-gradient-to-b from-[#ff7a18] to-[#d93d00] border border-amber-200/80 text-[8.5px] font-black text-white tabular-nums">
+                ₹{player.bonusPotAvailable.toFixed(2)}
+              </span>
+              <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow">Bonus</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                onOpenLobbyModal('add_cash');
+              }}
+              className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
+            >
+              <img
+                src="/assets/sprites/dvt/add_cash_coin.png"
+                alt="Add Cash"
+                referrerPolicy="no-referrer"
+                className="w-10 h-10 rounded-full object-cover"
+              />
+              <span className="notif-ring absolute top-0 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
+              <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow whitespace-nowrap">
+                Add Cash
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* ================= GOLDEN CAR ROULETTE MARQUEE SIGN ================= */}
+        <div className="relative z-20 shrink-0 flex justify-center -mt-1 -mb-1.5">
+          <img
+            src="/assets/sprites/car/header_sign.png"
+            alt="CAR ROULETTE"
+            referrerPolicy="no-referrer"
+            className="h-[34px] w-auto object-contain drop-shadow-[0_3px_10px_rgba(0,0,0,0.8)]"
+          />
+        </div>
+
+        {/* ================= MAIN 24-SLOT BLUE CAR ROULETTE BOARD ================= */}
+        <div className="relative shrink-0 px-3">
+          <div className="relative w-full aspect-square max-h-[372px] mx-auto rounded-[14px] bg-gradient-to-b from-[#1e60d4] via-[#134299] to-[#1a52bd] p-[5px] border-2 border-cyan-300/65 shadow-[0_0_24px_rgba(30,130,255,0.4)]">
+            <div className="w-full h-full grid grid-cols-7 grid-rows-7 gap-[3px]">
+              {/* 24 Perimeter Circular Car Brand Medallions */}
+              {CAR_TRACK_24.map((slot) => {
+                const brand = CAR_MAP[slot.brandId];
+                const trailPos = trailSlots.indexOf(slot.index);
+                const isHead = trailPos === 0;
+                const isTrail1 = trailPos === 1;
+                const isTrail2 = trailPos === 2;
+                const isTrail3 = trailPos === 3;
+
+                return (
+                  <div
+                    key={slot.index}
+                    style={{ gridRow: slot.row, gridColumn: slot.col }}
+                    className={`relative rounded-full flex items-center justify-center p-[1px] transition-transform duration-75 ${
+                      isHead
+                        ? 'ring-[3px] ring-white shadow-[0_0_16px_#ff5cf4,0_0_10px_#fff] scale-110 z-20'
+                        : isTrail1
+                        ? 'ring-2 ring-[#f48cff] shadow-[0_0_10px_#d946ef] z-10'
+                        : isTrail2
+                        ? 'ring-2 ring-[#c084fc]/70'
+                        : isTrail3
+                        ? 'ring-1 ring-[#a855f7]/45'
+                        : ''
+                    }`}
+                  >
+                    <img
+                      src={brand.logo}
+                      alt={brand.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full rounded-full object-contain drop-shadow"
+                    />
+                  </div>
+                );
+              })}
+
+              {/* Center 5x5 Futuristic Racing Arena */}
+              <div className="relative col-start-2 col-end-7 row-start-2 row-end-7 rounded-[10px] overflow-hidden bg-[#0a1a36] border-2 border-cyan-400/50 flex flex-col justify-between">
+                {/* Top Racing Track + Glowing Speedometer Dial */}
+                <div className="relative flex-1 overflow-hidden flex flex-col items-center justify-center">
+                  <img
+                    src="/assets/sprites/car/track_bg.jpg"
+                    alt="Race track"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover opacity-85 pointer-events-none"
+                  />
+
+                  {/* Live Ticker Strip over top of track */}
+                  <div className="pointer-events-none absolute top-1 inset-x-1.5 h-[17px] rounded bg-black/65 flex items-center overflow-hidden px-1 z-10">
+                    <Volume2 className="w-2.5 h-2.5 text-sky-300 shrink-0 mr-1" />
+                    <div className="overflow-hidden flex-1">
+                      <div className="animate-marquee text-[9px] font-bold leading-none">
+                        {[...TICKER_ANNOUNCEMENTS, ...TICKER_ANNOUNCEMENTS].map((item, idx) => (
+                          <span key={idx} className="inline-flex items-center mr-6">
+                            <span className="text-[#8ae3ff]">{item.vip}</span>
+                            <span className="mx-1 text-white">Won</span>
+                            <span className="text-[#ffd23f]">{item.amount}</span>
+                            <span className="mx-1 text-white">in</span>
+                            <span className="text-[#ff5947]">{item.game}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Speedometer Countdown Ring */}
+                  <div className="relative z-10 mt-3 w-[76px] h-[76px] rounded-full bg-gradient-to-b from-[#2b3b54] to-[#0c1829] border-2 border-cyan-300/80 shadow-[0_0_22px_rgba(0,220,255,0.65)] flex items-center justify-center">
+                    <svg
+                      viewBox="0 0 84 84"
+                      className={`absolute inset-0 w-full h-full -rotate-90 ${
+                        phase === 'spinning' ? 'animate-spin' : ''
+                      }`}
+                    >
+                      <circle cx="42" cy="42" r="36" fill="none" stroke="#1e293b" strokeWidth="5" />
+                      <circle
+                        cx="42"
+                        cy="42"
+                        r="36"
+                        fill="none"
+                        stroke="#22ff66"
+                        strokeWidth="5"
+                        strokeLinecap="round"
+                        strokeDasharray={circ}
+                        strokeDashoffset={phase === 'spinning' ? circ * 0.45 : ringOffset}
+                        className="transition-all duration-500"
+                      />
+                    </svg>
+                    <div className="w-[54px] h-[54px] rounded-full bg-gradient-to-b from-[#077694] to-[#04415e] flex items-center justify-center shadow-inner">
+                      <span className="font-mono text-[28px] font-black text-[#d8ffff] drop-shadow-[0_0_8px_#00f7ff] tabular-nums leading-none">
+                        {phase === 'betting' ? timer : 0}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="relative z-10 text-[13px] font-black text-white drop-shadow-[0_2px_4px_#000] mt-0.5">
+                    {phase === 'betting' ? 'Bet Time' : 'Showdown'}
+                  </div>
+                </div>
+
+                {/* Middle 3-Column Last Big-Car Hit Timestamps */}
+                <div className="grid grid-cols-3 divide-x divide-cyan-300/20 bg-gradient-to-b from-[#0c4c7a] to-[#083459] py-1.5 px-1 border-y border-cyan-300/30">
+                  {(['ferrari', 'lambo', 'maserati'] as const).map((bigId) => (
+                    <div key={bigId} className="flex flex-col items-center text-center">
+                      <img
+                        src={CAR_MAP[bigId].logo}
+                        alt={CAR_MAP[bigId].name}
+                        referrerPolicy="no-referrer"
+                        className="w-8 h-8 rounded-full object-contain"
+                      />
+                      <span className="mt-0.5 text-[8.5px] font-bold text-cyan-100 tabular-nums whitespace-nowrap">
+                        {lastBigTimes[bigId]}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Bottom 6-Icon Car Road + Purple Trend Button */}
+                <div className="bg-[#071a33] px-1.5 py-1 flex items-center justify-between gap-1">
+                  <div className="flex items-center justify-between flex-1">
+                    {recent6.map((bid, idx) => (
+                      <div key={idx} className="relative w-6 h-6 flex items-center justify-center">
+                        {idx === recent6.length - 1 && (
+                          <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-1 py-[0.5px] rounded-[2px] bg-red-600 text-[6.5px] font-black text-amber-200 leading-none">
+                            NEW
+                          </span>
+                        )}
+                        <img
+                          src={CAR_MAP[bid].logo}
+                          alt={CAR_MAP[bid].name}
+                          referrerPolicy="no-referrer"
+                          className="w-5 h-5 rounded-full object-contain"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      setSubModal('trend');
+                    }}
+                    aria-label="Open Car Roulette Trend"
+                    className="w-7 h-5 rounded bg-gradient-to-b from-[#8b8df0] to-[#4f52b8] border border-indigo-200/70 text-white flex items-center justify-center active:scale-90 transition cursor-pointer shrink-0"
+                  >
+                    <TrendingUp className="w-3.5 h-3.5 stroke-[2.8]" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* 6 Sliding Winged VIP Seats (Slide IN during Bet Time, Slide OUT during Showdown) */}
+            {CAR_SEATS.map((seat, idx) => {
+              const isLeft = seat.side === 'left';
+              const rowIdx = isLeft ? idx : idx - 3;
+              const topPos =
+                rowIdx === 0 ? 'top-[7%]' : rowIdx === 1 ? 'top-[38%]' : 'top-[69%]';
+              const hasMagic = magicFx && magicFx.seatId === seat.id;
+              return (
+                <button
+                  key={seat.id}
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setSelectedPlayerInfo({
+                      id: seat.id,
+                      name: seat.fullName,
+                      region: seat.region,
+                      vip: seat.vip,
+                      balance: seat.balance,
+                      sprite: seat.sprite,
+                      ringClass: seat.ringClass,
+                      badgeBg: seat.badgeBg,
+                    });
+                  }}
+                  aria-label={`View ${seat.name}`}
+                  className={`absolute z-30 ${isLeft ? '-left-1.5' : '-right-1.5'} ${topPos} flex flex-col items-center w-[56px] transition-all duration-300 cursor-pointer ${
+                    phase === 'betting'
+                      ? 'translate-x-0 opacity-100'
+                      : isLeft
+                      ? '-translate-x-16 opacity-0 pointer-events-none'
+                      : 'translate-x-16 opacity-0 pointer-events-none'
+                  }`}
+                >
+                  {hasMagic && (
+                    <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[30px] animate-bounce">
+                      {magicFx.icon}
+                    </span>
+                  )}
+                  <img
+                    src={seat.frameSprite}
+                    alt={seat.name}
+                    referrerPolicy="no-referrer"
+                    className="w-[50px] h-[50px] rounded-full object-cover drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
+                  />
+                  <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px]">
+                    {seat.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {drawingNotice && (
+            <div className="pointer-events-none absolute inset-x-0 top-[68%] z-40 bg-black/85 py-2 px-3 text-center text-[12px] font-bold text-white border-y border-white/15">
+              {drawingNotice}
+            </div>
+          )}
+        </div>
+
+        {/* ================= 4x2 FUTURISTIC HEX-BLUE CAR BETTING CARDS ================= */}
+        <div className="relative z-10 flex-1 px-2.5 pt-2 flex flex-col justify-center">
+          <div className="grid grid-cols-4 gap-1.5">
+            {CAR_BRANDS.map((brand) => {
+              const poolAmt = tablePools[brand.id];
+              const myAmt = myBets[brand.id];
+              const chipsHere = boardChips.filter((c) => c.brandId === brand.id);
+              const isWin = phase === 'result' && winnerBrand === brand.id;
+
+              return (
+                <button
+                  key={brand.id}
+                  type="button"
+                  onClick={() => placeCarBet(brand.id)}
+                  className={`relative h-[74px] sm:h-[78px] rounded-[7px] overflow-hidden flex flex-col items-center justify-between py-1 px-1 border transition cursor-pointer bg-gradient-to-b from-[#081938] via-[#0b2b63] to-[#0f489e] ${
+                    isWin
+                      ? 'border-white ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(0,238,255,0.95)] brightness-125'
+                      : 'border-cyan-400/55 active:scale-[0.97] active:brightness-115'
+                  }`}
+                >
+                  {/* Top Yellow Pool Counter */}
+                  <span className="relative z-20 text-[11px] font-black text-[#ffe454] tabular-nums leading-none drop-shadow-[0_1px_2px_#000]">
+                    {poolAmt > 0 ? poolAmt : '\u00A0'}
+                  </span>
+
+                  {/* Center Car Medallion + Multiplier */}
+                  <div className="relative flex flex-col items-center justify-center flex-1">
+                    <img
+                      src={brand.logo}
+                      alt={brand.name}
+                      referrerPolicy="no-referrer"
+                      className="w-[36px] h-[36px] rounded-full object-contain drop-shadow"
+                    />
+                    <span
+                      className="-mt-2 text-[15px] font-black text-white tracking-tight leading-none"
+                      style={{ textShadow: '0 1.5px 0 #021433, 0 0 6px #00d9ff' }}
+                    >
+                      x{brand.multiplier}
+                    </span>
+                  </div>
+
+                  {/* Player Own Wager Badge */}
+                  {myAmt > 0 && (
+                    <span className="absolute bottom-0.5 right-1 z-20 px-1 rounded bg-black/75 text-[9.5px] font-black text-[#6bff52] tabular-nums">
+                      ₹{myAmt}
+                    </span>
+                  )}
+
+                  {/* Scattered Real Casino Chips */}
+                  <div className="pointer-events-none absolute inset-0 z-10">
+                    {chipsHere.slice(-9).map((c) => (
+                      <div
+                        key={c.id}
+                        className="absolute -translate-x-1/2 -translate-y-1/2"
+                        style={{ left: `${c.x}%`, top: `${c.y}%` }}
+                      >
+                        <div
+                          className={c.fromX !== 0 || c.fromY !== 0 ? 'animate-chip-fly' : ''}
+                          style={
+                            {
+                              '--from-x': `${c.fromX}px`,
+                              '--from-y': `${c.fromY}px`,
+                            } as React.CSSProperties
+                          }
+                        >
+                          <CasinoChip value={c.value} size="xs" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Period Row Below Cards Matching Reference Photo */}
+          <div className="text-center text-[11px] font-bold text-slate-300/85 mt-1.5 tabular-nums">
+            Period{' '}
+            <span className="px-2 py-0.5 rounded bg-black/55 text-white font-extrabold">
+              {period}
+            </span>
+          </div>
+
+          {activeEmote && (
+            <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-2xl bg-black/85 border border-cyan-300 text-center shadow-xl">
+              <span className={activeEmote.length <= 3 ? 'text-4xl' : 'text-xs font-extrabold text-cyan-200'}>
+                {activeEmote}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* ================= LOWER ACTION BAR + STEEL BALANCE ARCH ================= */}
+        <div className="relative z-20 shrink-0 px-3 pt-0.5 flex items-end justify-between">
+          <div className="flex items-center gap-3 pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSubModal('jackpot');
+              }}
+              aria-label="Lucky 3Patti Jackpot"
+              className="active:scale-92 transition cursor-pointer"
+            >
+              <img
+                src="/assets/sprites/dvt/jackpot_badge.png"
+                alt="Jackpot"
+                referrerPolicy="no-referrer"
+                className="w-[46px] h-[46px] object-contain"
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSubModal('emote');
+              }}
+              aria-label="Open Chat"
+              className="w-10 h-10 rounded-full bg-[#132945] border-2 border-cyan-300/50 text-cyan-100 flex items-center justify-center active:scale-90 transition cursor-pointer"
+            >
+              <MessageCircle className="w-5 h-5 fill-cyan-100/90 text-[#0c1f36]" />
+            </button>
+          </div>
+
+          <div className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#455166] to-[#2e3747] border-t-2 border-x-2 border-[#7f90ad] shadow">
+            <div className="px-4 py-[2px] rounded-full bg-[#121824] text-[12px] font-black text-[#ffdf66] tabular-nums">
+              ₹{player.balance.toFixed(2)}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSubModal('players');
+              }}
+              aria-label="Online players"
+              className="w-10 h-10 rounded-full bg-[#132945] border-2 border-cyan-300/50 text-cyan-100 flex items-center justify-center active:scale-90 transition cursor-pointer"
+            >
+              <Users className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSubModal('chips');
+              }}
+              aria-label="Bet chips"
+              className="w-10 h-10 rounded-full active:scale-90 transition cursor-pointer"
+            >
+              <img
+                src="/assets/sprites/dvt/btn_gear_chip.png"
+                alt="Bet Chips"
+                referrerPolicy="no-referrer"
+                className="w-full h-full rounded-full object-contain"
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* ================= BOTTOM 4 CHIPS + EXACT ORANGE REPEAT BUTTON ================= */}
+        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#333c4d] via-[#222936] to-[#151a24] border-t-2 border-[#7f90ad] px-2.5 py-2 flex items-center justify-between gap-1.5">
+          {chipSlots.map((val) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSelectedChip(val);
+              }}
+              className="cursor-pointer rounded-full"
+            >
+              <CasinoChip
+                value={val}
+                size="lg"
+                selected={selectedChip === val}
+                dimmed={player.balance < val && selectedChip !== val}
+              />
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={handleRepeat}
+            aria-label="Repeat previous bet"
+            className="w-[62px] h-[62px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
+          >
+            <img
+              src="/assets/sprites/car/btn_repeat.png"
+              alt="REPEAT"
+              referrerPolicy="no-referrer"
+              className="w-full h-full rounded-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]"
+            />
+          </button>
+        </div>
+
+        {/* ================= SHOWDOWN SPORTS CAR VICTORY BANNER (97cc1311.jpg) ================= */}
+        {showVictory && winnerBrand && (
+          <div className="pointer-events-none absolute inset-0 z-40 bg-black/68 flex flex-col items-center justify-center px-4">
+            <div className="w-full flex flex-col items-center animate-victory-pop">
+              <div className="relative flex items-center justify-center">
+                <img
+                  src="/assets/sprites/car/car_showdown.png"
+                  alt={CAR_MAP[winnerBrand].name}
+                  referrerPolicy="no-referrer"
+                  className="w-[245px] h-auto object-contain drop-shadow-[0_10px_24px_rgba(0,180,255,0.65)]"
+                />
+                <img
+                  src={CAR_MAP[winnerBrand].logo}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="absolute -left-2 -top-2 w-12 h-12 rounded-full object-contain drop-shadow-[0_0_12px_rgba(255,255,255,0.9)]"
+                />
+                <span
+                  className="absolute right-1 bottom-2 font-arcade text-[40px] text-[#ffe23b] leading-none"
+                  style={{ textShadow: '0 2px 0 #5c3300, 0 4px 12px rgba(0,0,0,0.85)' }}
+                >
+                  x{CAR_MAP[winnerBrand].multiplier}
+                </span>
+              </div>
+
+              <div className="mt-2 w-[92%] py-2.5 bg-gradient-to-r from-transparent via-[#0b8cff] to-transparent border-y border-cyan-300/60 text-center shadow-[0_0_30px_rgba(11,140,255,0.85)]">
+                <span
+                  className="text-[28px] font-black text-[#ffe64d] tracking-wide"
+                  style={{ textShadow: '0 2px 6px rgba(0,0,0,0.75)' }}
+                >
+                  {CAR_MAP[winnerBrand].name}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {roomToast && (
+          <div className="pointer-events-none absolute top-[62px] left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-black/88 border border-cyan-300 text-xs font-black text-cyan-200 shadow-xl whitespace-nowrap">
+            {roomToast}
+          </div>
+        )}
+      </div>
+
+      {/* Car Trend Modal */}
+      {subModal === 'trend' && (
+        <div className="fixed inset-0 z-[70] bg-black/75 flex items-center justify-center p-3">
+          <div className="w-full max-w-[380px] rounded-2xl bg-[#111b33] border-2 border-cyan-400/45 shadow-2xl overflow-hidden">
+            <div className="relative bg-[#0a1224] py-3 px-4 border-b border-white/10 text-center">
+              <h3 className="text-[18px] font-black text-white">Car Roulette Trend</h3>
+              <button
+                type="button"
+                onClick={() => setSubModal(null)}
+                aria-label="Close trend"
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full border-2 border-white/80 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4 stroke-[3]" />
+              </button>
+            </div>
+            <div className="p-3 space-y-3">
+              <div className="grid grid-cols-4 gap-1.5">
+                {CAR_BRANDS.map((b) => {
+                  const cnt = history.filter((h) => h === b.id).length;
+                  return (
+                    <div key={b.id} className="rounded-lg bg-[#192847] p-1.5 flex flex-col items-center">
+                      <img src={b.logo} alt={b.name} referrerPolicy="no-referrer" className="w-8 h-8 rounded-full" />
+                      <span className="text-[10px] font-black text-amber-300">x{b.multiplier}</span>
+                      <span className="text-[10px] font-bold text-cyan-200">{cnt} hits</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-6 gap-1.5 bg-[#0a1326] p-2 rounded-xl">
+                {history.slice(-24).map((bid, i, arr) => (
+                  <div
+                    key={i}
+                    className={`relative rounded-full p-0.5 flex items-center justify-center ${
+                      i === arr.length - 1 ? 'ring-2 ring-amber-300' : ''
+                    }`}
+                  >
+                    <img src={CAR_MAP[bid].logo} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-full" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {subModal === 'chips' && (
+        <BetChipsModal
+          selectedChips={chipSlots}
+          onConfirm={(next) => {
+            setChipSlots(next);
+            if (!next.includes(selectedChip)) setSelectedChip(next[0]);
+          }}
+          onClose={() => setSubModal(null)}
+        />
+      )}
+      {subModal === 'emote' && (
+        <EmoteDrawer
+          onSendEmote={(c) => {
+            setActiveEmote(c);
+            setTimeout(() => setActiveEmote(null), 2600);
+          }}
+          onClose={() => setSubModal(null)}
+        />
+      )}
+      {subModal === 'jackpot' && (
+        <Lucky3PattiModal
+          balance={player.balance}
+          onAdjustBalance={onAdjustBalance}
+          onOpenAddCash={() => onOpenLobbyModal('add_cash')}
+          onClose={() => setSubModal(null)}
+        />
+      )}
+      {subModal === 'players' && (
+        <PlayersListModal
+          onSelectPlayer={(p) => {
+            setSubModal(null);
+            setSelectedPlayerInfo(p);
+          }}
+          onClose={() => setSubModal(null)}
+        />
+      )}
+      {selectedPlayerInfo && (
+        <PlayerInfoModal
+          target={selectedPlayerInfo}
+          onSendMagic={(icon, label, targetName, targetId) => {
+            setMagicFx({ icon, seatId: targetId, text: label });
+            flashToast(`Sent ${icon} ${label} to ${targetName}!`);
+            setTimeout(() => setMagicFx(null), 2200);
+          }}
+          onClose={() => setSelectedPlayerInfo(null)}
+        />
+      )}
+      {subModal === 'menu' && (
+        <DvtMenuModal
+          soundEnabled={player.soundEnabled}
+          onToggleSound={onToggleSound}
+          onExit={onExit}
+          onClose={() => setSubModal(null)}
+        />
+      )}
+    </div>
+  );
+};

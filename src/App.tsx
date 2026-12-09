@@ -5,8 +5,11 @@ import { LobbyStage } from './components/LobbyStage';
 import { PromoStrip } from './components/PromoStrip';
 import { TopBar } from './components/TopBar';
 import { MiniGameModal } from './components/games/MiniGameModal';
+import { CarRouletteRoom } from './components/games/carRoulette/CarRouletteRoom';
+import { CrashRoom } from './components/games/crash/CrashRoom';
 import { CricketBattleRoom } from './components/games/cricketBattle/CricketBattleRoom';
 import { DragonVsTigerRoom } from './components/games/dragonTiger/DragonVsTigerRoom';
+import { ZooRouletteRoom } from './components/games/zooRoulette/ZooRouletteRoom';
 import { BonusPotModal } from './components/modals/BonusPotModal';
 import { DailyBonusCardModal } from './components/modals/DailyBonusCardModal';
 import { FreeGiftPackModal } from './components/modals/FreeGiftPackModal';
@@ -504,10 +507,50 @@ export default function App() {
         />
       )}
 
+      {/* Full-Screen CRASH Room */}
+      {activeGame && activeGame.id === 'crash' && (
+        <CrashRoom
+          player={player}
+          onExit={() => setActiveGame(null)}
+          onAdjustBalance={handleAdjustBalance}
+          onOpenLobbyModal={setActiveModal}
+          onToggleSound={() =>
+            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+        />
+      )}
+
+      {/* Full-Screen Car Roulette Room */}
+      {activeGame && activeGame.id === 'car-roulette' && (
+        <CarRouletteRoom
+          player={player}
+          onExit={() => setActiveGame(null)}
+          onAdjustBalance={handleAdjustBalance}
+          onOpenLobbyModal={setActiveModal}
+          onToggleSound={() =>
+            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+        />
+      )}
+
+      {/* Full-Screen Zoo Roulette Room */}
+      {activeGame && activeGame.id === 'zoo-roulette' && (
+        <ZooRouletteRoom
+          player={player}
+          onExit={() => setActiveGame(null)}
+          onAdjustBalance={handleAdjustBalance}
+          onOpenLobbyModal={setActiveModal}
+          onToggleSound={() =>
+            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+        />
+      )}
+
       {/* Playable Mini-Game Modal for all other games */}
       {activeGame &&
-        activeGame.id !== 'dragon-tiger' &&
-        activeGame.id !== 'cricket-battle' && (
+        !['dragon-tiger', 'cricket-battle', 'crash', 'car-roulette', 'zoo-roulette'].includes(
+          activeGame.id
+        ) && (
           <MiniGameModal
             game={activeGame}
             balance={player.balance}

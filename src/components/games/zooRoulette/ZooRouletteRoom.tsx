@@ -1,0 +1,1353 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { List, MessageCircle, TrendingUp, Users, Volume2, X } from 'lucide-react';
+import { TICKER_ANNOUNCEMENTS } from '../../../data/lobbyData';
+import { ModalType, PlayerState } from '../../../types/app';
+import { soundFX } from '../../../utils/sound';
+import {
+  BetChipsModal,
+  DvtMenuModal,
+  EmoteDrawer,
+  Lucky3PattiModal,
+  PlayerInfoModal,
+  PlayersListModal,
+} from '../dragonTiger/DvtSubModals';
+import { CasinoChip } from '../dragonTiger/dvtData';
+
+type ZooOutcomeId =
+  | 'pigeon'
+  | 'swallow'
+  | 'peacock'
+  | 'eagle'
+  | 'rabbit'
+  | 'monkey'
+  | 'panda'
+  | 'lion'
+  | 'shark'
+  | 'goldshark'
+  | 'winmore'
+  | 'takeall';
+
+type ZooBetId =
+  | 'bird'
+  | 'shark'
+  | 'beast'
+  | 'pigeon'
+  | 'peacock'
+  | 'panda'
+  | 'monkey'
+  | 'swallow'
+  | 'eagle'
+  | 'lion'
+  | 'rabbit';
+
+interface ZooOutcomeDef {
+  id: ZooOutcomeId;
+  name: string;
+  sprite: string;
+  multiplier: number;
+  group: 'bird' | 'beast' | 'shark' | 'special';
+  weight: number;
+  tag?: string;
+}
+
+const ZOO_OUTCOMES: Record<ZooOutcomeId, ZooOutcomeDef> = {
+  pigeon: { id: 'pigeon', name: 'Pigeon', sprite: '/assets/sprites/zoo/animal_pigeon.png', multiplier: 8, group: 'bird', weight: 11 },
+  swallow: { id: 'swallow', name: 'Swallow', sprite: '/assets/sprites/zoo/animal_swallow.png', multiplier: 6, group: 'bird', weight: 15 },
+  peacock: { id: 'peacock', name: 'Peacock', sprite: '/assets/sprites/zoo/animal_peacock.png', multiplier: 8, group: 'bird', weight: 11 },
+  eagle: { id: 'eagle', name: 'Eagle', sprite: '/assets/sprites/zoo/animal_eagle.png', multiplier: 12, group: 'bird', weight: 7.5 },
+  rabbit: { id: 'rabbit', name: 'Rabbit', sprite: '/assets/sprites/zoo/animal_rabbit.png', multiplier: 6, group: 'beast', weight: 15 },
+  monkey: { id: 'monkey', name: 'Monkey', sprite: '/assets/sprites/zoo/animal_monkey.png', multiplier: 8, group: 'beast', weight: 11 },
+  panda: { id: 'panda', name: 'Panda', sprite: '/assets/sprites/zoo/animal_panda.png', multiplier: 8, group: 'beast', weight: 11 },
+  lion: { id: 'lion', name: 'Lion', sprite: '/assets/sprites/zoo/animal_lion.png', multiplier: 12, group: 'beast', weight: 7.5 },
+  shark: { id: 'shark', name: 'Shark', sprite: '/assets/sprites/zoo/animal_shark.png', multiplier: 24, group: 'shark', weight: 3.5, tag: 'x24' },
+  goldshark: { id: 'goldshark', name: 'Gold Shark', sprite: '/assets/sprites/zoo/animal_goldshark.png', multiplier: 100, group: 'shark', weight: 1.0, tag: 'x100' },
+  winmore: { id: 'winmore', name: 'Win more', sprite: '/assets/sprites/zoo/icon_winmore.png', multiplier: 2, group: 'special', weight: 3.5 },
+  takeall: { id: 'takeall', name: 'Take All', sprite: '/assets/sprites/zoo/icon_takeall.png', multiplier: 0, group: 'special', weight: 3.0 },
+};
+
+// Exact 28-slot clockwise perimeter track (9 cols x 7 rows) verified directly from a770837e.jpg
+const ZOO_TRACK_28: Array<{ index: number; row: number; col: number; outcome: ZooOutcomeId }> = [
+  // Top row (9 cols: 0..8)
+  { index: 0, row: 1, col: 1, outcome: 'pigeon' },
+  { index: 1, row: 1, col: 2, outcome: 'swallow' },
+  { index: 2, row: 1, col: 3, outcome: 'swallow' },
+  { index: 3, row: 1, col: 4, outcome: 'swallow' },
+  { index: 4, row: 1, col: 5, outcome: 'goldshark' },
+  { index: 5, row: 1, col: 6, outcome: 'rabbit' },
+  { index: 6, row: 1, col: 7, outcome: 'rabbit' },
+  { index: 7, row: 1, col: 8, outcome: 'rabbit' },
+  { index: 8, row: 1, col: 9, outcome: 'monkey' },
+  // Right col (5 rows: 9..13)
+  { index: 9, row: 2, col: 9, outcome: 'monkey' },
+  { index: 10, row: 3, col: 9, outcome: 'monkey' },
+  { index: 11, row: 4, col: 9, outcome: 'takeall' },
+  { index: 12, row: 5, col: 9, outcome: 'panda' },
+  { index: 13, row: 6, col: 9, outcome: 'panda' },
+  // Bottom row right->left (9 cols: 14..22)
+  { index: 14, row: 7, col: 9, outcome: 'panda' },
+  { index: 15, row: 7, col: 8, outcome: 'lion' },
+  { index: 16, row: 7, col: 7, outcome: 'lion' },
+  { index: 17, row: 7, col: 6, outcome: 'lion' },
+  { index: 18, row: 7, col: 5, outcome: 'shark' },
+  { index: 19, row: 7, col: 4, outcome: 'eagle' },
+  { index: 20, row: 7, col: 3, outcome: 'eagle' },
+  { index: 21, row: 7, col: 2, outcome: 'eagle' },
+  { index: 22, row: 7, col: 1, outcome: 'peacock' },
+  // Left col bottom->top (5 rows: 23..27)
+  { index: 23, row: 6, col: 1, outcome: 'peacock' },
+  { index: 24, row: 5, col: 1, outcome: 'peacock' },
+  { index: 25, row: 4, col: 1, outcome: 'winmore' },
+  { index: 26, row: 3, col: 1, outcome: 'pigeon' },
+  { index: 27, row: 2, col: 1, outcome: 'pigeon' },
+];
+
+const ZOO_SEATS = [
+  { id: 'zoo-s1', name: 'Shubham ..', fullName: 'Shubham Raj', region: 'India Delhi', balance: 74200, vip: 7, sprite: '/assets/sprites/dvt/seat_2.png', frameSprite: '/assets/sprites/dvt/seat_frame_2.png', side: 'left' as const, ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700', badgeBg: 'bg-purple-700' },
+  { id: 'zoo-s2', name: 'Purushot..', fullName: 'Purushottam K', region: 'India Bihar', balance: 29400, vip: 4, sprite: '/assets/sprites/dvt/seat_1.png', frameSprite: '/assets/sprites/dvt/seat_frame_1.png', side: 'left' as const, ringClass: 'from-amber-200 via-amber-400 to-orange-600', badgeBg: 'bg-amber-600' },
+  { id: 'zoo-s3', name: 'Kaif Kha..', fullName: 'Kaif Khan', region: 'India UP', balance: 18900, vip: 3, sprite: '/assets/sprites/dvt/seat_4.png', frameSprite: '/assets/sprites/dvt/seat_frame_3.png', side: 'left' as const, ringClass: 'from-sky-200 via-cyan-400 to-blue-700', badgeBg: 'bg-sky-600' },
+  { id: 'zoo-s4', name: 'PR KR', fullName: 'PR KR King', region: 'India Mumbai', balance: 88300, vip: 7, sprite: '/assets/sprites/dvt/seat_4.png', frameSprite: '/assets/sprites/dvt/seat_frame_2.png', side: 'right' as const, ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700', badgeBg: 'bg-purple-700' },
+  { id: 'zoo-s5', name: 'ADRIJA B..', fullName: 'ADRIJA Biswas', region: 'India Kolkata', balance: 41250, vip: 4, sprite: '/assets/sprites/dvt/seat_1.png', frameSprite: '/assets/sprites/dvt/seat_frame_5.png', side: 'right' as const, ringClass: 'from-amber-200 via-yellow-400 to-orange-600', badgeBg: 'bg-amber-600' },
+  { id: 'zoo-s6', name: 'Knowledg..', fullName: 'Knowledge Hub', region: 'India Pune', balance: 62500, vip: 6, sprite: '/assets/sprites/dvt/seat_5.png', frameSprite: '/assets/sprites/dvt/seat_frame_6.png', side: 'right' as const, ringClass: 'from-yellow-200 via-amber-400 to-red-600', badgeBg: 'bg-red-600' },
+];
+
+const INITIAL_ZOO_HISTORY: ZooOutcomeId[] = [
+  'lion', 'pigeon', 'rabbit', 'monkey', 'panda', 'peacock',
+  'swallow', 'eagle', 'rabbit', 'pigeon', 'monkey', 'panda',
+  'peacock', 'swallow', 'swallow', 'swallow', 'eagle', 'swallow', 'lion',
+];
+
+const EMPTY_ZOO_BETS = (): Record<ZooBetId, number> => ({
+  bird: 0,
+  shark: 0,
+  beast: 0,
+  pigeon: 0,
+  peacock: 0,
+  panda: 0,
+  monkey: 0,
+  swallow: 0,
+  eagle: 0,
+  lion: 0,
+  rabbit: 0,
+});
+
+function createInitialZooPools(): Record<ZooBetId, number> {
+  return {
+    bird: 178333,
+    shark: 803,
+    beast: 163638,
+    pigeon: 29882,
+    peacock: 28151,
+    panda: 31325,
+    monkey: 30161,
+    swallow: 45814,
+    eagle: 18250,
+    lion: 13947,
+    rabbit: 33614,
+  };
+}
+
+interface PlacedZooChip {
+  id: string;
+  betId: ZooBetId;
+  value: number;
+  x: number;
+  y: number;
+  fromX: number;
+  fromY: number;
+}
+
+function createInitialZooChips(): PlacedZooChip[] {
+  const keys: ZooBetId[] = [
+    'bird', 'shark', 'beast', 'pigeon', 'peacock', 'panda', 'monkey', 'swallow', 'eagle', 'lion', 'rabbit',
+  ];
+  const vals = [1, 5, 10, 20, 50, 100, 500];
+  const out: PlacedZooChip[] = [];
+  keys.forEach((betId, i) => {
+    const cnt = betId === 'bird' || betId === 'beast' ? 4 : 2;
+    for (let k = 0; k < cnt; k += 1) {
+      out.push({
+        id: `iz-${betId}-${k}`,
+        betId,
+        value: vals[(i + k * 2) % vals.length],
+        x: 24 + Math.random() * 52,
+        y: 32 + Math.random() * 44,
+        fromX: 0,
+        fromY: 0,
+      });
+    }
+  });
+  return out;
+}
+
+function pickWeightedZooSlot(): number {
+  const defs = Object.values(ZOO_OUTCOMES);
+  const total = defs.reduce((a, d) => a + d.weight, 0);
+  let r = Math.random() * total;
+  let chosen: ZooOutcomeId = 'swallow';
+  for (const d of defs) {
+    r -= d.weight;
+    if (r <= 0) {
+      chosen = d.id;
+      break;
+    }
+  }
+  const matching = ZOO_TRACK_28.filter((s) => s.outcome === chosen);
+  return matching[Math.floor(Math.random() * matching.length)].index;
+}
+
+function formatNowClock(): string {
+  const d = new Date();
+  let h = d.getHours();
+  const suffix = h >= 12 ? 'pm' : 'am';
+  h = h % 12 || 12;
+  return `${h.toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}:${d
+    .getSeconds()
+    .toString()
+    .padStart(2, '0')}${suffix}`;
+}
+
+// Exact ZOO TREND Modal matching Screenshot a9de3aeb.jpg (Last 100 Rounds + 6-col Road with zig-zag SVG line)
+const ZooTrendModal: React.FC<{ history: ZooOutcomeId[]; onClose: () => void }> = ({
+  history,
+  onClose,
+}) => {
+  const rows: ZooOutcomeId[] = [
+    'goldshark',
+    'shark',
+    'swallow',
+    'peacock',
+    'pigeon',
+    'eagle',
+    'rabbit',
+    'panda',
+    'monkey',
+    'lion',
+  ];
+  const last6 = history.slice(-6);
+  const startRoundNum = Math.max(1, 52 - last6.length);
+
+  // Build zig-zag coordinates across the 6 columns (row index 0..9)
+  const points = last6
+    .map((o, colIdx) => {
+      const rIdx = rows.indexOf(o);
+      if (rIdx === -1) return null;
+      const x = ((colIdx + 0.5) / 6) * 100;
+      const y = ((rIdx + 0.5) / rows.length) * 100;
+      return `${x},${y}`;
+    })
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div className="fixed inset-0 z-[70] bg-black/75 flex items-center justify-center p-3">
+      <div className="w-full max-w-[390px] rounded-2xl bg-[#181d30] border-2 border-[#3f4b6e] shadow-2xl overflow-hidden">
+        <div className="relative bg-[#111524] py-3 px-4 border-b border-white/10 text-center">
+          <h3 className="text-[20px] font-black text-white tracking-wider">TREND</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close trend"
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full border-2 border-white/80 text-white flex items-center justify-center active:scale-90 transition cursor-pointer"
+          >
+            <X className="w-4 h-4 stroke-[3]" />
+          </button>
+        </div>
+
+        <div className="p-3 space-y-2.5">
+          <div className="text-center text-[13px] font-extrabold text-slate-200">
+            Last 100 Rounds
+          </div>
+
+          {/* Recent 8 Strip with NEW tag */}
+          <div className="relative flex items-center justify-between bg-[#0b101c] border border-white/10 rounded-lg px-2 py-1.5">
+            {history.slice(-8).map((oid, idx, arr) => (
+              <div key={idx} className="relative w-8 h-8 flex items-center justify-center">
+                {idx === arr.length - 1 && (
+                  <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-1 py-[0.5px] rounded-[2px] bg-red-600 text-[7px] font-black text-amber-200 leading-none">
+                    NEW
+                  </span>
+                )}
+                <img
+                  src={ZOO_OUTCOMES[oid].sprite}
+                  alt={ZOO_OUTCOMES[oid].name}
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 object-contain"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="text-center text-[13px] font-extrabold text-slate-200">Road</div>
+
+          {/* 6-Column Road Matrix with Zig-Zag Line matching a9de3aeb.jpg */}
+          <div className="rounded-xl bg-[#11172a] border border-slate-500/40 overflow-hidden">
+            {/* Header Round Numbers */}
+            <div className="grid grid-cols-7 bg-[#1d2742] border-b border-slate-600/40 py-1 text-center text-[13px] font-black text-[#ffda47] tabular-nums">
+              <span />
+              {last6.map((_, idx) => (
+                <span key={idx}>{startRoundNum + idx}</span>
+              ))}
+            </div>
+
+            <div className="relative grid grid-cols-7">
+              {/* Left Animal Axis Column */}
+              <div className="flex flex-col divide-y divide-slate-700/40 border-r border-slate-600/40 bg-[#151e36]">
+                {rows.map((rid) => (
+                  <div key={rid} className="h-[30px] flex items-center justify-center relative">
+                    <img
+                      src={ZOO_OUTCOMES[rid].sprite}
+                      alt={ZOO_OUTCOMES[rid].name}
+                      referrerPolicy="no-referrer"
+                      className="w-6 h-6 object-contain"
+                    />
+                    {ZOO_OUTCOMES[rid].tag && (
+                      <span className="absolute bottom-0 right-0.5 text-[7.5px] font-black text-amber-300 drop-shadow">
+                        {ZOO_OUTCOMES[rid].tag}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* 6-Column Grid + Overlay SVG Zig-Zag Line */}
+              <div className="relative col-span-6">
+                <svg
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 w-full h-full z-10"
+                >
+                  <polyline
+                    points={points}
+                    fill="none"
+                    stroke="#ff3b6b"
+                    strokeWidth="2.4"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <polyline
+                    points={points}
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth="1.2"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+
+                <div className="grid grid-cols-6">
+                  {rows.map((rid, rIdx) =>
+                    last6.map((actual, cIdx) => {
+                      const hit = actual === rid;
+                      const missCount = ((rIdx * 7 + cIdx + 3) % 45) + 1;
+                      return (
+                        <div
+                          key={`${rid}-${cIdx}`}
+                          className="h-[30px] border-b border-r border-slate-700/35 flex items-center justify-center relative z-20"
+                        >
+                          {hit ? (
+                            <img
+                              src={ZOO_OUTCOMES[rid].sprite}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                              className="w-6 h-6 object-contain drop-shadow-[0_0_6px_rgba(255,255,255,0.7)]"
+                            />
+                          ) : (
+                            <span className="text-[11px] font-bold text-slate-300/80 tabular-nums">
+                              {missCount}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface ZooRouletteRoomProps {
+  player: PlayerState;
+  onExit: () => void;
+  onAdjustBalance: (delta: number, label: string, wagered: number) => void;
+  onOpenLobbyModal: (modal: ModalType) => void;
+  onToggleSound: () => void;
+}
+
+export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
+  player,
+  onExit,
+  onAdjustBalance,
+  onOpenLobbyModal,
+  onToggleSound,
+}) => {
+  const [phase, setPhase] = useState<'betting' | 'spinning' | 'result'>('betting');
+  const [timer, setTimer] = useState<number>(12);
+  const [showStartBanner, setShowStartBanner] = useState<boolean>(true);
+  const [period, setPeriod] = useState<number>(202612092335);
+  const [history, setHistory] = useState<ZooOutcomeId[]>(INITIAL_ZOO_HISTORY);
+  const [specialTimes, setSpecialTimes] = useState({
+    winmore: '10:08:59am',
+    goldshark: '09:42:11pm',
+    shark: '09:34:15pm',
+  });
+
+  const [activeSlot, setActiveSlot] = useState<number>(7);
+  const [trailSlots, setTrailSlots] = useState<number[]>([7]);
+  const [winnerOutcome, setWinnerOutcome] = useState<ZooOutcomeId | null>(null);
+  const [showVictory, setShowVictory] = useState<boolean>(false);
+
+  const [chipSlots, setChipSlots] = useState<number[]>([1, 5, 10, 20]);
+  const [selectedChip, setSelectedChip] = useState<number>(1);
+  const [myBets, setMyBets] = useState<Record<ZooBetId, number>>(EMPTY_ZOO_BETS);
+  const [lastRoundBets, setLastRoundBets] = useState<Record<ZooBetId, number>>(EMPTY_ZOO_BETS);
+  const [tablePools, setTablePools] = useState<Record<ZooBetId, number>>(createInitialZooPools);
+  const [boardChips, setBoardChips] = useState<PlacedZooChip[]>(createInitialZooChips);
+
+  const [roomToast, setRoomToast] = useState<string | null>(null);
+  const [activeEmote, setActiveEmote] = useState<string | null>(null);
+  const [subModal, setSubModal] = useState<
+    null | 'trend' | 'chips' | 'emote' | 'jackpot' | 'players' | 'menu'
+  >(null);
+  const [selectedPlayerInfo, setSelectedPlayerInfo] = useState<{
+    id: string;
+    name: string;
+    region: string;
+    vip: number;
+    balance: number;
+    sprite: string;
+    ringClass: string;
+    badgeBg: string;
+  } | null>(null);
+  const [magicFx, setMagicFx] = useState<{ icon: string; seatId: string; text: string } | null>(
+    null
+  );
+
+  const myBetsRef = useRef(myBets);
+  myBetsRef.current = myBets;
+  const activeSlotRef = useRef(activeSlot);
+  activeSlotRef.current = activeSlot;
+  const onAdjustRef = useRef(onAdjustBalance);
+  onAdjustRef.current = onAdjustBalance;
+  const spinTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const t = window.setTimeout(() => setShowStartBanner(false), 1600);
+    return () => {
+      mountedRef.current = false;
+      window.clearTimeout(t);
+      if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
+    };
+  }, []);
+
+  const flashToast = useCallback((msg: string) => {
+    setRoomToast(msg);
+    setTimeout(() => setRoomToast((c) => (c === msg ? null : c)), 2500);
+  }, []);
+
+  // Bot chip tossing during Betting phase
+  useEffect(() => {
+    if (phase !== 'betting') return;
+    const keys: ZooBetId[] = [
+      'bird', 'bird', 'beast', 'beast', 'pigeon', 'peacock', 'panda', 'monkey',
+      'swallow', 'eagle', 'lion', 'rabbit', 'shark',
+    ];
+    const botVals = [1, 5, 10, 20, 50, 100, 500];
+    const iv = window.setInterval(() => {
+      const batch: PlacedZooChip[] = [];
+      const delta = EMPTY_ZOO_BETS();
+      for (let k = 0; k < 4; k += 1) {
+        const betId = keys[Math.floor(Math.random() * keys.length)];
+        const val = botVals[Math.floor(Math.random() * botVals.length)];
+        delta[betId] += val;
+        batch.push({
+          id: `zc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
+          betId,
+          value: val,
+          x: 20 + Math.random() * 60,
+          y: 26 + Math.random() * 48,
+          fromX: Math.random() < 0.5 ? -120 : 120,
+          fromY: -95 + Math.random() * 170,
+        });
+      }
+      setTablePools((prev) => {
+        const next = { ...prev };
+        (Object.keys(delta) as ZooBetId[]).forEach((k) => {
+          next[k] += delta[k];
+        });
+        return next;
+      });
+      setBoardChips((prev) => [...prev.slice(-68), ...batch]);
+    }, 390);
+    return () => window.clearInterval(iv);
+  }, [phase]);
+
+  const runZooSpin = useCallback(() => {
+    const targetSlot = pickWeightedZooSlot();
+    const startSlot = activeSlotRef.current;
+    const dist = (targetSlot - startSlot + 28) % 28;
+    const totalSteps = 56 + (dist === 0 ? 28 : dist);
+    let step = 0;
+    let cur = startSlot;
+
+    const advance = () => {
+      if (!mountedRef.current) return;
+      step += 1;
+      cur = (cur + 1) % 28;
+      setActiveSlot(cur);
+      setTrailSlots([cur, (cur + 27) % 28, (cur + 26) % 28, (cur + 25) % 28]);
+
+      if (step % 2 === 0 || step > totalSteps - 10) soundFX.playClick();
+
+      if (step < totalSteps) {
+        const rem = totalSteps - step;
+        let delay = 48;
+        if (rem <= 16) delay = 68 + (16 - rem) * 13;
+        if (rem <= 6) delay = 185 + (6 - rem) * 32;
+        spinTimerRef.current = window.setTimeout(advance, delay);
+      } else {
+        const winId = ZOO_TRACK_28[targetSlot].outcome;
+        const winDef = ZOO_OUTCOMES[winId];
+        setTrailSlots([targetSlot]);
+        setWinnerOutcome(winId);
+        setPhase('result');
+        setShowVictory(true);
+        if (winId !== 'winmore' && winId !== 'takeall') {
+          setHistory((h) => [...h.slice(-29), winId]);
+        }
+        if (winId === 'winmore' || winId === 'goldshark' || winId === 'shark') {
+          setSpecialTimes((prev) => ({ ...prev, [winId]: formatNowClock() }));
+        }
+
+        // Settle player bets (supports Bird x2, Beast x2, Shark x24/x100, and individual animals!)
+        const bets = myBetsRef.current;
+        const totalStaked = Object.values(bets).reduce((a, b) => a + b, 0);
+        let payout = 0;
+
+        if (winId === 'takeall') {
+          payout = 0;
+        } else if (winId === 'winmore') {
+          payout = totalStaked * 2;
+        } else if (winId === 'goldshark') {
+          payout += bets.shark * 100;
+        } else if (winId === 'shark') {
+          payout += bets.shark * 24;
+        } else {
+          if (winDef.group === 'bird' && bets.bird > 0) payout += bets.bird * 2;
+          if (winDef.group === 'beast' && bets.beast > 0) payout += bets.beast * 2;
+          const exactBet = bets[winId as ZooBetId] || 0;
+          if (exactBet > 0) payout += exactBet * winDef.multiplier;
+        }
+
+        if (payout > 0) {
+          soundFX.playWin();
+          onAdjustRef.current(payout, `Zoo Roulette (${winDef.name})`, 0);
+          flashToast(`YOU WON ₹${payout.toFixed(2)} ON ${winDef.name}!`);
+        } else if (totalStaked > 0) {
+          soundFX.playLoss();
+        }
+        if (totalStaked > 0) setLastRoundBets({ ...bets });
+
+        spinTimerRef.current = window.setTimeout(() => {
+          if (!mountedRef.current) return;
+          setShowVictory(false);
+          setWinnerOutcome(null);
+          setBoardChips([]);
+          setTablePools(EMPTY_ZOO_BETS());
+          setMyBets(EMPTY_ZOO_BETS());
+          setPeriod((p) => p + 1);
+          setPhase('betting');
+          setTimer(14);
+          setShowStartBanner(true);
+          window.setTimeout(() => {
+            if (mountedRef.current) setShowStartBanner(false);
+          }, 1500);
+        }, 3200);
+      }
+    };
+
+    spinTimerRef.current = window.setTimeout(advance, 80);
+  }, [flashToast]);
+
+  useEffect(() => {
+    if (phase !== 'betting') return;
+    const iv = window.setInterval(() => {
+      setTimer((prev) => {
+        if (prev > 1) return prev - 1;
+        setPhase('spinning');
+        runZooSpin();
+        return 0;
+      });
+    }, 1000);
+    return () => window.clearInterval(iv);
+  }, [phase, runZooSpin]);
+
+  const placeZooBet = (betId: ZooBetId) => {
+    if (phase !== 'betting') {
+      flashToast('Showdown in progress! Wait for Start Betting.');
+      return;
+    }
+    if (player.balance < selectedChip) {
+      soundFX.playLoss();
+      flashToast('Insufficient balance! Tap Add Cash.');
+      onOpenLobbyModal('add_cash');
+      return;
+    }
+    soundFX.playClick();
+    onAdjustBalance(-selectedChip, `Zoo Roulette (${betId.toUpperCase()})`, selectedChip);
+    setMyBets((prev) => ({ ...prev, [betId]: prev[betId] + selectedChip }));
+    setTablePools((prev) => ({ ...prev, [betId]: prev[betId] + selectedChip }));
+    setBoardChips((prev) => [
+      ...prev.slice(-72),
+      {
+        id: `me-zoo-${Date.now()}-${Math.random()}`,
+        betId,
+        value: selectedChip,
+        x: 24 + Math.random() * 52,
+        y: 28 + Math.random() * 44,
+        fromX: 0,
+        fromY: 135,
+      },
+    ]);
+  };
+
+  const handleRebet = () => {
+    if (phase !== 'betting') {
+      flashToast('Wait for next betting round to REBET.');
+      return;
+    }
+    const needed = Object.values(lastRoundBets).reduce((a, b) => a + b, 0);
+    if (needed <= 0) {
+      flashToast('Place a bet first to use REBET.');
+      return;
+    }
+    if (player.balance < needed) {
+      soundFX.playLoss();
+      flashToast('Not enough balance for REBET!');
+      onOpenLobbyModal('add_cash');
+      return;
+    }
+    soundFX.playCoin();
+    onAdjustBalance(-needed, 'Zoo Roulette Rebet', needed);
+    setMyBets((prev) => {
+      const next = { ...prev };
+      (Object.keys(lastRoundBets) as ZooBetId[]).forEach((k) => {
+        next[k] += lastRoundBets[k];
+      });
+      return next;
+    });
+    setTablePools((prev) => {
+      const next = { ...prev };
+      (Object.keys(lastRoundBets) as ZooBetId[]).forEach((k) => {
+        next[k] += lastRoundBets[k];
+      });
+      return next;
+    });
+    flashToast(`Rebet ₹${needed} placed!`);
+  };
+
+  const recent7 = history.slice(-7);
+  const winDef = winnerOutcome ? ZOO_OUTCOMES[winnerOutcome] : null;
+  const isBetCardWinning = (betId: ZooBetId) => {
+    if (phase !== 'result' || !winDef) return false;
+    if (betId === 'bird' && winDef.group === 'bird') return true;
+    if (betId === 'beast' && winDef.group === 'beast') return true;
+    if (betId === 'shark' && winDef.group === 'shark') return true;
+    return betId === winDef.id;
+  };
+
+  const animalCards: Array<{
+    id: ZooBetId;
+    label: string;
+    mult: string;
+    sprite: string;
+    tone: 'green' | 'purple';
+  }> = [
+    { id: 'pigeon', label: 'Pigeon', mult: 'x8', sprite: '/assets/sprites/zoo/animal_pigeon.png', tone: 'green' },
+    { id: 'peacock', label: 'Peacock', mult: 'x8', sprite: '/assets/sprites/zoo/animal_peacock.png', tone: 'green' },
+    { id: 'panda', label: 'Panda', mult: 'x8', sprite: '/assets/sprites/zoo/animal_panda.png', tone: 'purple' },
+    { id: 'monkey', label: 'Monkey', mult: 'x8', sprite: '/assets/sprites/zoo/animal_monkey.png', tone: 'purple' },
+    { id: 'swallow', label: 'Swallow', mult: 'x6', sprite: '/assets/sprites/zoo/animal_swallow.png', tone: 'green' },
+    { id: 'eagle', label: 'Eagle', mult: 'x12', sprite: '/assets/sprites/zoo/animal_eagle.png', tone: 'green' },
+    { id: 'lion', label: 'Lion', mult: 'x12', sprite: '/assets/sprites/zoo/animal_lion.png', tone: 'purple' },
+    { id: 'rabbit', label: 'Rabbit', mult: 'x6', sprite: '/assets/sprites/zoo/animal_rabbit.png', tone: 'purple' },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-40 bg-[#0b1f17] flex items-center justify-center sm:py-3">
+      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-gradient-to-b from-[#3bc6d9] via-[#135c3d] to-[#0c2617] overflow-hidden flex flex-col select-none">
+        {/* ================= TOP SKY + PALM TREES + ROULETTE ZOO HEADER ================= */}
+        <div className="relative shrink-0 h-[108px] overflow-hidden">
+          <img
+            src="/assets/sprites/zoo/zoo_header.jpg"
+            alt="ROULETTE ZOO"
+            referrerPolicy="no-referrer"
+            className="absolute inset-x-0 bottom-0 w-full h-[88px] object-cover pointer-events-none"
+          />
+
+          <div className="relative z-20 flex items-start justify-between px-3 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSubModal('menu');
+              }}
+              aria-label="Game menu"
+              className="w-10 h-10 rounded-full bg-[#6b4d32]/90 border-2 border-[#c29763] text-amber-100 flex items-center justify-center active:scale-90 transition cursor-pointer shadow"
+            >
+              <List className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  onOpenLobbyModal('bonus_pot');
+                }}
+                className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
+              >
+                <img
+                  src="/assets/sprites/promo_bonus.png"
+                  alt="Bonus Pot"
+                  referrerPolicy="no-referrer"
+                  className="w-9 h-9 rounded-full object-cover"
+                />
+                <span className="absolute -top-1 -right-2 px-1 py-[0.5px] rounded-full bg-gradient-to-b from-[#ff7a18] to-[#d93d00] border border-amber-200/80 text-[8px] font-black text-white tabular-nums">
+                  ₹{player.bonusPotAvailable.toFixed(2)}
+                </span>
+                <span className="-mt-1 text-[9px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000]">
+                  Bonus
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  onOpenLobbyModal('add_cash');
+                }}
+                className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
+              >
+                <img
+                  src="/assets/sprites/dvt/add_cash_coin.png"
+                  alt="Add Cash"
+                  referrerPolicy="no-referrer"
+                  className="w-9 h-9 rounded-full object-cover"
+                />
+                <span className="notif-ring absolute top-0 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
+                <span className="-mt-1 text-[9px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000] whitespace-nowrap">
+                  Add Cash
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Live Ticker Strip Over Jungle Header */}
+          <div className="pointer-events-none absolute bottom-1 inset-x-12 h-[17px] rounded bg-black/55 flex items-center overflow-hidden px-1.5 z-20">
+            <Volume2 className="w-3 h-3 text-sky-300 shrink-0 mr-1" />
+            <div className="overflow-hidden flex-1">
+              <div className="animate-marquee text-[9.5px] font-bold leading-none">
+                {[...TICKER_ANNOUNCEMENTS, ...TICKER_ANNOUNCEMENTS].map((item, idx) => (
+                  <span key={idx} className="inline-flex items-center mr-6">
+                    <span className="text-[#8ae3ff]">{item.vip}</span>
+                    <span className="mx-1 text-white">Won</span>
+                    <span className="text-[#ffd23f]">{item.amount}</span>
+                    <span className="mx-1 text-white">in</span>
+                    <span className="text-[#ff5947]">{item.game}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ================= MAIN 28-SLOT (9x7) JUNGLE BOARD ================= */}
+        <div className="relative shrink-0 px-1.5">
+          <div className="relative w-full h-[296px] sm:h-[312px] rounded-[12px] bg-[#1e7a52] p-[4px] border-2 border-[#3fd18b]/60 shadow-[0_6px_18px_rgba(0,0,0,0.55)]">
+            <div className="w-full h-full grid grid-cols-9 grid-rows-7 gap-[2.5px]">
+              {/* 28 Perimeter Animal / Special Tiles */}
+              {ZOO_TRACK_28.map((slot) => {
+                const def = ZOO_OUTCOMES[slot.outcome];
+                const trailPos = trailSlots.indexOf(slot.index);
+                const isHead = trailPos === 0;
+                const isTrail1 = trailPos === 1;
+                const isTrail2 = trailPos === 2;
+                const isTrail3 = trailPos === 3;
+
+                return (
+                  <div
+                    key={slot.index}
+                    style={{ gridRow: slot.row, gridColumn: slot.col }}
+                    className={`relative rounded-[5px] flex items-center justify-center p-[1.5px] transition-all duration-75 ${
+                      isHead
+                        ? 'bg-[#fff285]/80 border-2 border-white shadow-[0_0_16px_#ffe64d] scale-[1.08] z-20'
+                        : isTrail1
+                        ? 'bg-[#e8e36b]/60 border-2 border-[#fff08a] shadow-[0_0_10px_#ffe64d] z-10'
+                        : isTrail2
+                        ? 'bg-[#94cf5f]/45 border border-[#e3ff80]'
+                        : isTrail3
+                        ? 'bg-[#2a7353] border border-[#96ff96]/50'
+                        : 'bg-[#0e4235] border border-[#247a63]/70'
+                    }`}
+                  >
+                    <img
+                      src={def.sprite}
+                      alt={def.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain drop-shadow"
+                    />
+                    {def.tag && (
+                      <span className="absolute bottom-0 inset-x-0 text-center text-[8px] font-black text-[#ffe64d] leading-none drop-shadow-[0_1px_1px_#000]">
+                        {def.tag}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Center 7x5 Jungle Arena */}
+              <div className="relative col-start-2 col-end-9 row-start-2 row-end-7 rounded-[8px] overflow-hidden bg-[#062922] border-2 border-[#08382c] flex flex-col justify-between">
+                {/* Top Lion vs Eagle Banner + Countdown Ring */}
+                <div className="relative h-[46%] overflow-hidden flex flex-col items-center justify-center">
+                  <img
+                    src="/assets/sprites/zoo/zoo_arena_top.jpg"
+                    alt="Lion vs Eagle"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                  />
+
+                  {/* Golden Countdown Circle */}
+                  <div className="relative z-10 w-[52px] h-[52px] rounded-full bg-gradient-to-b from-[#ffeb6b] via-[#e69a12] to-[#9c5100] border-[3px] border-[#381800] ring-2 ring-[#48f551] flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.75)]">
+                    <span className="text-[22px] font-black text-[#2b0f00] tabular-nums leading-none">
+                      {phase === 'betting' ? timer : 0}
+                    </span>
+                  </div>
+                  <span
+                    className="relative z-10 text-[12px] font-black text-[#ffe875] leading-tight"
+                    style={{ textShadow: '0 1.5px 0 #3d1800, 0 2px 4px #000' }}
+                  >
+                    {phase === 'betting' ? 'Bet Time ...' : 'Showdown ...'}
+                  </span>
+                </div>
+
+                {/* Middle Special Hit Times (Win more | Gold Shark | Blue Shark) */}
+                <div className="flex-1 bg-[#062922] px-3 py-0.5 grid grid-cols-3 items-center text-center">
+                  <div className="flex flex-col items-center">
+                    <img src="/assets/sprites/zoo/icon_winmore.png" alt="Win more" referrerPolicy="no-referrer" className="w-9 h-9 object-contain" />
+                    <span className="text-[8.5px] font-bold text-teal-200/80 tabular-nums">{specialTimes.winmore}</span>
+                  </div>
+                  <div className="flex flex-col items-center">
+                    <img src="/assets/sprites/zoo/animal_goldshark.png" alt="Gold Shark" referrerPolicy="no-referrer" className="w-9 h-9 object-contain" />
+                    <span className="text-[8.5px] font-bold text-teal-200/80 tabular-nums">{specialTimes.goldshark}</span>
+                  </div>
+                  <div className="flex flex-col items-center">
+                    <img src="/assets/sprites/zoo/animal_shark.png" alt="Blue Shark" referrerPolicy="no-referrer" className="w-9 h-9 object-contain" />
+                    <span className="text-[8.5px] font-bold text-teal-200/80 tabular-nums">{specialTimes.shark}</span>
+                  </div>
+                </div>
+
+                {/* Bottom 7-Animal Road + Purple Trend Button */}
+                <div className="bg-[#051f1a] px-1.5 py-1 flex items-center justify-between gap-1 border-t border-teal-400/20">
+                  <div className="flex items-center justify-between flex-1">
+                    {recent7.map((oid, idx) => (
+                      <div key={idx} className="relative w-6 h-6 flex items-center justify-center">
+                        {idx === recent7.length - 1 && (
+                          <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-1 py-[0.5px] rounded-[2px] bg-red-600 text-[6.5px] font-black text-amber-200 leading-none">
+                            NEW
+                          </span>
+                        )}
+                        <img
+                          src={ZOO_OUTCOMES[oid].sprite}
+                          alt={ZOO_OUTCOMES[oid].name}
+                          referrerPolicy="no-referrer"
+                          className="w-5 h-5 object-contain"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      setSubModal('trend');
+                    }}
+                    aria-label="Open Zoo Trend"
+                    className="w-7 h-5 rounded bg-gradient-to-b from-[#8b8df0] to-[#4f52b8] border border-indigo-200/70 text-white flex items-center justify-center active:scale-90 transition cursor-pointer shrink-0"
+                  >
+                    <TrendingUp className="w-3.5 h-3.5 stroke-[2.8]" />
+                  </button>
+                </div>
+
+                {/* Giant Golden 3..2..1 Final Countdown Number (matching 273bb71e.jpg) */}
+                {phase === 'betting' && timer <= 3 && timer > 0 && (
+                  <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+                    <span
+                      className="font-arcade text-[82px] text-[#ffe047] animate-bounce leading-none"
+                      style={{
+                        textShadow: '0 4px 0 #7a2e00, 0 0 26px rgba(255,215,50,0.95)',
+                      }}
+                    >
+                      {timer}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 6 Sliding Winged VIP Seats */}
+            {ZOO_SEATS.map((seat, idx) => {
+              const isLeft = seat.side === 'left';
+              const rowIdx = isLeft ? idx : idx - 3;
+              const topPos =
+                rowIdx === 0 ? 'top-[4%]' : rowIdx === 1 ? 'top-[36%]' : 'top-[68%]';
+              const hasMagic = magicFx && magicFx.seatId === seat.id;
+              return (
+                <button
+                  key={seat.id}
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setSelectedPlayerInfo({
+                      id: seat.id,
+                      name: seat.fullName,
+                      region: seat.region,
+                      vip: seat.vip,
+                      balance: seat.balance,
+                      sprite: seat.sprite,
+                      ringClass: seat.ringClass,
+                      badgeBg: seat.badgeBg,
+                    });
+                  }}
+                  aria-label={`View ${seat.name}`}
+                  className={`absolute z-30 ${isLeft ? 'left-0' : 'right-0'} ${topPos} flex flex-col items-center w-[56px] transition-all duration-300 cursor-pointer ${
+                    phase === 'betting'
+                      ? 'translate-x-0 opacity-100'
+                      : isLeft
+                      ? '-translate-x-16 opacity-0 pointer-events-none'
+                      : 'translate-x-16 opacity-0 pointer-events-none'
+                  }`}
+                >
+                  {hasMagic && (
+                    <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[30px] animate-bounce">
+                      {magicFx.icon}
+                    </span>
+                  )}
+                  <img
+                    src={seat.frameSprite}
+                    alt={seat.name}
+                    referrerPolicy="no-referrer"
+                    className="w-[48px] h-[48px] rounded-full object-cover drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
+                  />
+                  <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[8px] font-bold text-[#ffdc9c] truncate max-w-[54px]">
+                    {seat.name}
+                  </span>
+                </button>
+              );
+            })}
+
+            {/* Roaring Lion START BETTING! Banner (matching 77904e29.jpg) */}
+            {showStartBanner && phase === 'betting' && (
+              <div className="pointer-events-none absolute inset-x-2 bottom-2 z-30 flex items-center justify-center animate-victory-pop">
+                <div className="w-full py-2 px-4 rounded-xl bg-gradient-to-r from-[#8f180b]/95 via-[#d43915]/95 to-[#8f180b]/95 border-2 border-[#ffe27a] shadow-[0_8px_24px_rgba(0,0,0,0.85)] flex items-center justify-center gap-2">
+                  <img
+                    src="/assets/sprites/zoo/animal_lion.png"
+                    alt="Lion"
+                    referrerPolicy="no-referrer"
+                    className="w-11 h-11 object-contain drop-shadow"
+                  />
+                  <span
+                    className="font-arcade text-[28px] text-[#fff18a] tracking-wide"
+                    style={{ textShadow: '0 2px 0 #5c1100, 0 4px 10px rgba(0,0,0,0.8)' }}
+                  >
+                    Start Betting!
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ================= 11-CARD ZOO BETTING GRID (Bird / Shark / Beast + 8 Animals) ================= */}
+        <div className="relative z-10 flex-1 px-1.5 pt-1.5 pb-0.5 flex flex-col justify-between overflow-hidden">
+          {/* Row 1: Bird x2 | Shark x24 | Beast x2 */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {(
+              [
+                {
+                  id: 'bird' as const,
+                  label: 'Bird',
+                  mult: 'x2',
+                  bg: 'from-[#6ee38e] via-[#34b357] to-[#1a7836] border-[#a8ffc0]',
+                  sprite: '/assets/sprites/zoo/animal_swallow.png',
+                },
+                {
+                  id: 'shark' as const,
+                  label: 'Shark',
+                  mult: 'x24',
+                  bg: 'from-[#42d6ff] via-[#0ea5e9] to-[#0369a1] border-[#99ecff]',
+                  sprite: '/assets/sprites/zoo/animal_shark.png',
+                },
+                {
+                  id: 'beast' as const,
+                  label: 'Beast',
+                  mult: 'x2',
+                  bg: 'from-[#d78cff] via-[#a83ef2] to-[#7117bd] border-[#f2c4ff]',
+                  sprite: '/assets/sprites/zoo/animal_lion.png',
+                },
+              ]
+            ).map((card) => {
+              const chipsHere = boardChips.filter((c) => c.betId === card.id);
+              const win = isBetCardWinning(card.id);
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => placeZooBet(card.id)}
+                  className={`relative h-[56px] rounded-[9px] bg-gradient-to-b ${card.bg} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-1 transition cursor-pointer shadow ${
+                    win ? 'ring-[3px] ring-white brightness-125 shadow-[0_0_20px_#fff]' : 'active:scale-[0.97]'
+                  }`}
+                >
+                  <img
+                    src={card.sprite}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="pointer-events-none absolute inset-0 m-auto w-12 h-12 object-contain opacity-35"
+                  />
+                  <span className="relative z-20 text-[11px] font-black text-white tabular-nums leading-none drop-shadow-[0_1.5px_1px_#000]">
+                    {tablePools[card.id] > 0 ? tablePools[card.id] : '\u00A0'}
+                  </span>
+                  <div className="relative z-20 flex items-baseline gap-1 leading-none">
+                    <span
+                      className="text-[16px] font-black text-white"
+                      style={{ textShadow: '0 1.5px 0 #000, 0 -1px 0 #000, 1.5px 0 0 #000, -1.5px 0 0 #000' }}
+                    >
+                      {card.label}
+                    </span>
+                    <span
+                      className="text-[14px] font-black text-[#ffe64d]"
+                      style={{ textShadow: '0 1.5px 0 #000' }}
+                    >
+                      {card.mult}
+                    </span>
+                  </div>
+                  {myBets[card.id] > 0 && (
+                    <span className="absolute bottom-0.5 right-1 z-20 px-1 rounded bg-black/75 text-[9px] font-black text-[#6bff52] tabular-nums">
+                      ₹{myBets[card.id]}
+                    </span>
+                  )}
+                  <div className="pointer-events-none absolute inset-0 z-10">
+                    {chipsHere.slice(-7).map((c) => (
+                      <div
+                        key={c.id}
+                        className="absolute -translate-x-1/2 -translate-y-1/2"
+                        style={{ left: `${c.x}%`, top: `${c.y}%` }}
+                      >
+                        <div
+                          className={c.fromX !== 0 || c.fromY !== 0 ? 'animate-chip-fly' : ''}
+                          style={{ '--from-x': `${c.fromX}px`, '--from-y': `${c.fromY}px` } as React.CSSProperties}
+                        >
+                          <CasinoChip value={c.value} size="xs" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Rows 2 & 3: 4x2 Individual Animals (Green Birds on Left, Purple Beasts on Right) */}
+          <div className="grid grid-cols-4 gap-1.5 mt-1">
+            {animalCards.map((card) => {
+              const chipsHere = boardChips.filter((c) => c.betId === card.id);
+              const win = isBetCardWinning(card.id);
+              const bgClass =
+                card.tone === 'green'
+                  ? 'from-[#70e68f] via-[#34b357] to-[#1a7836] border-[#9effb7]'
+                  : 'from-[#d98eff] via-[#a338eb] to-[#6a15b5] border-[#f0bfff]';
+
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => placeZooBet(card.id)}
+                  className={`relative h-[58px] rounded-[8px] bg-gradient-to-b ${bgClass} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-0.5 transition cursor-pointer shadow ${
+                    win ? 'ring-[3px] ring-white brightness-125 shadow-[0_0_18px_#fff]' : 'active:scale-[0.97]'
+                  }`}
+                >
+                  <img
+                    src={card.sprite}
+                    alt={card.label}
+                    referrerPolicy="no-referrer"
+                    className="pointer-events-none absolute top-1.5 inset-x-0 mx-auto w-9 h-9 object-contain"
+                  />
+                  <span className="relative z-20 text-[10.5px] font-black text-white tabular-nums leading-none drop-shadow-[0_1.5px_1px_#000]">
+                    {tablePools[card.id] > 0 ? tablePools[card.id] : '\u00A0'}
+                  </span>
+                  <div className="relative z-20 flex items-baseline gap-0.5 leading-none">
+                    <span
+                      className="text-[11px] font-black text-white"
+                      style={{ textShadow: '0 1.5px 0 #000, -1px 0 0 #000, 1px 0 0 #000' }}
+                    >
+                      {card.label}
+                    </span>
+                    <span
+                      className="text-[10.5px] font-black text-[#ffe64d]"
+                      style={{ textShadow: '0 1.5px 0 #000' }}
+                    >
+                      {card.mult}
+                    </span>
+                  </div>
+                  {myBets[card.id] > 0 && (
+                    <span className="absolute top-0.5 right-0.5 z-20 px-1 rounded bg-black/75 text-[8.5px] font-black text-[#6bff52] tabular-nums">
+                      ₹{myBets[card.id]}
+                    </span>
+                  )}
+                  <div className="pointer-events-none absolute inset-0 z-10">
+                    {chipsHere.slice(-6).map((c) => (
+                      <div
+                        key={c.id}
+                        className="absolute -translate-x-1/2 -translate-y-1/2"
+                        style={{ left: `${c.x}%`, top: `${c.y}%` }}
+                      >
+                        <div
+                          className={c.fromX !== 0 || c.fromY !== 0 ? 'animate-chip-fly' : ''}
+                          style={{ '--from-x': `${c.fromX}px`, '--from-y': `${c.fromY}px` } as React.CSSProperties}
+                        >
+                          <CasinoChip value={c.value} size="xs" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="text-center text-[10.5px] font-bold text-emerald-100/80 mt-0.5 tabular-nums">
+            Period{' '}
+            <span className="px-2 py-0.5 rounded bg-black/55 text-white font-extrabold">
+              {period}
+            </span>
+          </div>
+
+          {activeEmote && (
+            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-2xl bg-black/85 border border-amber-300 text-center shadow-xl">
+              <span className={activeEmote.length <= 3 ? 'text-4xl' : 'text-xs font-extrabold text-amber-200'}>
+                {activeEmote}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* ================= LOWER ACTION BAR + WOODEN BALANCE ARCH ================= */}
+        <div className="relative z-20 shrink-0 px-3 pt-0.5 flex items-end justify-between">
+          <div className="flex items-center gap-3 pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSubModal('jackpot');
+              }}
+              aria-label="Lucky 3Patti Jackpot"
+              className="active:scale-92 transition cursor-pointer"
+            >
+              <img src="/assets/sprites/dvt/jackpot_badge.png" alt="Jackpot" referrerPolicy="no-referrer" className="w-[44px] h-[44px] object-contain" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSubModal('emote');
+              }}
+              aria-label="Open Chat"
+              className="w-10 h-10 rounded-full bg-[#6b4423] border-2 border-[#c28e53] text-amber-100 flex items-center justify-center active:scale-90 transition cursor-pointer"
+            >
+              <MessageCircle className="w-5 h-5 fill-amber-100 text-[#4a2b10]" />
+            </button>
+          </div>
+
+          <div className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#9c693e] to-[#7a4f2c] border-t-2 border-x-2 border-[#d4a26a] shadow">
+            <div className="px-4 py-[2px] rounded-full bg-[#4a2a14] text-[12px] font-black text-[#ffdf66] tabular-nums">
+              ₹{player.balance.toFixed(2)}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSubModal('players');
+              }}
+              aria-label="Online players"
+              className="w-10 h-10 rounded-full bg-[#6b4423] border-2 border-[#c28e53] text-amber-100 flex items-center justify-center active:scale-90 transition cursor-pointer"
+            >
+              <Users className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSubModal('chips');
+              }}
+              aria-label="Bet chips"
+              className="w-10 h-10 rounded-full active:scale-90 transition cursor-pointer"
+            >
+              <img src="/assets/sprites/dvt/btn_gear_chip.png" alt="Bet Chips" referrerPolicy="no-referrer" className="w-full h-full rounded-full object-contain" />
+            </button>
+          </div>
+        </div>
+
+        {/* ================= WOODEN BOTTOM 4 CHIPS + REBET TRAY ================= */}
+        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#825530] via-[#633c1e] to-[#422510] border-t-2 border-[#d4a26a] px-2.5 py-2 flex items-center justify-between gap-1.5">
+          {chipSlots.map((val) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setSelectedChip(val);
+              }}
+              className="cursor-pointer rounded-full"
+            >
+              <CasinoChip
+                value={val}
+                size="lg"
+                selected={selectedChip === val}
+                dimmed={player.balance < val && selectedChip !== val}
+              />
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={handleRebet}
+            aria-label="Rebet"
+            className="w-[62px] h-[62px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
+          >
+            <img src="/assets/sprites/dvt/btn_rebet.png" alt="REBET" referrerPolicy="no-referrer" className="w-full h-full rounded-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]" />
+          </button>
+        </div>
+
+        {/* ================= ZOO GOLDEN SUNBURST + PURPLE RIBBON SHOWDOWN POPUP (fbb3ac3b.jpg) ================= */}
+        {showVictory && winDef && (
+          <div className="pointer-events-none absolute inset-0 z-40 bg-black/68 flex flex-col items-center justify-center">
+            <div className="relative flex flex-col items-center justify-center animate-victory-pop">
+              <div
+                className="animate-sunburst absolute w-[310px] h-[310px] rounded-full opacity-90"
+                style={{
+                  background:
+                    'repeating-conic-gradient(from 0deg, rgba(255,235,100,0.8) 0deg 10deg, transparent 10deg 22deg)',
+                  maskImage: 'radial-gradient(circle, black 22%, transparent 72%)',
+                  WebkitMaskImage: 'radial-gradient(circle, black 22%, transparent 72%)',
+                }}
+              />
+              <div
+                className="absolute w-[220px] h-[220px] rounded-full"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(255,246,155,0.95) 0%, rgba(255,205,40,0.4) 50%, transparent 74%)',
+                }}
+              />
+              <div className="relative z-10 flex items-end justify-center gap-1">
+                <img
+                  src={winDef.sprite}
+                  alt={winDef.name}
+                  referrerPolicy="no-referrer"
+                  className="w-[144px] h-[144px] object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.65)]"
+                />
+                {winDef.multiplier > 0 && (
+                  <span
+                    className="font-arcade text-[38px] text-[#ffde3b] leading-none mb-2"
+                    style={{ textShadow: '0 2px 0 #702600, 0 4px 10px rgba(0,0,0,0.75)' }}
+                  >
+                    x{winDef.multiplier}
+                  </span>
+                )}
+              </div>
+              <div className="relative z-20 -mt-2 px-10 py-1.5 rounded-full bg-gradient-to-b from-[#d96bff] via-[#9e27eb] to-[#690db5] border-2 border-[#f2c2ff] shadow-[0_6px_18px_rgba(0,0,0,0.75)]">
+                <span
+                  className="font-arcade text-[24px] tracking-wide text-[#fff27a]"
+                  style={{ textShadow: '0 2px 0 #450570' }}
+                >
+                  {winDef.name}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {roomToast && (
+          <div className="pointer-events-none absolute top-[62px] left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-black/88 border border-amber-300 text-xs font-black text-amber-200 shadow-xl whitespace-nowrap">
+            {roomToast}
+          </div>
+        )}
+      </div>
+
+      {subModal === 'trend' && (
+        <ZooTrendModal history={history} onClose={() => setSubModal(null)} />
+      )}
+      {subModal === 'chips' && (
+        <BetChipsModal
+          selectedChips={chipSlots}
+          onConfirm={(next) => {
+            setChipSlots(next);
+            if (!next.includes(selectedChip)) setSelectedChip(next[0]);
+          }}
+          onClose={() => setSubModal(null)}
+        />
+      )}
+      {subModal === 'emote' && (
+        <EmoteDrawer
+          onSendEmote={(c) => {
+            setActiveEmote(c);
+            setTimeout(() => setActiveEmote(null), 2600);
+          }}
+          onClose={() => setSubModal(null)}
+        />
+      )}
+      {subModal === 'jackpot' && (
+        <Lucky3PattiModal
+          balance={player.balance}
+          onAdjustBalance={onAdjustBalance}
+          onOpenAddCash={() => onOpenLobbyModal('add_cash')}
+          onClose={() => setSubModal(null)}
+        />
+      )}
+      {subModal === 'players' && (
+        <PlayersListModal
+          onSelectPlayer={(p) => {
+            setSubModal(null);
+            setSelectedPlayerInfo(p);
+          }}
+          onClose={() => setSubModal(null)}
+        />
+      )}
+      {selectedPlayerInfo && (
+        <PlayerInfoModal
+          target={selectedPlayerInfo}
+          onSendMagic={(icon, label, targetName, targetId) => {
+            setMagicFx({ icon, seatId: targetId, text: label });
+            flashToast(`Sent ${icon} ${label} to ${targetName}!`);
+            setTimeout(() => setMagicFx(null), 2200);
+          }}
+          onClose={() => setSelectedPlayerInfo(null)}
+        />
+      )}
+      {subModal === 'menu' && (
+        <DvtMenuModal
+          soundEnabled={player.soundEnabled}
+          onToggleSound={onToggleSound}
+          onExit={onExit}
+          onClose={() => setSubModal(null)}
+        />
+      )}
+    </div>
+  );
+};
