@@ -479,51 +479,59 @@
   animation: win-border-pulse 0.75s ease-in-out infinite;
 }
 
-/* Dragon & Tiger Clash Intro (exact video 00:38-00:39) */
+/* Dragon & Tiger Clash Intro (compositor-only transforms matching clash artwork) */
 @keyframes dragon-clash-lunge {
   0% {
     opacity: 0;
-    transform: translate3d(-150px, 8px, 0) scale(0.78);
+    transform: translate3d(-135px, 6px, 0) scale(0.84);
   }
-  38% {
+  26% {
     opacity: 1;
-    transform: translate3d(-14px, 0, 0) scale(1.12);
+    transform: translate3d(0, 0, 0) scale(1.02);
   }
-  58% {
+  36% {
     opacity: 1;
-    transform: translate3d(-6px, -2px, 0) scale(1.18);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  74% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate3d(18px, 0, 0) scale(0.85);
+    transform: translate3d(-24px, 0, 0) scale(0.92);
   }
 }
 
 .animate-dragon-clash {
-  animation: dragon-clash-lunge 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: dragon-clash-lunge 1.08s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes tiger-clash-lunge {
   0% {
     opacity: 0;
-    transform: translate3d(150px, 8px, 0) scale(0.78);
+    transform: translate3d(135px, 6px, 0) scale(0.84);
   }
-  38% {
+  26% {
     opacity: 1;
-    transform: translate3d(14px, 0, 0) scale(1.12);
+    transform: translate3d(0, 0, 0) scale(1.02);
   }
-  58% {
+  36% {
     opacity: 1;
-    transform: translate3d(6px, -2px, 0) scale(1.18);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  74% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate3d(-18px, 0, 0) scale(0.85);
+    transform: translate3d(24px, 0, 0) scale(0.92);
   }
 }
 
 .animate-tiger-clash {
-  animation: tiger-clash-lunge 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: tiger-clash-lunge 1.08s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes clash-explosion-burst {

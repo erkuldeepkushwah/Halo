@@ -1410,133 +1410,74 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         {/* ================= GAME START CLASH · START BETTING · STOP BETTING ================= */}
         {showStartIntro && phase === 'betting' && (
           <div
+            key={`clash-dim-${roundId}`}
+            className="pointer-events-none absolute inset-0 z-[28] bg-black/55 animate-arena-dim"
+          />
+        )}
+
+        {showStartIntro && phase === 'betting' && (
+          <div
             key={`clash-${roundId}`}
-            className="pointer-events-none absolute inset-x-0 top-[36%] h-[38%] z-30 flex items-center justify-center overflow-hidden"
+            className="pointer-events-none absolute inset-x-0 top-[33.2%] z-30 flex items-center justify-center overflow-hidden"
           >
-            {/* Circular Translucent Golden-White Clash Shield Halo */}
-            <div
-              className="absolute w-[274px] h-[274px] rounded-full border-2 border-amber-100/75 animate-clash-ring"
-              style={{
-                background:
-                  'radial-gradient(circle, rgba(255,250,214,0.88) 0%, rgba(255,198,84,0.52) 38%, rgba(255,255,255,0.22) 66%, rgba(255,255,255,0.08) 100%)',
-                boxShadow:
-                  '0 0 36px rgba(255,220,120,0.6), inset 0 0 42px rgba(255,248,210,0.55)',
-              }}
-            />
-
-            {/* Left Blue Dragon Lunge */}
-            <div className="absolute left-[4%] w-[166px] h-[166px] animate-dragon-clash">
+            <div className="relative w-full aspect-[702/441]">
+              {/* Center Impact Flash Behind Seam */}
               <div
-                className="absolute inset-0 rounded-full blur-md"
+                className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 w-[190px] h-[190px] rounded-full animate-clash-burst"
                 style={{
+                  animationDelay: '220ms',
                   background:
-                    'radial-gradient(circle, rgba(56,189,248,0.82) 15%, rgba(37,99,235,0.35) 60%, transparent 82%)',
+                    'radial-gradient(circle, rgba(255,255,240,0.95) 0%, rgba(255,212,82,0.82) 28%, rgba(255,120,20,0.45) 56%, transparent 78%)',
                 }}
               />
+
+              {/* Left Blue Dragon + V Clash Half */}
               <img
-                src="/assets/sprites/dvt/board_dragon_wm.png"
-                alt=""
+                src="/assets/sprites/dvt/clash_dragon.webp"
+                alt="Dragon VS"
                 referrerPolicy="no-referrer"
-                className="relative w-full h-full object-contain drop-shadow-[0_0_20px_rgba(56,189,248,0.98)]"
-                style={{
-                  WebkitMaskImage:
-                    'radial-gradient(circle at 52% 50%, #000 58%, transparent 92%)',
-                  maskImage:
-                    'radial-gradient(circle at 52% 50%, #000 58%, transparent 92%)',
-                }}
+                className="absolute left-0 top-0 w-[57.55%] h-[82.54%] object-contain animate-dragon-clash drop-shadow-[0_0_20px_rgba(56,189,248,0.85)]"
               />
-            </div>
 
-            {/* Right Fiery Tiger Lunge */}
-            <div className="absolute right-[4%] w-[170px] h-[170px] animate-tiger-clash">
-              <div
-                className="absolute inset-0 rounded-full blur-md"
-                style={{
-                  background:
-                    'radial-gradient(circle, rgba(255,180,40,0.88) 15%, rgba(234,88,12,0.4) 60%, transparent 82%)',
-                }}
-              />
+              {/* Right Fiery Tiger + S Clash Half */}
               <img
-                src="/assets/sprites/dvt/board_tiger_wm.png"
-                alt=""
+                src="/assets/sprites/dvt/clash_tiger.webp"
+                alt="VS Tiger"
                 referrerPolicy="no-referrer"
-                className="relative w-full h-full object-contain drop-shadow-[0_0_20px_rgba(255,165,30,0.98)]"
-                style={{
-                  WebkitMaskImage:
-                    'radial-gradient(ellipse 82% 80% at 56% 56%, #000 55%, transparent 92%)',
-                  maskImage:
-                    'radial-gradient(ellipse 82% 80% at 56% 56%, #000 55%, transparent 92%)',
-                }}
+                className="absolute left-[41.74%] top-[34.69%] w-[58.26%] h-[65.31%] object-contain animate-tiger-clash drop-shadow-[0_0_20px_rgba(251,146,60,0.85)]"
               />
-            </div>
-
-            {/* Center Clash Sunburst Explosion */}
-            <div
-              className="absolute w-[215px] h-[215px] rounded-full animate-clash-burst"
-              style={{
-                animationDelay: '180ms',
-                background:
-                  'radial-gradient(circle, rgba(255,255,245,0.98) 0%, rgba(255,224,96,0.9) 24%, rgba(255,136,20,0.55) 52%, transparent 76%)',
-              }}
-            />
-
-            {/* Golden VS Zoom-In & Zoom-Out */}
-            <div
-              className="relative animate-vs-clash flex flex-col items-center justify-center"
-              style={{ animationDelay: '360ms' }}
-            >
-              <div
-                className="font-arcade text-[68px] leading-none tracking-tight select-none"
-                style={{
-                  background:
-                    'linear-gradient(180deg, #fffdf0 0%, #ffe66b 42%, #ff9900 84%, #b44600 100%)',
-                  WebkitBackgroundClip: 'text',
-                  backgroundClip: 'text',
-                  color: 'transparent',
-                  WebkitTextStroke: '2.5px #4d1900',
-                  filter:
-                    'drop-shadow(0 0 24px rgba(255, 208, 60, 0.98)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.85))',
-                }}
-              >
-                VS
-              </div>
             </div>
           </div>
         )}
 
-        {/* Start Betting Plaque */}
+        {/* Winged Gold Start Betting Banner */}
         {showStartIntro && phase === 'betting' && (
           <div
             key={`start-banner-${roundId}`}
-            className="pointer-events-none absolute inset-x-4 top-[48%] z-[35] flex items-center justify-center animate-start-banner"
-            style={{ animationDelay: '840ms' }}
+            className="pointer-events-none absolute inset-x-3 top-[46%] z-[35] flex items-center justify-center animate-start-banner"
+            style={{ animationDelay: '920ms' }}
           >
             <img
-              src="/assets/sprites/dvt/start_betting_plaque.png"
+              src="/assets/sprites/dvt/start_betting_plaque.webp"
               alt="Start Betting"
               referrerPolicy="no-referrer"
-              className="w-full max-w-[335px] h-auto object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.85)]"
+              className="w-full max-w-[355px] h-auto object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.88)]"
             />
           </div>
         )}
 
-        {/* Stop Betting Full-Width Ribbon */}
+        {/* Winged Purple Stop Betting Banner */}
         {phase === 'stop' && (
           <div
             key={`stop-${roundId}`}
-            className="pointer-events-none absolute inset-x-0 top-[50%] z-[35] flex items-center justify-center animate-stop-banner"
+            className="pointer-events-none absolute inset-x-3 top-[46%] z-[35] flex items-center justify-center animate-stop-banner"
           >
-            <div
-              className="w-full py-2.5 border-y-2 border-[#c7b3e6]/80 shadow-[0_10px_30px_rgba(0,0,0,0.75)] text-center"
-              style={{
-                background:
-                  'linear-gradient(90deg, rgba(64,52,96,0.22) 0%, rgba(92,76,134,0.92) 22%, rgba(114,96,158,0.96) 50%, rgba(92,76,134,0.92) 78%, rgba(64,52,96,0.22) 100%)',
-              }}
-            >
-              <span className="font-arcade text-[27px] text-white tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
-                Stop Betting
-              </span>
-            </div>
+            <img
+              src="/assets/sprites/dvt/stop_betting_plaque.webp"
+              alt="Stop Betting"
+              referrerPolicy="no-referrer"
+              className="w-full max-w-[355px] h-auto object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.9)]"
+            />
           </div>
         )}
 
