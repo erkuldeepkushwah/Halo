@@ -10,9 +10,10 @@ import {
   Lucky3PattiModal,
   PlayerInfoModal,
   PlayersListModal,
-  TigerKingModal,
   TrendModal,
 } from './DvtSubModals';
+import { EventRankingModal } from '../../modals/EventModals';
+import { DVT_WIN_SHEETS, WinSpriteAnimation, preloadDvtWinSprites } from './WinSpriteAnimation';
 import {
   CasinoChip,
   DvtOutcome,
@@ -256,6 +257,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   }, []);
 
   useEffect(() => {
+    preloadDvtWinSprites();
     return () => {
       clearScheduledTimeouts();
     };
@@ -1211,22 +1213,13 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                   ))}
                 </div>
 
-                {/* Showdown Glowing Blue Dragon Vortex & Roar Burst (exact video 00:34-00:35) */}
+                {/* Showdown Real Sprite-Sheet Dragon Winning Celebration */}
                 {roundWinner === 'D' && (
                   <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                    <div
-                      className="absolute w-[156px] h-[156px] rounded-full animate-vortex-spin"
-                      style={{
-                        background:
-                          'conic-gradient(from 0deg, transparent, rgba(56,189,248,0.65), rgba(147,197,253,0.9), transparent, rgba(56,189,248,0.6), transparent)',
-                        filter: 'blur(4px)',
-                      }}
-                    />
-                    <img
-                      src="/assets/sprites/dvt/dragon_roar.png"
-                      alt="Dragon Wins"
-                      referrerPolicy="no-referrer"
-                      className="relative w-[138px] h-[146px] object-contain animate-victory-pop drop-shadow-[0_0_26px_rgba(110,235,255,0.98)]"
+                    <WinSpriteAnimation
+                      sheet={DVT_WIN_SHEETS.dragonBox}
+                      className="relative w-[158px] h-[158px] object-contain"
+                      glowColor="rgba(86, 224, 255, 0.92)"
                     />
                   </div>
                 )}
@@ -1336,35 +1329,13 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                   ))}
                 </div>
 
-                {/* Showdown Blazing Fire Tiger Roar Burst (exact video 00:58-00:59) */}
+                {/* Showdown Real Sprite-Sheet Tiger Winning Celebration */}
                 {roundWinner === 'T' && (
                   <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                    <div
-                      className="absolute w-[162px] h-[162px] rounded-full animate-vortex-spin"
-                      style={{
-                        background:
-                          'conic-gradient(from 0deg, transparent, rgba(255,115,0,0.75), rgba(255,220,80,0.95), transparent, rgba(234,88,12,0.75), transparent)',
-                        filter: 'blur(5px)',
-                      }}
-                    />
-                    <div
-                      className="absolute w-[132px] h-[132px] rounded-full animate-tiger-fire"
-                      style={{
-                        background:
-                          'radial-gradient(circle, rgba(255,238,140,0.9) 18%, rgba(255,140,20,0.7) 55%, rgba(220,38,38,0.35) 75%, transparent 92%)',
-                      }}
-                    />
-                    <img
-                      src="/assets/sprites/dvt/board_tiger_wm.png"
-                      alt="Tiger Wins"
-                      referrerPolicy="no-referrer"
-                      className="relative w-[138px] h-[138px] object-contain animate-tiger-fire"
-                      style={{
-                        WebkitMaskImage:
-                          'radial-gradient(ellipse 82% 80% at 56% 56%, #000 55%, transparent 92%)',
-                        maskImage:
-                          'radial-gradient(ellipse 82% 80% at 56% 56%, #000 55%, transparent 92%)',
-                      }}
+                    <WinSpriteAnimation
+                      sheet={DVT_WIN_SHEETS.tigerBox}
+                      className="relative w-[162px] h-[162px] object-contain"
+                      glowColor="rgba(255, 185, 45, 0.95)"
                     />
                   </div>
                 )}
@@ -1775,7 +1746,12 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         />
       )}
       {subModal === 'tiger_king' && (
-        <TigerKingModal winStreak={winStreak} onClose={() => setSubModal(null)} />
+        <EventRankingModal
+          variant="tiger_king"
+          player={player}
+          playerTotalBet={player.luckySpinWagerTotal || 0}
+          onClose={() => setSubModal(null)}
+        />
       )}
       {subModal === 'players' && (
         <PlayersListModal

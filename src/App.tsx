@@ -17,8 +17,9 @@ import { TeenPattiRoom } from './components/games/teenPatti/TeenPattiRoom';
 import { ZooRouletteRoom } from './components/games/zooRoulette/ZooRouletteRoom';
 import { BonusPotModal } from './components/modals/BonusPotModal';
 import { DailyBonusCardModal } from './components/modals/DailyBonusCardModal';
+import { EventRankingModal, FreeCashModal, GiftCodeModal } from './components/modals/EventModals';
 import { FreeGiftPackModal } from './components/modals/FreeGiftPackModal';
-import { LuckySpinModal } from './components/modals/LuckySpinModal';
+import { LuckySpinPage } from './components/modals/LuckySpinPage';
 import { ReferEarnPage } from './components/modals/ReferEarnPage';
 import { ScratchCardModal } from './components/modals/ScratchCardModal';
 import { UtilityModals } from './components/modals/UtilityModals';
@@ -29,6 +30,13 @@ import { GameItem, LobbyCategory, ModalType, PlayerState } from './types/app';
 import { soundFX } from './utils/sound';
 
 const STORAGE_KEY = 'royal_ludo_multiplay_state_v1';
+const EVENT_STORAGE_KEY = 'royal_ludo_events_v1';
+
+interface EventProgressState {
+  redeemedCodes: string[];
+  freeCashInvites: number;
+  freeCashClaimed: boolean;
+}
 
 function computeVipLevel(totalRecharged: number): number {
   let lvl = 0;
@@ -70,6 +78,20 @@ export default function App() {
     return INITIAL_PLAYER_STATE;
   });
 
+  const [eventState, setEventState] = useState<EventProgressState>(() => {
+    try {
+      const saved = localStorage.getItem(EVENT_STORAGE_KEY);
+      if (saved) return JSON.parse(saved) as EventProgressState;
+    } catch {
+      // ignore storage errors
+    }
+    return {
+      redeemedCodes: [],
+      freeCashInvites: 0,
+      freeCashClaimed: false,
+    };
+  });
+
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -80,6 +102,14 @@ export default function App() {
       // ignore storage quota errors
     }
   }, [player]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EVENT_STORAGE_KEY, JSON.stringify(eventState));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [eventState]);
 
   // Occasional authentic VIP entry greeting toast (just like reference screenshot 6)
   useEffect(() => {
@@ -620,15 +650,70 @@ export default function App() {
         />
       )}
 
+      {/* Exact Ranking (₹5000) & Tiger King (₹10,000) Modals */}
+      {(activeModal === 'ranking' || activeModal === 'tiger_king') && (
+        <EventRankingModal
+          variant={activeModal}
+          player={player}
+          playerTotalBet={player.luckySpinWagerTotal || 0}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {/* Exact Gift Code Modal */}
+      {activeModal === 'gift_code' && (
+        <GiftCodeModal
+          redeemedCodes={eventState.redeemedCodes}
+          onRedeemCode={(code, reward) => {
+            setEventState((prev) => ({
+              ...prev,
+              redeemedCodes: [...prev.redeemedCodes, code],
+            }));
+            setPlayer((prev) => ({
+              ...prev,
+              balance: Number((prev.balance + reward).toFixed(2)),
+              transactions: addTx(prev, 'bonus', `Gift Code (${code})`, reward),
+            }));
+            flashToast(`Gift Code ${code} redeemed: +₹${reward}!`);
+          }}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {/* Exact FREE CASH ₹200.00 Modal */}
+      {activeModal === 'free_cash' && (
+        <FreeCashModal
+          invitesCount={eventState.freeCashInvites}
+          claimed={eventState.freeCashClaimed}
+          onShareInvite={() => {
+            setEventState((prev) => ({
+              ...prev,
+              freeCashInvites: Math.min(2, prev.freeCashInvites + 1),
+            }));
+          }}
+          onClaimReward={() => {
+            if (eventState.freeCashClaimed) return;
+            setEventState((prev) => ({ ...prev, freeCashClaimed: true }));
+            setPlayer((prev) => ({
+              ...prev,
+              balance: Number((prev.balance + 200).toFixed(2)),
+              transactions: addTx(prev, 'bonus', 'FREE CASH ₹200 Reward', 200),
+            }));
+            flashToast('₹200.00 FREE CASH credited to your wallet!');
+          }}
+          onOpenBindPhone={() => setActiveModal('withdraw')}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
       {/* Exact Full-Screen Lucky Spin Experience */}
       {activeModal === 'lucky_spin' && (
-        <LuckySpinModal
+        <LuckySpinPage
           player={player}
           onClose={() => setActiveModal(null)}
-          onOpenModal={setActiveModal}
-          onCompleteSpin={handleCompleteLuckySpin}
-          onClaimChallenge={handleClaimLuckyChallenge}
-          onConvertItems={handleConvertLuckyItems}
+          onOpenSupport={() => setActiveModal('support')}
+          onOpenAddCash={() => setActiveModal('add_cash')}
+          onAdjustBalance={handleAdjustBalance}
         />
       )}
 
@@ -641,6 +726,10 @@ export default function App() {
           'free_gift',
           'scratch_card',
           'lucky_spin',
+          'ranking',
+          'tiger_king',
+          'gift_code',
+          'free_cash',
           'refer',
           'withdraw',
         ].includes(activeModal) && (
