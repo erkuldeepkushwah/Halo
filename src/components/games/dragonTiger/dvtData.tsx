@@ -428,3 +428,32 @@ export const QUICK_CHAT_LINES = [
   'Nice win everyone!',
   'Let the showdown begin!',
 ];
+
+export type ChipDenom = 1 | 5 | 10 | 20 | 50 | 100 | 500 | 2000 | 5000 | 10000;
+
+export const ALL_CHIPS: ChipDenom[] = [1, 5, 10, 20, 50, 100, 500, 2000, 5000, 10000];
+
+export const CHIP_META: Record<ChipDenom, { label: string; sprite: string }> = {
+  1: { label: '1', sprite: '/assets/sprites/dvt/chip_1.png' },
+  5: { label: '5', sprite: '/assets/sprites/dvt/chip_5.png' },
+  10: { label: '10', sprite: '/assets/sprites/dvt/chip_10.png' },
+  20: { label: '20', sprite: '/assets/sprites/dvt/chip_20.png' },
+  50: { label: '50', sprite: '/assets/sprites/dvt/chip_50.png' },
+  100: { label: '100', sprite: '/assets/sprites/dvt/chip_100.png' },
+  500: { label: '500', sprite: '/assets/sprites/dvt/chip_500.png' },
+  2000: { label: '2000', sprite: '/assets/sprites/dvt/chip_2000.png' },
+  5000: { label: '5000', sprite: '/assets/sprites/dvt/chip_5000.png' },
+  10000: { label: '10K', sprite: '/assets/sprites/dvt/chip_10000.png' },
+};
+
+export const DVT_SEATS = TABLE_SEATS;
+
+export const TICKER_MESSAGES = [
+  { vip: 'VIP5 Aniket Singh', amount: '₹11,003', game: 'Andar & Bahar' },
+  { vip: 'VIP4 Ali', amount: '₹11,892', game: 'Dragon Vs Tiger' },
+  { vip: 'VIP4 N.K.GAMING', amount: '₹1,736', game: 'Cricket Battle' },
+  { vip: 'VIP4 Suvankar T...', amount: '₹4,116', game: 'Zoo Roulette' },
+  { vip: 'VIP5 Physics De...', amount: '₹3,972', game: 'Andar & Bahar' },
+  { vip: 'VIP3 Dulare...', amount: '₹5,589', game: 'Car Roulette' },
+];
+

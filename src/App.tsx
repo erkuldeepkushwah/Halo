@@ -5,17 +5,24 @@ import { LobbyStage } from './components/LobbyStage';
 import { PromoStrip } from './components/PromoStrip';
 import { TopBar } from './components/TopBar';
 import { MiniGameModal } from './components/games/MiniGameModal';
+import { AndarBaharRoom } from './components/games/andarBahar/AndarBaharRoom';
 import { CarRouletteRoom } from './components/games/carRoulette/CarRouletteRoom';
 import { CrashRoom } from './components/games/crash/CrashRoom';
 import { CricketBattleRoom } from './components/games/cricketBattle/CricketBattleRoom';
 import { DragonVsTigerRoom } from './components/games/dragonTiger/DragonVsTigerRoom';
+import { GaneshaGoldRoom } from './components/games/ganeshaGold/GaneshaGoldRoom';
+import { MineSweeperRoom } from './components/games/mineSweeper/MineSweeperRoom';
+import { RedVsBlackRoom } from './components/games/redBlack/RedVsBlackRoom';
+import { TeenPattiRoom } from './components/games/teenPatti/TeenPattiRoom';
 import { ZooRouletteRoom } from './components/games/zooRoulette/ZooRouletteRoom';
 import { BonusPotModal } from './components/modals/BonusPotModal';
 import { DailyBonusCardModal } from './components/modals/DailyBonusCardModal';
 import { FreeGiftPackModal } from './components/modals/FreeGiftPackModal';
+import { ReferEarnPage } from './components/modals/ReferEarnPage';
 import { ScratchCardModal } from './components/modals/ScratchCardModal';
 import { UtilityModals } from './components/modals/UtilityModals';
 import { VipModal } from './components/modals/VipModal';
+import { WithdrawKycModal } from './components/modals/WithdrawKycModal';
 import { INITIAL_PLAYER_STATE, LOBBY_ORDER, VIP_TIERS } from './data/lobbyData';
 import { GameItem, LobbyCategory, ModalType, PlayerState } from './types/app';
 import { soundFX } from './utils/sound';
@@ -430,9 +437,43 @@ export default function App() {
         />
       )}
 
+      {/* Exact Full-Screen Refer & Earn Page */}
+      {activeModal === 'refer' && (
+        <ReferEarnPage
+          player={player}
+          onClose={() => setActiveModal(null)}
+          onOpenModal={setActiveModal}
+          onConvertToWallet={(amount) => {
+            setPlayer((prev) => ({
+              ...prev,
+              balance: Number((prev.balance + amount).toFixed(2)),
+              transactions: addTx(prev, 'bonus', 'Refer & Earn Convert to Wallet', amount),
+            }));
+            flashToast(`Converted ₹${amount} from Refer & Earn to wallet!`);
+          }}
+        />
+      )}
+
+      {/* Exact Withdraw Prompt + Full-Screen KYC Flow */}
+      {activeModal === 'withdraw' && (
+        <WithdrawKycModal
+          player={player}
+          onClose={() => setActiveModal(null)}
+          onWithdraw={handleWithdraw}
+        />
+      )}
+
       {/* Utility & Wallet Modals */}
       {activeModal &&
-        !['bonus_pot', 'vip', 'daily_bonus', 'free_gift', 'scratch_card'].includes(activeModal) && (
+        ![
+          'bonus_pot',
+          'vip',
+          'daily_bonus',
+          'free_gift',
+          'scratch_card',
+          'refer',
+          'withdraw',
+        ].includes(activeModal) && (
           <UtilityModals
             modal={activeModal}
             player={player}
@@ -546,11 +587,85 @@ export default function App() {
         />
       )}
 
+      {/* Full-Screen Andar & Bahar Room */}
+      {activeGame && activeGame.id === 'andar-bahar' && (
+        <AndarBaharRoom
+          player={player}
+          onExit={() => setActiveGame(null)}
+          onAdjustBalance={handleAdjustBalance}
+          onOpenLobbyModal={setActiveModal}
+          onToggleSound={() =>
+            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+        />
+      )}
+
+      {/* Full-Screen Red VS Black Room */}
+      {activeGame && activeGame.id === 'red-vs-black' && (
+        <RedVsBlackRoom
+          player={player}
+          onExit={() => setActiveGame(null)}
+          onAdjustBalance={handleAdjustBalance}
+          onOpenLobbyModal={setActiveModal}
+          onToggleSound={() =>
+            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+        />
+      )}
+
+      {/* Full-Screen Ganesha Gold Slots Room */}
+      {activeGame && activeGame.id === 'ganesha-gold' && (
+        <GaneshaGoldRoom
+          player={player}
+          onExit={() => setActiveGame(null)}
+          onAdjustBalance={handleAdjustBalance}
+          onOpenLobbyModal={setActiveModal}
+          onToggleSound={() =>
+            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+        />
+      )}
+
+      {/* Full-Screen MineSweeper Room */}
+      {activeGame && activeGame.id === 'mine-sweeper' && (
+        <MineSweeperRoom
+          player={player}
+          onExit={() => setActiveGame(null)}
+          onAdjustBalance={handleAdjustBalance}
+          onOpenLobbyModal={setActiveModal}
+          onToggleSound={() =>
+            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+        />
+      )}
+
+      {/* Full-Screen Teen Patti Room + Cash/Practice Table Selector */}
+      {activeGame && activeGame.id === 'teenpatti' && (
+        <TeenPattiRoom
+          player={player}
+          onExit={() => setActiveGame(null)}
+          onAdjustBalance={handleAdjustBalance}
+          onOpenLobbyModal={setActiveModal}
+          onToggleSound={() =>
+            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+        />
+      )}
+
       {/* Playable Mini-Game Modal for all other games */}
       {activeGame &&
-        !['dragon-tiger', 'cricket-battle', 'crash', 'car-roulette', 'zoo-roulette'].includes(
-          activeGame.id
-        ) && (
+        ![
+          'dragon-tiger',
+          'cricket-battle',
+          'crash',
+          'car-roulette',
+          'zoo-roulette',
+          'andar-bahar',
+          'red-vs-black',
+          'ganesha-gold',
+          'mine-sweeper',
+          'teenpatti',
+        ].includes(activeGame.id) && (
           <MiniGameModal
             game={activeGame}
             balance={player.balance}
