@@ -46,7 +46,8 @@ const CHALLENGES = [
   { id: 'ch-share', title: 'Invite 1 New Friend', desc: 'Share your Lucky Spin invite link', reward: 2 },
 ];
 
-const SPIN_STATE_KEY = 'royal_ludo_lucky_spin_v1';
+const SPIN_STATE_KEY = 'royal_ludo_lucky_spin_v2';
+const LEGACY_SPIN_STATE_KEY = 'royal_ludo_lucky_spin_v1';
 
 interface SavedSpinState {
   tickets: number;
@@ -63,6 +64,18 @@ function loadSpinState(): SavedSpinState {
     if (raw) {
       return JSON.parse(raw) as SavedSpinState;
     }
+    const legacyRaw = localStorage.getItem(LEGACY_SPIN_STATE_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw) as Partial<SavedSpinState>;
+      return {
+        tickets: legacy.tickets ?? 0,
+        puzzles: legacy.puzzles ?? 0,
+        iphones: legacy.iphones ?? 0,
+        freeSpinsLeft: Math.max(7, legacy.freeSpinsLeft ?? 7),
+        claimedChallenges: legacy.claimedChallenges ?? [],
+        records: legacy.records ?? [],
+      };
+    }
   } catch {
     // ignore
   }
@@ -70,7 +83,7 @@ function loadSpinState(): SavedSpinState {
     tickets: 0,
     puzzles: 0,
     iphones: 0,
-    freeSpinsLeft: 1,
+    freeSpinsLeft: 7,
     claimedChallenges: [],
     records: [],
   };
@@ -94,25 +107,42 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
   const [tab, setTab] = useState<SpinTab>('spin');
   const [tier, setTier] = useState<SpinTier>('free');
   const [spinState, setSpinState] = useState<SavedSpinState>(loadSpinState);
-  const [wheelAngle, setWheelAngle] = useState<number>(0);
   const [spinning, setSpinning] = useState(false);
-  const [bulbPhase, setBulbPhase] = useState(0);
+  const [bulbStep, setBulbStep] = useState(0);
+  const [winFlash, setWinFlash] = useState(false);
   const [winPopup, setWinPopup] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const tickTimeoutsRef = useRef<number[]>([]);
 
+  const wheelDiscRef = useRef<HTMLDivElement | null>(null);
+  const hubRef = useRef<HTMLButtonElement | null>(null);
+  const angleRef = useRef<number>(0);
+  const rafRef = useRef<number | null>(null);
+  const finishTimerRef = useRef<number | null>(null);
+  const kickTimerRef = useRef<number | null>(null);
+
+  // Keep chasing rim bulbs alive (fast chase while spinning, gentle alternate while idle)
   useEffect(() => {
-    const iv = setInterval(
-      () => setBulbPhase((p) => (p + 1) % 2),
-      spinning ? 140 : 650
+    const iv = window.setInterval(
+      () => setBulbStep((s) => (s + 1) % 16),
+      spinning ? 75 : 520
     );
-    return () => clearInterval(iv);
+    return () => window.clearInterval(iv);
   }, [spinning]);
 
+  // Re-apply current wheel rotation angle whenever Spin tab mounts
+  useEffect(() => {
+    if (tab === 'spin' && wheelDiscRef.current) {
+      wheelDiscRef.current.style.transform = `rotate(${angleRef.current.toFixed(3)}deg)`;
+    }
+  }, [tab]);
+
+  // Clean up running animation frames / timers on unmount
   useEffect(() => {
     return () => {
-      tickTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
+      if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+      if (finishTimerRef.current !== null) window.clearTimeout(finishTimerRef.current);
+      if (kickTimerRef.current !== null) window.clearTimeout(kickTimerRef.current);
     };
   }, []);
 
@@ -130,7 +160,7 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
 
   const flash = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast((c) => (c === msg ? null : c)), 2500);
+    window.setTimeout(() => setToast((c) => (c === msg ? null : c)), 2500);
   };
 
   const cashMult = tier === 'free' ? 1 : tier === '100' ? 5 : 15;
@@ -138,17 +168,16 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
   const tierCost = tier === 'free' ? 0 : tier === '100' ? 100 : 300;
   const availableFreeCount = spinState.freeSpinsLeft + spinState.tickets;
 
-  const scheduleWheelTicks = () => {
-    tickTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
-    tickTimeoutsRef.current = [];
-    // Realistic decelerating peg clicks over 4.1s
-    const delays = [
-      90, 180, 275, 375, 485, 605, 735, 880, 1040, 1220, 1420, 1650, 1910, 2210, 2560, 2980, 3480,
-    ];
-    delays.forEach((ms) => {
-      const id = window.setTimeout(() => soundFX.playClick(), ms);
-      tickTimeoutsRef.current.push(id);
-    });
+  const triggerPointerKick = () => {
+    const el = hubRef.current;
+    if (!el) return;
+    el.style.transform = 'rotate(-7deg)';
+    if (kickTimerRef.current !== null) window.clearTimeout(kickTimerRef.current);
+    kickTimerRef.current = window.setTimeout(() => {
+      if (hubRef.current) {
+        hubRef.current.style.transform = 'rotate(0deg)';
+      }
+    }, 65);
   };
 
   const handleSpin = () => {
@@ -157,7 +186,8 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
     if (tier === 'free') {
       if (availableFreeCount <= 0) {
         soundFX.playLoss();
-        flash('No free spins left! Claim tickets in Challange tab.');
+        flash('No free spins left! Claim free tickets in Challange tab.');
+        setTab('challenge');
         return;
       }
       saveState((prev) => ({
@@ -177,8 +207,8 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
 
     soundFX.playClick();
     setSpinning(true);
+    setWinFlash(false);
     setWinPopup(null);
-    scheduleWheelTicks();
 
     // Weighted prize selection across the 8 slices
     const weights = [
@@ -187,8 +217,8 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
       { idx: 6, w: 22 }, // ₹2
       { idx: 7, w: 14 }, // ₹10
       { idx: 5, w: 10 }, // x1 Phone Puzzle
-      { idx: 0, w: 6 },  // ₹50
-      { idx: 4, w: 2 },  // ₹200
+      { idx: 0, w: 6 }, // ₹50
+      { idx: 4, w: 2 }, // ₹200
     ];
     const totalW = weights.reduce((s, item) => s + item.w, 0);
     let r = Math.random() * totalW;
@@ -202,30 +232,86 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
     }
 
     const slice = WHEEL_SLICES[chosenIdx];
-    // Rotate clockwise so chosen slice center aligns directly beneath the top golden pyramid pointer (0 deg)
-    const targetMod = (360 - slice.centerAngle) % 360;
-    const currentMod = ((wheelAngle % 360) + 360) % 360;
-    const delta = ((targetMod - currentMod + 360) % 360) + 360 * 6;
-    setWheelAngle((prev) => prev + delta);
+    const activeTier = tier;
+    const activeMult = cashMult;
+    const activePuzzleCount = puzzleCount;
 
-    setTimeout(() => {
-      setSpinning(false);
+    // Rotate clockwise 7-8 full turns so chosen slice lands directly beneath top golden pointer (0 deg)
+    const startAngle = angleRef.current;
+    const targetMod = (360 - slice.centerAngle) % 360;
+    const currentMod = ((startAngle % 360) + 360) % 360;
+    const extraTurns = 360 * (7 + Math.floor(Math.random() * 2));
+    // Tiny organic offset inside the 45° wedge (±5°) so it feels like a real physical wheel
+    const organicOffset = (Math.random() - 0.5) * 10;
+    const totalDelta = ((targetMod - currentMod + 360) % 360) + extraTurns + organicOffset;
+    const endAngle = startAngle + totalDelta;
+
+    const duration = 4600;
+    const startTime = performance.now();
+    let lastSpoke = Math.floor((startAngle + 22.5) / 45);
+    let lastTickMs = 0;
+
+    // Smooth real-wheel velocity curve: slight quick launch -> long smooth quartic deceleration
+    const easeWheel = (t: number): number => {
+      if (t <= 0) return 0;
+      if (t >= 1) return 1;
+      return 1 - Math.pow(1 - t, 4.2);
+    };
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / duration);
+      const eased = easeWheel(t);
+      const currentAngle = startAngle + totalDelta * eased;
+
+      angleRef.current = currentAngle;
+      if (wheelDiscRef.current) {
+        wheelDiscRef.current.style.transform = `rotate(${currentAngle.toFixed(3)}deg)`;
+      }
+
+      // Trigger frame-accurate tick sound & subtle pointer kick on every 45° golden spoke pass
+      const currentSpoke = Math.floor((currentAngle + 22.5) / 45);
+      if (currentSpoke !== lastSpoke) {
+        lastSpoke = currentSpoke;
+        if (now - lastTickMs >= 42) {
+          lastTickMs = now;
+          soundFX.playWheelTick();
+          triggerPointerKick();
+        }
+      }
+
+      if (t < 1) {
+        rafRef.current = window.requestAnimationFrame(step);
+        return;
+      }
+
+      // Spin finished: lock final angle & flash the winning top wedge
+      rafRef.current = null;
+      angleRef.current = endAngle;
+      if (wheelDiscRef.current) {
+        wheelDiscRef.current.style.transform = `rotate(${endAngle.toFixed(3)}deg)`;
+      }
+      if (hubRef.current) {
+        hubRef.current.style.transform = 'rotate(0deg)';
+      }
+
+      setWinFlash(true);
       soundFX.playWin();
 
       let rewardLabel = 'iPhone 15 Pro Max';
       if (slice.type === 'cash') {
-        const cashWon = slice.baseAmount * cashMult;
+        const cashWon = slice.baseAmount * activeMult;
         rewardLabel = `₹${cashWon} Cash`;
-        onAdjustBalance(cashWon, `Lucky Spin Win (${tier.toUpperCase()})`, 0);
+        onAdjustBalance(cashWon, `Lucky Spin Win (${activeTier.toUpperCase()})`, 0);
       } else if (slice.type === 'puzzle') {
-        rewardLabel = `x${puzzleCount} Phone Puzzle`;
-        saveState((prev) => ({ ...prev, puzzles: prev.puzzles + puzzleCount }));
+        rewardLabel = `x${activePuzzleCount} Phone Puzzle`;
+        saveState((prev) => ({ ...prev, puzzles: prev.puzzles + activePuzzleCount }));
       } else {
         saveState((prev) => ({ ...prev, iphones: prev.iphones + 1 }));
       }
 
-      const now = new Date();
-      const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now
+      const nowDate = new Date();
+      const timeStr = `${nowDate.getHours().toString().padStart(2, '0')}:${nowDate
         .getMinutes()
         .toString()
         .padStart(2, '0')}`;
@@ -235,7 +321,7 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
         records: [
           {
             id: `sp-${Date.now()}`,
-            tier: tier === 'free' ? 'FREE' : `₹${tier}`,
+            tier: activeTier === 'free' ? 'FREE' : `₹${activeTier}`,
             prize: rewardLabel,
             time: `Today ${timeStr}`,
           },
@@ -243,8 +329,15 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
         ],
       }));
 
-      setWinPopup(rewardLabel);
-    }, 4300);
+      finishTimerRef.current = window.setTimeout(() => {
+        setSpinning(false);
+        setWinFlash(false);
+        setWinPopup(rewardLabel);
+      }, 650);
+    };
+
+    if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+    rafRef.current = window.requestAnimationFrame(step);
   };
 
   const handleClaimChallenge = (id: string, rewardTickets: number) => {
@@ -381,7 +474,8 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
               {/* ================= PIXEL-EXACT 3D LUCKY SPIN WHEEL ================= */}
               {/* Exact pixel lock: left=248/1024 (24.22%), top=269/1165 (23.09%), w=762/1024 (74.41%), h=762/1165 (65.41%) */}
               <div
-                className="absolute z-20"
+                onClick={handleSpin}
+                className="absolute z-20 cursor-pointer"
                 style={{
                   left: '24.22%',
                   top: '23.09%',
@@ -389,14 +483,12 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
                   height: '65.41%',
                 }}
               >
-                {/* LAYER 1: Rotating Exact 8-Slice Wheel Disc (inset 6.3% matches inner gold ring diameter 666/762) */}
+                {/* LAYER 1: Rotating Exact 8-Slice Wheel Disc (60fps requestAnimationFrame direct GPU rotation) */}
                 <div
+                  ref={wheelDiscRef}
                   className="absolute inset-[6.3%] rounded-full overflow-hidden"
                   style={{
-                    transform: `rotate(${wheelAngle}deg)`,
-                    transition: spinning
-                      ? 'transform 4.2s cubic-bezier(0.12, 0.88, 0.18, 1)'
-                      : 'none',
+                    transformOrigin: '50% 50%',
                     willChange: 'transform',
                   }}
                 >
@@ -554,6 +646,21 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
                   </svg>
                 </div>
 
+                {/* Golden Winning Wedge Highlight at 12 o'clock when wheel stops */}
+                {winFlash && (
+                  <svg
+                    viewBox="0 0 500 500"
+                    className="pointer-events-none absolute inset-[6.3%] w-[87.4%] h-[87.4%] z-15 animate-wheel-win-flash"
+                  >
+                    <path
+                      d="M250,250 L156,22 A246,246 0 0,1 344,22 Z"
+                      fill="rgba(255, 240, 120, 0.42)"
+                      stroke="#fff7a8"
+                      strokeWidth="5"
+                    />
+                  </svg>
+                )}
+
                 {/* LAYER 2: Exact Cropped 3D Glossy Purple Rim + Alternating Big Pink-Glow & Small White Bulbs */}
                 <img
                   src="/assets/sprites/events/wheel_outer_rim.png"
@@ -570,20 +677,22 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
                     const lx = 50 + 46.5 * Math.sin(rad);
                     const ly = 50 - 46.5 * Math.cos(rad);
                     const isBig = idx % 2 === 0;
-                    const lit = (idx + bulbPhase) % 2 === 0;
+                    const lit = spinning
+                      ? idx === bulbStep || idx === (bulbStep + 8) % 16 || idx === (bulbStep + 4) % 16 || idx === (bulbStep + 12) % 16
+                      : (idx + bulbStep) % 2 === 0;
                     return (
                       <span
                         key={idx}
-                        className="absolute rounded-full -translate-x-1/2 -translate-y-1/2 transition-opacity duration-150"
+                        className="absolute rounded-full -translate-x-1/2 -translate-y-1/2 transition-opacity duration-100"
                         style={{
                           left: `${lx}%`,
                           top: `${ly}%`,
-                          width: isBig ? '14px' : '8px',
-                          height: isBig ? '14px' : '8px',
+                          width: isBig ? '15px' : '9px',
+                          height: isBig ? '15px' : '9px',
                           background: isBig
-                            ? 'radial-gradient(circle, rgba(255,255,255,0.95) 28%, rgba(255,110,255,0.75) 65%, transparent 100%)'
-                            : 'radial-gradient(circle, rgba(255,255,255,0.95) 35%, rgba(190,150,255,0.6) 75%, transparent 100%)',
-                          opacity: spinning ? (lit ? 1 : 0.15) : lit ? 0.85 : 0.2,
+                            ? 'radial-gradient(circle, rgba(255,255,255,0.98) 30%, rgba(255,110,255,0.82) 65%, transparent 100%)'
+                            : 'radial-gradient(circle, rgba(255,255,255,0.95) 35%, rgba(190,150,255,0.65) 75%, transparent 100%)',
+                          opacity: spinning ? (lit ? 1 : 0.12) : lit ? 0.9 : 0.18,
                         }}
                       />
                     );
@@ -592,23 +701,32 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
 
                 {/* LAYER 3: Exact Cropped 3D Glossy Bronze-Orange SPIN Hub + 3D Faceted Golden Pointer */}
                 <button
+                  ref={hubRef}
                   type="button"
                   disabled={spinning}
-                  onClick={handleSpin}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSpin();
+                  }}
                   aria-label="Spin Lucky Wheel"
-                  className="absolute z-30 cursor-pointer active:scale-95 transition-transform disabled:cursor-wait focus-visible:outline-none"
+                  className="absolute z-30 cursor-pointer active:scale-95 transition-transform duration-75 disabled:cursor-wait focus-visible:outline-none"
                   style={{
                     left: '32.87%',
                     top: '26.38%',
                     width: '34.12%',
                     height: '39.37%',
+                    transformOrigin: '50% 60%',
                   }}
                 >
                   <img
                     src="/assets/sprites/events/wheel_center_hub.png"
                     alt="SPIN"
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain pointer-events-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]"
+                    className={`w-full h-full object-contain pointer-events-none ${
+                      spinning
+                        ? 'drop-shadow-[0_0_16px_rgba(255,210,70,0.8)]'
+                        : 'drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]'
+                    }`}
                   />
                   {/* Dynamic Live Count Directly Underneath Baked 3D "SPIN" Text */}
                   <span
@@ -616,7 +734,7 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
                     style={{ top: '66.5%' }}
                   >
                     {spinning
-                      ? 'Good luck'
+                      ? 'Spinning...'
                       : tier === 'free'
                         ? `${availableFreeCount} times`
                         : `₹${tierCost}`}
