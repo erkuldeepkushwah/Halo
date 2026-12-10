@@ -485,6 +485,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
 
   if (modal === 'more') {
     const shortcuts: Array<{ label: string; desc: string; target: ModalType }> = [
+      { label: 'Lucky Spin', desc: 'Daily free spin & win ₹200 or iPhone', target: 'lucky_spin' },
       { label: 'Bonus Pot', desc: 'Collect your golden welcome pot', target: 'bonus_pot' },
       { label: 'Free Gift Pack', desc: 'Share & claim ₹2399 chest', target: 'free_gift' },
       { label: 'Scratch Card', desc: 'Scratch lucky tickets up to ₹10,000', target: 'scratch_card' },

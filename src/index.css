@@ -224,24 +224,387 @@
     0 2px 4px rgba(0, 0, 0, 0.85);
 }
 
-/* Smooth flying chip toss onto board */
-@keyframes chip-fly-in {
+/* Smooth curved flying chip toss onto board with rotation & landing bounce */
+@keyframes chip-arc-fly {
   0% {
-    opacity: 0.4;
-    transform: translate3d(var(--from-x, 0px), var(--from-y, 90px), 0) scale(1.25);
+    opacity: 0.72;
+    transform: translate3d(var(--from-x, 0px), var(--from-y, 120px), 0)
+      rotate(var(--rot-start, -20deg)) scale(1.16);
   }
-  75% {
+  44% {
     opacity: 1;
-    transform: translate3d(0, -3px, 0) scale(1.04);
+    transform: translate3d(
+        calc(var(--from-x, 0px) * 0.44 + var(--arc-x, 14px)),
+        calc(var(--from-y, 120px) * 0.44 + var(--arc-y, -24px)),
+        0
+      )
+      rotate(var(--rot-mid, 10deg)) scale(1.08);
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(0, 1px, 0) rotate(var(--rot-end, 0deg)) scale(0.94);
+  }
+  91% {
+    opacity: 1;
+    transform: translate3d(0, -5px, 0) rotate(var(--rot-end, 0deg)) scale(1.05);
   }
   100% {
     opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(var(--rot-end, 0deg)) scale(1);
+  }
+}
+
+.animate-chip-arc {
+  animation: chip-arc-fly 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Game Start: Golden VS Clash zoom-in & zoom-out */
+@keyframes vs-zoom-clash {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) rotate(-10deg);
+  }
+  26% {
+    opacity: 1;
+    transform: scale(1.26) rotate(2deg);
+  }
+  52% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-1deg);
+  }
+  74% {
+    opacity: 1;
+    transform: scale(1.08) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.6) rotate(4deg);
+  }
+}
+
+.animate-vs-clash {
+  animation: vs-zoom-clash 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Start Betting banner: slide into center and smoothly fade out */
+@keyframes start-banner-slide {
+  0% {
+    opacity: 0;
+    transform: translate3d(-96px, 0, 0) scale(0.88);
+  }
+  22% {
+    opacity: 1;
+    transform: translate3d(6px, 0, 0) scale(1.03);
+  }
+  34% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(48px, 0, 0) scale(0.92);
+  }
+}
+
+.animate-start-banner {
+  animation: start-banner-slide 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Stop Betting banner: crisp scale & slide entrance */
+@keyframes stop-banner-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.82);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.04);
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0.96;
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-.animate-chip-fly {
-  animation: chip-fly-in 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.animate-stop-banner {
+  animation: stop-banner-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Background temporary darken overlay during Start Animation */
+@keyframes arena-dim-fade {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-arena-dim {
+  animation: arena-dim-fade 2.2s ease-in-out both;
+}
+
+/* Dragon blue aura & Tiger orange fire glow pulses */
+@keyframes side-aura-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.animate-side-aura {
+  animation: side-aura-pulse 1.1s ease-in-out infinite;
+}
+
+/* Countdown number scale bounce */
+@keyframes timer-bounce {
+  0% {
+    transform: scale(0.84);
+  }
+  48% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-timer-bounce {
+  display: inline-block;
+  animation: timer-bounce 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Final 3 seconds warning glow */
+@keyframes timer-warning-glow {
+  0%,
+  100% {
+    transform: scale(1);
+    text-shadow: 0 0 8px rgba(255, 82, 50, 0.85), 0 1px 2px rgba(0, 0, 0, 0.9);
+  }
+  50% {
+    transform: scale(1.08);
+    text-shadow: 0 0 18px rgba(255, 59, 48, 1), 0 0 28px rgba(255, 168, 0, 0.9);
+  }
+}
+
+.animate-timer-warning {
+  display: inline-block;
+  animation: timer-warning-glow 0.65s ease-in-out infinite;
+}
+
+/* Card Dealing from top center into aligned Dragon / Tiger slots */
+@keyframes card-deal-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--deal-x, 0px), var(--deal-y, -95px), 0)
+      rotate(var(--deal-rot, -14deg)) scale(0.62);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 4px, 0) rotate(calc(var(--deal-rot, 0deg) * -0.15)) scale(1.05);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) rotate(0deg) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+.animate-card-deal {
+  animation: card-deal-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Realistic 3D horizontal card flip */
+.dvt-card-perspective {
+  perspective: 900px;
+}
+
+.dvt-card-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dvt-card-flipper.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.dvt-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.dvt-card-face-front {
+  transform: rotateY(180deg);
+}
+
+/* Winning zone animated border pulse */
+@keyframes win-border-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-win-border {
+  animation: win-border-pulse 0.75s ease-in-out infinite;
+}
+
+/* Dragon & Tiger Clash Intro (exact video 00:38-00:39) */
+@keyframes dragon-clash-lunge {
+  0% {
+    opacity: 0;
+    transform: translate3d(-150px, 8px, 0) scale(0.78);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(-14px, 0, 0) scale(1.12);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(-6px, -2px, 0) scale(1.18);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0) scale(0.85);
+  }
+}
+
+.animate-dragon-clash {
+  animation: dragon-clash-lunge 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tiger-clash-lunge {
+  0% {
+    opacity: 0;
+    transform: translate3d(150px, 8px, 0) scale(0.78);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(14px, 0, 0) scale(1.12);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(6px, -2px, 0) scale(1.18);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0) scale(0.85);
+  }
+}
+
+.animate-tiger-clash {
+  animation: tiger-clash-lunge 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes clash-explosion-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.25) rotate(0deg);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1.18) rotate(24deg);
+  }
+  60% {
+    opacity: 0.92;
+    transform: scale(1.42) rotate(52deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75) rotate(78deg);
+  }
+}
+
+.animate-clash-burst {
+  animation: clash-explosion-burst 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Dragon blue vortex & Tiger blazing fire roar (exact video 00:34-00:35 & 00:58-00:59) */
+@keyframes vortex-spin-fast {
+  0% {
+    transform: rotate(0deg) scale(0.86);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(220deg) scale(1.12);
+    opacity: 0.85;
+  }
+}
+
+.animate-vortex-spin {
+  animation: vortex-spin-fast 1.25s ease-out forwards;
+}
+
+@keyframes tiger-fire-flicker {
+  0%,
+  100% {
+    transform: scale(0.97) rotate(-1deg);
+    filter: brightness(1.05) drop-shadow(0 0 18px rgba(255, 145, 20, 0.95));
+  }
+  50% {
+    transform: scale(1.06) rotate(1.5deg);
+    filter: brightness(1.22) drop-shadow(0 0 30px rgba(255, 215, 70, 1));
+  }
+}
+
+.animate-tiger-fire {
+  animation: tiger-fire-flicker 0.38s ease-in-out infinite;
+}
+
+@keyframes win-amount-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 10px, 0) scale(0.75);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(-50%, -6px, 0) scale(1.1);
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(-50%, -22px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -34px, 0) scale(0.95);
+  }
+}
+
+.animate-win-float {
+  animation: win-amount-float 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes sunburst-spin {
@@ -276,6 +639,95 @@
   animation: victory-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
 }
 
+@keyframes mascot-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scale(1.015);
+  }
+}
+
+.animate-mascot-breathe {
+  animation: mascot-breathe 3.4s ease-in-out infinite;
+}
+
+@keyframes speech-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -2.5px, 0);
+  }
+}
+
+.animate-speech-float {
+  animation: speech-float 2.8s ease-in-out infinite;
+}
+
+@keyframes wheel-win-flash {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.animate-wheel-win-flash {
+  animation: wheel-win-flash 0.55s ease-in-out infinite;
+}
+
+/* Dragon vs Tiger circular clash halo shield (00:04 / 00:28 / 00:52) */
+@keyframes clash-ring-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  26% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  72% {
+    opacity: 0.96;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
+.animate-clash-ring {
+  animation: clash-ring-burst 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* New history result octagon glowing drop-in (00:03 / 00:27 / 00:51) */
+@keyframes road-drop-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-24px, 34px, 0) scale(1.75);
+    filter: drop-shadow(0 0 14px rgba(102, 255, 110, 0.98));
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.22);
+    filter: drop-shadow(0 0 10px rgba(102, 255, 110, 0.9));
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+  }
+}
+
+.animate-road-drop {
+  animation: road-drop-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
   .bokeh-orb,
@@ -284,9 +736,32 @@
   .chevron-seq-2,
   .chevron-seq-3,
   .chevron-seq-4,
-  .animate-chip-fly,
+  .animate-chip-arc,
+  .animate-vs-clash,
+  .animate-start-banner,
+  .animate-stop-banner,
+  .animate-arena-dim,
+  .animate-side-aura,
+  .animate-timer-bounce,
+  .animate-timer-warning,
+  .animate-card-deal,
+  .animate-win-border,
+  .animate-dragon-clash,
+  .animate-tiger-clash,
+  .animate-clash-burst,
+  .animate-vortex-spin,
+  .animate-tiger-fire,
+  .animate-win-float,
   .animate-sunburst,
-  .animate-victory-pop {
+  .animate-victory-pop,
+  .animate-mascot-breathe,
+  .animate-speech-float,
+  .animate-wheel-win-flash,
+  .animate-clash-ring,
+  .animate-road-drop {
     animation: none !important;
+  }
+  .dvt-card-flipper {
+    transition: none !important;
   }
 }

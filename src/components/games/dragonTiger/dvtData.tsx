@@ -97,7 +97,7 @@ export const ResultOctagon: React.FC<{
       : 'w-[25px] h-[25px] text-[11px]';
 
   return (
-    <div className="relative inline-flex items-center justify-center shrink-0">
+    <div className={`relative inline-flex items-center justify-center shrink-0 ${isNew ? 'animate-road-drop' : ''}`}>
       {isNew && (
         <span className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 px-1 py-[0.5px] rounded-[2px] bg-red-600 text-[7.5px] font-black text-amber-200 leading-none shadow">
           NEW

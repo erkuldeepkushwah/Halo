@@ -8,6 +8,7 @@ export type ModalType =
   | 'bonus_pot'
   | 'vip'
   | 'more'
+  | 'lucky_spin'
   | 'add_cash'
   | 'withdraw'
   | 'refer'
@@ -47,6 +48,15 @@ export interface TransactionRecord {
   timestamp: string;
 }
 
+export interface LuckySpinRecord {
+  id: string;
+  mode: 'Free' | 'Ticket' | '₹100' | '₹300';
+  prizeLabel: string;
+  rewardType: 'cash' | 'puzzle' | 'phone';
+  amount: number;
+  timestamp: string;
+}
+
 export interface MailMessage {
   id: string;
   title: string;
@@ -79,6 +89,14 @@ export interface PlayerState {
   freeGiftPacksBought: string[];
   vipClaimedDays: number[];
   vipCashbackAvailable: number;
+  luckySpinTickets: number;
+  luckySpinPuzzles: number;
+  luckySpinPhones: number;
+  luckySpinStreak: number;
+  luckySpinLastFreeDate: string | null;
+  luckySpinWagerTotal: number;
+  luckySpinClaimedChallenges: string[];
+  luckySpinRecords: LuckySpinRecord[];
   soundEnabled: boolean;
   musicEnabled: boolean;
   transactions: TransactionRecord[];

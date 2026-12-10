@@ -18,6 +18,7 @@ import { ZooRouletteRoom } from './components/games/zooRoulette/ZooRouletteRoom'
 import { BonusPotModal } from './components/modals/BonusPotModal';
 import { DailyBonusCardModal } from './components/modals/DailyBonusCardModal';
 import { FreeGiftPackModal } from './components/modals/FreeGiftPackModal';
+import { LuckySpinModal } from './components/modals/LuckySpinModal';
 import { ReferEarnPage } from './components/modals/ReferEarnPage';
 import { ScratchCardModal } from './components/modals/ScratchCardModal';
 import { UtilityModals } from './components/modals/UtilityModals';
@@ -135,6 +136,7 @@ export default function App() {
         bonusPotProgress: nextPotProgress,
         bonusPotAvailable: Number((prev.bonusPotAvailable + potIncrease).toFixed(2)),
         vipCashbackAvailable: nextCashback,
+        luckySpinWagerTotal: Number((prev.luckySpinWagerTotal + wagered).toFixed(2)),
         transactions: addTx(prev, delta >= 0 ? 'win' : 'bet', label, delta),
       };
     });
@@ -322,6 +324,120 @@ export default function App() {
     flashToast(`Scratch Card Win: +₹${amount} ${prizeType}!`);
   };
 
+  const handleCompleteLuckySpin = (result: {
+    mode: 'Free' | 'Ticket' | '₹100' | '₹300';
+    cost: number;
+    prizeLabel: string;
+    rewardType: 'cash' | 'puzzle' | 'phone';
+    amount: number;
+    usedDailyFree: boolean;
+    usedTicket: boolean;
+  }) => {
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+
+    setPlayer((prev) => {
+      if (result.cost > 0 && prev.balance < result.cost) return prev;
+      if (result.usedTicket && prev.luckySpinTickets <= 0) return prev;
+      const cashWin = result.rewardType === 'cash' ? result.amount : 0;
+      const netDelta = Number((cashWin - result.cost).toFixed(2));
+      const nextBalance = Math.max(0, Number((prev.balance + netDelta).toFixed(2)));
+      const record = {
+        id: `spin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        mode: result.mode,
+        prizeLabel: result.prizeLabel,
+        rewardType: result.rewardType,
+        amount: result.amount,
+        timestamp: `Today ${nowTimeLabel()}`,
+      };
+      return {
+        ...prev,
+        balance: nextBalance,
+        luckySpinTickets: result.usedTicket
+          ? Math.max(0, prev.luckySpinTickets - 1)
+          : prev.luckySpinTickets,
+        luckySpinPuzzles:
+          result.rewardType === 'puzzle'
+            ? prev.luckySpinPuzzles + result.amount
+            : prev.luckySpinPuzzles,
+        luckySpinPhones:
+          result.rewardType === 'phone'
+            ? prev.luckySpinPhones + result.amount
+            : prev.luckySpinPhones,
+        luckySpinStreak: result.usedDailyFree
+          ? Math.min(7, prev.luckySpinStreak + 1)
+          : prev.luckySpinStreak,
+        luckySpinLastFreeDate: result.usedDailyFree ? todayKey : prev.luckySpinLastFreeDate,
+        luckySpinRecords: [record, ...prev.luckySpinRecords.slice(0, 29)],
+        transactions:
+          netDelta !== 0
+            ? addTx(
+                prev,
+                netDelta >= 0 ? 'win' : 'bet',
+                `Lucky Spin (${result.mode}): ${result.prizeLabel}`,
+                netDelta
+              )
+            : prev.transactions,
+      };
+    });
+    flashToast(`Lucky Spin: ${result.prizeLabel}!`);
+  };
+
+  const handleClaimLuckyChallenge = (challengeId: string, ticketReward: number) => {
+    setPlayer((prev) => {
+      if (prev.luckySpinClaimedChallenges.includes(challengeId)) return prev;
+      return {
+        ...prev,
+        luckySpinTickets: prev.luckySpinTickets + ticketReward,
+        luckySpinClaimedChallenges: [...prev.luckySpinClaimedChallenges, challengeId],
+      };
+    });
+    flashToast(`Claimed +${ticketReward} Lucky Spin Ticket!`);
+  };
+
+  const handleConvertLuckyItems = (
+    action: 'puzzle_to_phone' | 'puzzle_to_cash' | 'phone_to_cash',
+    count: number
+  ) => {
+    setPlayer((prev) => {
+      if (action === 'puzzle_to_phone') {
+        if (prev.luckySpinPuzzles < count) return prev;
+        return {
+          ...prev,
+          luckySpinPuzzles: prev.luckySpinPuzzles - count,
+          luckySpinPhones: prev.luckySpinPhones + 1,
+        };
+      }
+      if (action === 'puzzle_to_cash') {
+        if (prev.luckySpinPuzzles < count) return prev;
+        const cash = 15 * count;
+        return {
+          ...prev,
+          luckySpinPuzzles: prev.luckySpinPuzzles - count,
+          balance: Number((prev.balance + cash).toFixed(2)),
+          transactions: addTx(prev, 'bonus', `Converted ${count} Puzzle Piece`, cash),
+        };
+      }
+      if (prev.luckySpinPhones < count) return prev;
+      const cash = 120000 * count;
+      return {
+        ...prev,
+        luckySpinPhones: prev.luckySpinPhones - count,
+        balance: Number((prev.balance + cash).toFixed(2)),
+        transactions: addTx(prev, 'bonus', `Redeemed iPhone 17 Pro Max`, cash),
+      };
+    });
+    flashToast(
+      action === 'puzzle_to_phone'
+        ? 'Assembled iPhone 17 Pro Max!'
+        : action === 'puzzle_to_cash'
+        ? 'Converted puzzle shard to ₹15!'
+        : 'Redeemed iPhone 17 Pro Max for ₹1,20,000!'
+    );
+  };
+
   const handleSwipeStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
   };
@@ -382,6 +498,47 @@ export default function App() {
 
         {/* Persistent Bottom Nav Bar with Protruding Refer & Earn */}
         <BottomNav unreadMailCount={unreadMailCount} onOpenModal={setActiveModal} />
+
+        {/* Floating Lucky Spin Shortcut Button on Lobby */}
+        {!activeGame && !activeModal && (
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playClick();
+              setActiveModal('lucky_spin');
+            }}
+            aria-label="Open Lucky Spin"
+            className="absolute right-2.5 bottom-[126px] z-30 flex flex-col items-center group cursor-pointer active:scale-92 transition-transform"
+          >
+            <div className="relative w-[50px] h-[50px] rounded-full p-[2.5px] bg-gradient-to-b from-[#fff2a6] via-[#f59e0b] to-[#92400e] shadow-[0_6px_16px_rgba(0,0,0,0.55)]">
+              <div className="w-full h-full rounded-full bg-[#4c1d95] p-[2px] flex items-center justify-center overflow-hidden">
+                <svg viewBox="0 0 40 40" className="w-full h-full animate-sunburst">
+                  <path d="M20 20 L20 2 A18 18 0 0 1 38 20 Z" fill="#38bdf8" />
+                  <path d="M20 20 L38 20 A18 18 0 0 1 20 38 Z" fill="#1d4ed8" />
+                  <path d="M20 20 L20 38 A18 18 0 0 1 2 20 Z" fill="#38bdf8" />
+                  <path d="M20 20 L2 20 A18 18 0 0 1 20 2 Z" fill="#1d4ed8" />
+                </svg>
+                <span className="absolute w-3.5 h-3.5 rounded-full bg-gradient-to-b from-[#ff6b4a] to-[#b91c1c] border border-amber-200" />
+              </div>
+              {(() => {
+                const d = new Date();
+                const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+                  2,
+                  '0'
+                )}-${String(d.getDate()).padStart(2, '0')}`;
+                const hasFree =
+                  (player.luckySpinLastFreeDate !== today && player.luckySpinStreak < 7) ||
+                  player.luckySpinTickets > 0;
+                return hasFree ? (
+                  <span className="notif-ring absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-red-500 border border-white" />
+                ) : null;
+              })()}
+            </div>
+            <span className="promo-label-shadow -mt-1 text-[9.5px] font-black text-[#ffe67a] whitespace-nowrap">
+              Lucky Spin
+            </span>
+          </button>
+        )}
 
         {/* Floating Feedback Toast */}
         {toastMsg && (
@@ -463,6 +620,18 @@ export default function App() {
         />
       )}
 
+      {/* Exact Full-Screen Lucky Spin Experience */}
+      {activeModal === 'lucky_spin' && (
+        <LuckySpinModal
+          player={player}
+          onClose={() => setActiveModal(null)}
+          onOpenModal={setActiveModal}
+          onCompleteSpin={handleCompleteLuckySpin}
+          onClaimChallenge={handleClaimLuckyChallenge}
+          onConvertItems={handleConvertLuckyItems}
+        />
+      )}
+
       {/* Utility & Wallet Modals */}
       {activeModal &&
         ![
@@ -471,6 +640,7 @@ export default function App() {
           'daily_bonus',
           'free_gift',
           'scratch_card',
+          'lucky_spin',
           'refer',
           'withdraw',
         ].includes(activeModal) && (
