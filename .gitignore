@@ -9,3 +9,4 @@ coverage/
 .aistudio/
 public/assets/aistudio/
 bun.lock
+.aistudio/
