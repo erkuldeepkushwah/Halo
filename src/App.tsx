@@ -11,6 +11,7 @@ import { CrashRoom } from './components/games/crash/CrashRoom';
 import { CricketBattleRoom } from './components/games/cricketBattle/CricketBattleRoom';
 import { DragonVsTigerRoom } from './components/games/dragonTiger/DragonVsTigerRoom';
 import { GaneshaGoldRoom } from './components/games/ganeshaGold/GaneshaGoldRoom';
+import { LudoNinjaRoom } from './components/games/ludo/LudoNinjaRoom';
 import { MineSweeperRoom } from './components/games/mineSweeper/MineSweeperRoom';
 import { RedVsBlackRoom } from './components/games/redBlack/RedVsBlackRoom';
 import { TeenPattiRoom } from './components/games/teenPatti/TeenPattiRoom';
@@ -911,6 +912,23 @@ export default function App() {
         />
       )}
 
+      {/* Full-Screen Ludo Ninja Room (2P & 4P with 24 Shared Moves, 30s Countdown, Bonus Spin) */}
+      {activeGame &&
+        (activeGame.id === 'ludo-2p' ||
+          activeGame.id === 'ludo-4p' ||
+          activeGame.id === 'ludo-2v2') && (
+          <LudoNinjaRoom
+            player={player}
+            initialMode={activeGame.id}
+            onExit={() => setActiveGame(null)}
+            onAdjustBalance={handleAdjustBalance}
+            onOpenLobbyModal={setActiveModal}
+            onToggleSound={() =>
+              setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+            }
+          />
+        )}
+
       {/* Playable Mini-Game Modal for all other games */}
       {activeGame &&
         ![
@@ -924,6 +942,9 @@ export default function App() {
           'ganesha-gold',
           'mine-sweeper',
           'teenpatti',
+          'ludo-2p',
+          'ludo-4p',
+          'ludo-2v2',
         ].includes(activeGame.id) && (
           <MiniGameModal
             game={activeGame}
