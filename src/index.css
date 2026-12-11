@@ -255,7 +255,7 @@
 }
 
 .animate-chip-arc {
-  animation: chip-arc-fly 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: chip-arc-fly 0.92s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Game Start: Golden VS Clash zoom-in & zoom-out */
@@ -476,7 +476,7 @@
 }
 
 .animate-win-border {
-  animation: win-border-pulse 0.75s ease-in-out infinite;
+  animation: win-border-pulse 1.15s ease-in-out infinite;
 }
 
 /* Dragon & Tiger Clash Intro (compositor-only transforms matching clash artwork) */
@@ -573,7 +573,7 @@
 }
 
 .animate-vortex-spin {
-  animation: vortex-spin-fast 1.25s ease-out forwards;
+  animation: vortex-spin-fast 3.4s ease-out forwards;
 }
 
 @keyframes tiger-fire-flicker {
@@ -612,7 +612,7 @@
 }
 
 .animate-win-float {
-  animation: win-amount-float 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: win-amount-float 2.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes sunburst-spin {
@@ -644,7 +644,7 @@
 }
 
 .animate-victory-pop {
-  animation: victory-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+  animation: victory-pop 0.65s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
 }
 
 @keyframes mascot-breathe {

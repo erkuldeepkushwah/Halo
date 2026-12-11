@@ -17,7 +17,7 @@ export const DVT_WIN_SHEETS = {
     cols: 6,
     rows: 7,
     totalFrames: 42,
-    fps: 16,
+    fps: 8,
     loop: true,
     startFrame: 0,
     rowBounds: [
@@ -35,7 +35,7 @@ export const DVT_WIN_SHEETS = {
     cols: 6,
     rows: 5,
     totalFrames: 27,
-    fps: 11,
+    fps: 5.5,
     loop: true,
     startFrame: 0,
     rowBounds: [
@@ -95,7 +95,7 @@ export const WinSpriteAnimation: React.FC<WinSpriteAnimationProps> = ({
 
     let rafId = 0;
     let mounted = true;
-    const fps = sheet.fps ?? 16;
+    const fps = sheet.fps ?? 8;
     const frameDuration = 1000 / fps;
     const startFrame = sheet.startFrame ?? 0;
     let startTime = 0;

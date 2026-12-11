@@ -614,7 +614,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         return;
       }
 
-      const throwCount = timerRef.current >= 10 ? 5 : 4;
+      const throwCount = timerRef.current >= 10 ? 4 : 3;
       const newChips: PlacedChip[] = [];
       const poolDelta: Record<BetZone, number> = { Tie: 0, D: 0, T: 0 };
       let seatsChanged = false;
@@ -670,7 +670,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
             const originEl = seatRefs.current[seat.id] ?? null;
             newChips.push(
-              buildPlacedChip(zone, val, zoneCounts[zone], originEl, i * 55, seat.id)
+              buildPlacedChip(zone, val, zoneCounts[zone], originEl, i * 110, seat.id)
             );
             zoneCounts[zone] += 1;
             poolDelta[zone] += val;
@@ -698,7 +698,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
             const originEl = onlinePlayersBtnRef.current;
             newChips.push(
-              buildPlacedChip(zone, val, zoneCounts[zone], originEl, i * 55, onlinePlayer.id)
+              buildPlacedChip(zone, val, zoneCounts[zone], originEl, i * 110, onlinePlayer.id)
             );
             zoneCounts[zone] += 1;
             poolDelta[zone] += val;
@@ -715,7 +715,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         const originEl = onlinePlayersBtnRef.current;
         otherThrewChip = true;
         newChips.push(
-          buildPlacedChip(zone, val, zoneCounts[zone], originEl, i * 55, 'other')
+          buildPlacedChip(zone, val, zoneCounts[zone], originEl, i * 110, 'other')
         );
         zoneCounts[zone] += 1;
         poolDelta[zone] += val;
@@ -733,7 +733,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       }
       if (otherThrewChip) {
         setOtherThrowPulse(true);
-        window.setTimeout(() => setOtherThrowPulse(false), 180);
+        window.setTimeout(() => setOtherThrowPulse(false), 260);
       }
       if (newChips.length > 0) {
         setTablePools((prev) => ({
@@ -746,7 +746,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           return merged.length > 120 ? merged.slice(merged.length - 120) : merged;
         });
       }
-    }, 370);
+    }, 620);
 
     return () => window.clearInterval(waveIv);
   }, [buildPlacedChip]);
@@ -778,12 +778,12 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         return;
       }
 
-      // Stop Betting -> Showdown (Sequential 3D Flip -> Compare -> Roar FX -> Settle Chips -> Update Balance)
+      // Stop Betting -> Showdown (Sequential 3D Flip -> Compare -> Slow Celebration -> Settle Chips -> Update Balance)
       if (curr === 'stop') {
         phaseRef.current = 'showdown';
-        timerRef.current = 4;
+        timerRef.current = 6;
         setPhase('showdown');
-        setTimer(4);
+        setTimer(6);
         settledRef.current = false;
 
         const dCard = drawRandomCard();
@@ -798,19 +798,19 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         const winner: DvtOutcome =
           dCard.rank > tCard.rank ? 'D' : tCard.rank > dCard.rank ? 'T' : 'Tie';
 
-        // Step 1: Sequential 3D Flip — Dragon first (Showdown... 2 -> 1)
+        // Step 1: Sequential 3D Flip — Dragon first
         scheduleTimeout(() => {
           soundFX.playClick();
           setRevealDragon(true);
-        }, 420);
+        }, 450);
 
-        // Step 2: Sequential 3D Flip — Tiger second (Showdown... 1 -> 0)
+        // Step 2: Sequential 3D Flip — Tiger second
         scheduleTimeout(() => {
           soundFX.playClick();
           setRevealTiger(true);
-        }, 1150);
+        }, 1250);
 
-        // Step 3: Compare card values & trigger Roar / Fire / Highlight
+        // Step 3: Compare card values & trigger Slow Winning Celebration
         scheduleTimeout(() => {
           setRoundWinner(winner);
           if (myBetsRef.current[winner] > 0) {
@@ -818,7 +818,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           } else if (myBetsRef.current.D + myBetsRef.current.T + myBetsRef.current.Tie > 0) {
             soundFX.playLoss();
           }
-        }, 1650);
+        }, 1850);
 
         // Step 4: Move losing chips to dealer & throw dealer payout chips into winning zone
         scheduleTimeout(() => {
@@ -885,7 +885,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             });
             return [...moved, ...payoutChips];
           });
-        }, 2300);
+        }, 2850);
 
         // Step 5: Move winning zone chips smoothly to each winning owner (avatar / seats / crowd)
         scheduleTimeout(() => {
@@ -904,7 +904,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               return chip;
             })
           );
-        }, 2800);
+        }, 3950);
 
         // Step 6: Confirmed settlement -> update balances + show +amount floats on ALL winning profiles
         scheduleTimeout(() => {
@@ -931,7 +931,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             setSeats(seatsRef.current.map((s) => ({ ...s })));
           }
           setSeatWinFloats(nextSeatWins);
-          scheduleTimeout(() => setSeatWinFloats({}), 1850);
+          scheduleTimeout(() => setSeatWinFloats({}), 2550);
 
           let totalOnlineWin = 0;
           onlinePlayersRef.current.forEach((op) => {
@@ -953,7 +953,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           const totalUsersBtnWin = totalOnlineWin + otherStake * mult;
           if (totalUsersBtnWin > 0) {
             setOtherWinFloat(totalUsersBtnWin);
-            scheduleTimeout(() => setOtherWinFloat(null), 1850);
+            scheduleTimeout(() => setOtherWinFloat(null), 2550);
           }
 
           const bets = myBetsRef.current;
@@ -980,7 +980,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               soundFX.playCoin();
               setWinStreak((s) => s + 1);
               setWinFloatAmt(netDelta);
-              scheduleTimeout(() => setWinFloatAmt(null), 1850);
+              scheduleTimeout(() => setWinFloatAmt(null), 2550);
               flashRoomToast(`CONFIRMED WIN +₹${netDelta.toFixed(2)}!`);
             } else if (netDelta === 0) {
               flashRoomToast('ROUND SETTLED (PUSH)');
@@ -989,7 +989,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               flashRoomToast(`ROUND SETTLED (${winnerLabel} Won)`);
             }
           }
-        }, 3250);
+        }, 4850);
 
         return;
       }
@@ -1086,7 +1086,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               );
             }
           }
-        }, 350);
+        }, 750);
         return;
       }
 
@@ -1246,7 +1246,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 bg-[#0a0818] flex items-center justify-center sm:py-3">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-amber-400/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#140e28] overflow-hidden select-none">
+      <div className="relative w-full sm:max-w-[420px] h-dvh sm:h-[850px] sm:max-h-[94vh] min-h-[540px] sm:rounded-[26px] sm:border-[3px] sm:border-amber-400/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#140e28] overflow-hidden select-none">
         {/* ================= FULL-BLEED DRAGON VS TIGER PAINTED BOARD BACKGROUND ================= */}
         <img
           src="/assets/sprites/dvt/board_bg_full.webp"
@@ -1715,7 +1715,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                     opacity: c.settleFade ? 0 : 1,
                     transition:
                       c.settleDx !== undefined
-                        ? 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms ease'
+                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms ease'
                         : undefined,
                   }}
                 >
@@ -1814,7 +1814,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                     opacity: c.settleFade ? 0 : 1,
                     transition:
                       c.settleDx !== undefined
-                        ? 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms ease'
+                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms ease'
                         : undefined,
                   }}
                 >
@@ -1843,7 +1843,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             {roundWinner === 'D' && (
               <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden flex items-center justify-center">
                 <div
-                  className="absolute w-[156px] h-[156px] rounded-full animate-vortex-spin"
+                  className="absolute w-[82%] max-w-[156px] aspect-square rounded-full animate-vortex-spin"
                   style={{
                     background:
                       'conic-gradient(from 0deg, transparent, rgba(56,189,248,0.55), rgba(147,197,253,0.8), transparent, rgba(56,189,248,0.5), transparent)',
@@ -1852,7 +1852,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 />
                 <WinSpriteAnimation
                   sheet={DVT_WIN_SHEETS.dragon}
-                  className="relative w-[156px] h-[168px] object-contain"
+                  className="relative w-[88%] max-w-[160px] h-[94%] max-h-[168px] object-contain"
                   glowColor="rgba(56,189,248,0.9)"
                 />
               </div>
@@ -1922,7 +1922,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                     opacity: c.settleFade ? 0 : 1,
                     transition:
                       c.settleDx !== undefined
-                        ? 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms ease'
+                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms ease'
                         : undefined,
                   }}
                 >
@@ -1951,7 +1951,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             {roundWinner === 'T' && (
               <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden flex items-center justify-center">
                 <div
-                  className="absolute w-[156px] h-[156px] rounded-full animate-vortex-spin"
+                  className="absolute w-[82%] max-w-[156px] aspect-square rounded-full animate-vortex-spin"
                   style={{
                     background:
                       'conic-gradient(from 0deg, transparent, rgba(255,115,0,0.6), rgba(255,220,80,0.8), transparent, rgba(234,88,12,0.6), transparent)',
@@ -1960,7 +1960,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 />
                 <WinSpriteAnimation
                   sheet={DVT_WIN_SHEETS.tiger}
-                  className="relative w-[156px] h-[176px] object-contain"
+                  className="relative w-[88%] max-w-[160px] h-[94%] max-h-[172px] object-contain"
                   glowColor="rgba(251,146,60,0.9)"
                 />
               </div>
@@ -2309,7 +2309,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             disabled={!isBettingActive}
             onClick={handleRebet}
             aria-label="Rebet previous round"
-            className={`w-[54px] h-[54px] rounded-full transition shrink-0 ${
+            className={`w-[46px] h-[46px] sm:w-[54px] sm:h-[54px] rounded-full transition shrink-0 ${
               isBettingActive ? 'active:scale-92 cursor-pointer' : 'opacity-50 cursor-not-allowed'
             }`}
           >
