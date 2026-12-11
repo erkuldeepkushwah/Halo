@@ -8,44 +8,43 @@ export interface SpriteSheetConfig {
   fps?: number;
   loop?: boolean;
   startFrame?: number;
+  rowBounds?: ReadonlyArray<readonly [number, number]>;
 }
 
 export const DVT_WIN_SHEETS = {
-  dragonBox: {
-    src: '/assets/sprites/dvt/dragon_anim_6x7.webp',
+  dragon: {
+    src: '/assets/aistudio/image_6aaf546c.png',
     cols: 6,
     rows: 7,
     totalFrames: 42,
-    fps: 18,
+    fps: 16,
     loop: true,
     startFrame: 0,
+    rowBounds: [
+      [30, 228],
+      [228, 432],
+      [432, 640],
+      [640, 845],
+      [845, 1048],
+      [1048, 1230],
+      [1230, 1371],
+    ],
   },
-  tigerBox: {
-    src: '/assets/sprites/dvt/tiger_anim_6x4.webp',
+  tiger: {
+    src: '/assets/aistudio/image_6166babb.png',
     cols: 6,
-    rows: 4,
-    totalFrames: 24,
-    fps: 14,
-    loop: true,
-    startFrame: 0,
-  },
-  dragonHd: {
-    src: '/assets/sprites/dvt/dragon_win_hd.webp',
-    cols: 4,
-    rows: 4,
-    totalFrames: 16,
+    rows: 5,
+    totalFrames: 27,
     fps: 11,
     loop: true,
     startFrame: 0,
-  },
-  tigerHd: {
-    src: '/assets/sprites/dvt/tiger_win_hd.webp',
-    cols: 4,
-    rows: 4,
-    totalFrames: 16,
-    fps: 11,
-    loop: true,
-    startFrame: 0,
+    rowBounds: [
+      [230, 453],
+      [453, 688],
+      [688, 919],
+      [919, 1154],
+      [1154, 1372],
+    ],
   },
 } as const satisfies Record<string, SpriteSheetConfig>;
 
@@ -106,28 +105,41 @@ export const WinSpriteAnimation: React.FC<WinSpriteAnimationProps> = ({
 
     const drawFrame = (frameIndex: number) => {
       if (!img.complete || img.naturalWidth === 0) return;
-      const cellW = img.naturalWidth / sheet.cols;
-      const cellH = img.naturalHeight / sheet.rows;
 
-      if (canvas.width !== Math.round(cellW) || canvas.height !== Math.round(cellH)) {
-        canvas.width = Math.round(cellW);
-        canvas.height = Math.round(cellH);
+      const cellW = img.naturalWidth / sheet.cols;
+      const defaultCellH = img.naturalHeight / sheet.rows;
+      const maxRowH = sheet.rowBounds
+        ? Math.max(...sheet.rowBounds.map(([y0, y1]) => y1 - y0))
+        : defaultCellH;
+
+      const targetW = Math.round(cellW);
+      const targetH = Math.round(maxRowH);
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
 
       const col = frameIndex % sheet.cols;
       const row = Math.floor(frameIndex / sheet.cols);
+      const srcX = col * cellW;
+      const [srcY, srcH] = sheet.rowBounds?.[row]
+        ? [sheet.rowBounds[row][0], sheet.rowBounds[row][1] - sheet.rowBounds[row][0]]
+        : [row * defaultCellH, defaultCellH];
+
+      const destY = Math.round((targetH - srcH) / 2);
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(
         img,
-        col * cellW,
-        row * cellH,
+        srcX,
+        srcY,
         cellW,
-        cellH,
+        srcH,
         0,
-        0,
-        canvas.width,
-        canvas.height
+        destY,
+        targetW,
+        Math.round(srcH)
       );
     };
 

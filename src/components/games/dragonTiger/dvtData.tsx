@@ -213,12 +213,163 @@ export const TABLE_SEATS: TableSeat[] = [
   },
 ];
 
+export function randomSeatBalance(): number {
+  return 2000 + Math.floor(Math.random() * 8001);
+}
+
+const NEW_PLAYER_POOL: Array<Omit<TableSeat, 'id' | 'side' | 'balance'>> = [
+  {
+    name: 'Vikash S..',
+    fullName: 'Vikash Sharma',
+    region: 'India Rajasthan',
+    vip: 5,
+    sprite: '/assets/sprites/dvt/seat_1.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_1.png',
+    ringClass: 'from-amber-200 via-amber-400 to-orange-600',
+    badgeBg: 'bg-amber-600',
+  },
+  {
+    name: 'Priya R..',
+    fullName: 'Priya Rajput',
+    region: 'India Haryana',
+    vip: 6,
+    sprite: '/assets/sprites/dvt/seat_2.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_2.png',
+    ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700',
+    badgeBg: 'bg-purple-700',
+  },
+  {
+    name: 'Rohan V..',
+    fullName: 'Rohan Verma',
+    region: 'India Madhya Pradesh',
+    vip: 4,
+    sprite: '/assets/sprites/dvt/seat_3.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_3.png',
+    ringClass: 'from-sky-200 via-cyan-400 to-blue-700',
+    badgeBg: 'bg-sky-600',
+  },
+  {
+    name: 'Ananya K..',
+    fullName: 'Ananya Kapoor',
+    region: 'India Mumbai',
+    vip: 7,
+    sprite: '/assets/sprites/dvt/seat_4.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_4.png',
+    ringClass: 'from-cyan-200 via-indigo-400 to-purple-700',
+    badgeBg: 'bg-indigo-700',
+  },
+  {
+    name: 'Sandeep M',
+    fullName: 'Sandeep Maurya',
+    region: 'India Uttar Pradesh',
+    vip: 5,
+    sprite: '/assets/sprites/dvt/seat_5.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_5.png',
+    ringClass: 'from-amber-200 via-yellow-400 to-orange-600',
+    badgeBg: 'bg-amber-600',
+  },
+  {
+    name: 'Karan J..',
+    fullName: 'Karan Joshi',
+    region: 'India Gujarat',
+    vip: 6,
+    sprite: '/assets/sprites/dvt/seat_6.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_6.png',
+    ringClass: 'from-yellow-200 via-amber-400 to-red-600',
+    badgeBg: 'bg-red-600',
+  },
+  {
+    name: 'Neha Sis.',
+    fullName: 'Neha Sisodia',
+    region: 'India Delhi',
+    vip: 4,
+    sprite: '/assets/sprites/dvt/seat_3.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_3.png',
+    ringClass: 'from-sky-200 via-cyan-400 to-blue-700',
+    badgeBg: 'bg-sky-600',
+  },
+  {
+    name: 'Ajmal Sh..',
+    fullName: 'Ajmal Sheikh',
+    region: 'India Maharashtra',
+    vip: 7,
+    sprite: '/assets/sprites/dvt/seat_4.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_4.png',
+    ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700',
+    badgeBg: 'bg-purple-700',
+  },
+  {
+    name: 'AdhEeRa',
+    fullName: 'AdhEeRa Singh',
+    region: 'India Punjab',
+    vip: 8,
+    sprite: '/assets/sprites/dvt/seat_1.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_1.png',
+    ringClass: 'from-yellow-200 via-amber-400 to-red-600',
+    badgeBg: 'bg-red-600',
+  },
+  {
+    name: 'Pushkar',
+    fullName: 'Pushkar Patel',
+    region: 'India Bihar',
+    vip: 6,
+    sprite: '/assets/sprites/dvt/seat_2.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_2.png',
+    ringClass: 'from-amber-200 via-orange-400 to-red-600',
+    badgeBg: 'bg-amber-600',
+  },
+  {
+    name: 'Yatharth..',
+    fullName: 'Yatharth Gupta',
+    region: 'India Karnataka',
+    vip: 6,
+    sprite: '/assets/sprites/dvt/seat_5.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_5.png',
+    ringClass: 'from-amber-200 via-yellow-400 to-orange-600',
+    badgeBg: 'bg-amber-600',
+  },
+  {
+    name: 'AmAyArA',
+    fullName: 'AmAyArA Khan',
+    region: 'India Telangana',
+    vip: 5,
+    sprite: '/assets/sprites/dvt/seat_6.png',
+    frameSprite: '/assets/sprites/dvt/seat_frame_6.png',
+    ringClass: 'from-cyan-200 via-indigo-400 to-purple-700',
+    badgeBg: 'bg-indigo-700',
+  },
+];
+
+export function createInitialTableSeats(): TableSeat[] {
+  return TABLE_SEATS.map((seat) => ({
+    ...seat,
+    balance: randomSeatBalance(),
+  }));
+}
+
+export function createReplacementSeat(
+  previousSeat: TableSeat,
+  activeNames: Set<string>
+): TableSeat {
+  const candidates = NEW_PLAYER_POOL.filter((p) => !activeNames.has(p.name));
+  const pool = candidates.length > 0 ? candidates : NEW_PLAYER_POOL;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  return {
+    ...picked,
+    id: previousSeat.id,
+    side: previousSeat.side,
+    balance: randomSeatBalance(),
+  };
+}
+
 export interface OnlinePlayerEntry {
   id: string;
   name: string;
   region: string;
   vip: number;
   balance: number;
+  totalWon?: number;
+  lastWin?: number;
   sprite: string;
   ringClass: string;
   badgeBg: string;
@@ -231,7 +382,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: '17 6A Re..',
     region: 'India Mumbai',
     vip: 7,
-    balance: 324410.92,
+    balance: 6420,
     sprite: '/assets/sprites/dvt/seat_1.png',
     ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700',
     badgeBg: 'bg-purple-700',
@@ -241,7 +392,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: 'Vinay Ja..',
     region: 'India Uttar Pradesh',
     vip: 8,
-    balance: 26445.02,
+    balance: 8450,
     sprite: '/assets/sprites/dvt/seat_4.png',
     ringClass: 'from-yellow-200 via-amber-400 to-red-600',
     badgeBg: 'bg-red-600',
@@ -252,7 +403,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: 'An_ aNd',
     region: 'India Bihar',
     vip: 6,
-    balance: 15537.81,
+    balance: 4530,
     sprite: '/assets/sprites/dvt/seat_3.png',
     ringClass: 'from-amber-200 via-orange-400 to-red-600',
     badgeBg: 'bg-red-600',
@@ -262,7 +413,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: 'Vruttu S..',
     region: 'India Gujarat',
     vip: 6,
-    balance: 60485.08,
+    balance: 7485,
     sprite: '/assets/sprites/dvt/seat_4.png',
     ringClass: 'from-amber-200 via-orange-400 to-red-600',
     badgeBg: 'bg-red-600',
@@ -272,7 +423,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: 'dog love..',
     region: 'India Rajasthan',
     vip: 8,
-    balance: 83683.72,
+    balance: 9280,
     sprite: '/assets/sprites/dvt/seat_2.png',
     ringClass: 'from-yellow-200 via-amber-400 to-red-600',
     badgeBg: 'bg-red-600',
@@ -283,13 +434,105 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: 'vibha',
     region: 'India Meghalaya',
     vip: 10,
-    balance: 45681.16,
+    balance: 5680,
     sprite: '/assets/sprites/dvt/seat_2.png',
     ringClass: 'from-rose-200 via-amber-300 to-red-600',
     badgeBg: 'bg-red-600',
     crown: true,
   },
 ];
+
+const ONLINE_REPLACEMENT_POOL: Array<Omit<OnlinePlayerEntry, 'id' | 'balance' | 'totalWon'>> = [
+  {
+    name: 'Manish K..',
+    region: 'India Delhi',
+    vip: 6,
+    sprite: '/assets/sprites/dvt/seat_1.png',
+    ringClass: 'from-amber-200 via-orange-400 to-red-600',
+    badgeBg: 'bg-red-600',
+  },
+  {
+    name: 'Pooja S..',
+    region: 'India Punjab',
+    vip: 7,
+    sprite: '/assets/sprites/dvt/seat_2.png',
+    ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700',
+    badgeBg: 'bg-purple-700',
+    crown: true,
+  },
+  {
+    name: 'Suraj Y..',
+    region: 'India Bihar',
+    vip: 5,
+    sprite: '/assets/sprites/dvt/seat_3.png',
+    ringClass: 'from-sky-200 via-cyan-400 to-blue-700',
+    badgeBg: 'bg-sky-600',
+  },
+  {
+    name: 'Kavya R..',
+    region: 'India Maharashtra',
+    vip: 8,
+    sprite: '/assets/sprites/dvt/seat_4.png',
+    ringClass: 'from-yellow-200 via-amber-400 to-red-600',
+    badgeBg: 'bg-red-600',
+    crown: true,
+  },
+  {
+    name: 'Deepak T..',
+    region: 'India Haryana',
+    vip: 6,
+    sprite: '/assets/sprites/dvt/seat_5.png',
+    ringClass: 'from-amber-200 via-yellow-400 to-orange-600',
+    badgeBg: 'bg-amber-600',
+  },
+  {
+    name: 'Nisha G..',
+    region: 'India Gujarat',
+    vip: 7,
+    sprite: '/assets/sprites/dvt/seat_6.png',
+    ringClass: 'from-rose-200 via-amber-300 to-red-600',
+    badgeBg: 'bg-red-600',
+  },
+  {
+    name: 'Harsh P..',
+    region: 'India Rajasthan',
+    vip: 5,
+    sprite: '/assets/sprites/dvt/seat_1.png',
+    ringClass: 'from-cyan-200 via-indigo-400 to-purple-700',
+    badgeBg: 'bg-indigo-700',
+  },
+  {
+    name: 'Riya V..',
+    region: 'India Karnataka',
+    vip: 9,
+    sprite: '/assets/sprites/dvt/seat_2.png',
+    ringClass: 'from-yellow-200 via-amber-400 to-red-600',
+    badgeBg: 'bg-red-600',
+    crown: true,
+  },
+];
+
+export function createInitialOnlinePlayers(): OnlinePlayerEntry[] {
+  return ONLINE_PLAYERS.map((p) => ({
+    ...p,
+    balance: randomSeatBalance(),
+    totalWon: 0,
+  }));
+}
+
+export function createReplacementOnlinePlayer(
+  activeNames: Set<string>
+): OnlinePlayerEntry {
+  const candidates = ONLINE_REPLACEMENT_POOL.filter((p) => !activeNames.has(p.name));
+  const pool = candidates.length > 0 ? candidates : ONLINE_REPLACEMENT_POOL;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  return {
+    ...picked,
+    id: `on-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    balance: randomSeatBalance(),
+    totalWon: 0,
+  };
+}
 
 export const TOP_WINNERS: OnlinePlayerEntry[] = [
   {

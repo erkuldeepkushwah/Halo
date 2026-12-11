@@ -768,6 +768,8 @@ export const TigerKingModal: React.FC<{
    5. ONLINE / WINNER LEADERBOARD MODAL (Exact copy of Screenshot 21-22-12)
    ========================================================= */
 export const PlayersListModal: React.FC<{
+  onlinePlayers?: OnlinePlayerEntry[];
+  winnerPlayers?: OnlinePlayerEntry[];
   onSelectPlayer: (p: {
     id: string;
     name: string;
@@ -779,9 +781,12 @@ export const PlayersListModal: React.FC<{
     badgeBg: string;
   }) => void;
   onClose: () => void;
-}> = ({ onSelectPlayer, onClose }) => {
+}> = ({ onlinePlayers, winnerPlayers, onSelectPlayer, onClose }) => {
   const [tab, setTab] = useState<'online' | 'winner'>('online');
-  const rows: OnlinePlayerEntry[] = tab === 'online' ? ONLINE_PLAYERS : TOP_WINNERS;
+  const rows: OnlinePlayerEntry[] =
+    tab === 'online'
+      ? onlinePlayers ?? ONLINE_PLAYERS
+      : winnerPlayers ?? TOP_WINNERS;
 
   return (
     <div
@@ -880,9 +885,16 @@ export const PlayersListModal: React.FC<{
                 {p.name}
               </div>
 
-              {/* Gold Balance */}
-              <div className="text-[15px] font-black text-[#ffe459] tabular-nums whitespace-nowrap pr-1">
-                ₹ {p.balance.toFixed(2)}
+              {/* Gold Balance + Last Win */}
+              <div className="flex flex-col items-end pr-1">
+                <div className="text-[15px] font-black text-[#ffe459] tabular-nums whitespace-nowrap leading-tight">
+                  ₹ {p.balance.toFixed(2)}
+                </div>
+                {p.lastWin !== undefined && p.lastWin > 0 && (
+                  <div className="text-[10.5px] font-black text-[#9dff57] tabular-nums whitespace-nowrap leading-tight">
+                    +₹{Math.round(p.lastWin)} WON
+                  </div>
+                )}
               </div>
             </button>
           ))}
