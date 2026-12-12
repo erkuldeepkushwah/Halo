@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MessageCircle, TrendingUp, Users, Volume2 } from 'lucide-react';
+import { List, Megaphone, MessageCircle, TrendingUp, Users } from 'lucide-react';
 import { TICKER_ANNOUNCEMENTS } from '../../../data/lobbyData';
 import { ModalType, PlayerState, TigerKingEntry } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
@@ -1127,20 +1127,176 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   const bothRevealed = revealDragon && revealTiger && dragonCard && tigerCard;
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#0a0818] flex items-center justify-center sm:py-3">
-      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-amber-400/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#140e28] overflow-hidden select-none">
-        {/* ================= FULL-BLEED DRAGON VS TIGER PAINTED BOARD BACKGROUND ================= */}
-        <img
-          src="/assets/sprites/dvt/board_bg_full.webp"
-          alt="Dragon vs Tiger Board"
-          referrerPolicy="no-referrer"
-          className="pointer-events-none absolute inset-0 w-full h-full object-fill select-none"
+    <div className="fixed inset-0 z-40 bg-[#05080f] flex items-center justify-center sm:py-3">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-amber-400/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#1c1a3c] overflow-hidden select-none">
+        {/* ================= 1. DARK MOONLIT NIGHT SKY (0% - 27.5%) ================= */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-[28%] z-0 overflow-hidden"
+          style={{
+            background:
+              'linear-gradient(180deg, #05080e 0%, #0b1420 44%, #142233 78%, #1a273c 100%)',
+          }}
+        >
+          {/* Subtle night stars */}
+          <span className="absolute left-[11%] top-[24%] w-[2px] h-[2px] rounded-full bg-white/55" />
+          <span className="absolute left-[28%] top-[16%] w-[1.5px] h-[1.5px] rounded-full bg-sky-100/50" />
+          <span className="absolute left-[46%] top-[32%] w-[2px] h-[2px] rounded-full bg-white/40" />
+          <span className="absolute left-[63%] top-[20%] w-[1.5px] h-[1.5px] rounded-full bg-white/50" />
+          <span className="absolute left-[82%] top-[28%] w-[2px] h-[2px] rounded-full bg-sky-100/45" />
+
+          {/* Glowing Pale Full Moon (upper-left like reference) */}
+          <div
+            className="absolute left-[16.5%] top-[38%] w-[44px] h-[44px] rounded-full"
+            style={{
+              background:
+                'radial-gradient(circle at 38% 36%, #e8eef5 0%, #c8d2de 62%, #9aa8b8 100%)',
+              boxShadow:
+                '0 0 24px 6px rgba(190, 212, 235, 0.28), 0 0 56px 14px rgba(120, 155, 195, 0.16)',
+            }}
+          />
+
+          {/* Soft Misty Night Clouds */}
+          <div
+            className="absolute -left-[8%] top-[44%] w-[62%] h-[42%] rounded-full opacity-55"
+            style={{
+              background:
+                'radial-gradient(ellipse at 50% 60%, rgba(44, 62, 82, 0.55) 0%, rgba(16, 26, 38, 0.35) 58%, transparent 78%)',
+            }}
+          />
+          <div
+            className="absolute right-[-6%] top-[26%] w-[60%] h-[48%] rounded-full opacity-60"
+            style={{
+              background:
+                'radial-gradient(ellipse at 50% 50%, rgba(28, 42, 60, 0.65) 0%, rgba(10, 18, 28, 0.4) 60%, transparent 80%)',
+            }}
+          />
+        </div>
+
+        {/* ================= 2. PAGODA ROOF EAVES & TOP BEASTS (15.5% - 28%) ================= */}
+        {/* Curved Blue-Tiled Pagoda Roof Ridge */}
+        <div className="pointer-events-none absolute inset-x-0 top-[18.2%] h-[9.6%] z-[5] overflow-hidden">
+          <svg
+            viewBox="0 0 420 90"
+            preserveAspectRatio="none"
+            className="w-full h-full block"
+          >
+            <defs>
+              <linearGradient id="dvtRoofSlope" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#354878" />
+                <stop offset="55%" stopColor="#26345d" />
+                <stop offset="100%" stopColor="#1b2546" />
+              </linearGradient>
+              <linearGradient id="dvtRoofGold" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#7a4c28" />
+                <stop offset="25%" stopColor="#d99a54" />
+                <stop offset="50%" stopColor="#ffe18a" />
+                <stop offset="75%" stopColor="#d99a54" />
+                <stop offset="100%" stopColor="#7a4c28" />
+              </linearGradient>
+              <linearGradient id="dvtFanShield" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#764234" />
+                <stop offset="55%" stopColor="#5a2e22" />
+                <stop offset="100%" stopColor="#3f1e16" />
+              </linearGradient>
+            </defs>
+            {/* Outer roof silhouette */}
+            <path
+              d="M0 52 L110 38 L210 10 L310 38 L420 52 L420 88 L0 88 Z"
+              fill="url(#dvtRoofSlope)"
+            />
+            {/* Gold ridge trim */}
+            <path
+              d="M0 52 L110 38 L210 10 L310 38 L420 52"
+              fill="none"
+              stroke="url(#dvtRoofGold)"
+              strokeWidth="3.2"
+            />
+            {/* Repeating blue pagoda eaves cylinders */}
+            {Array.from({ length: 24 }).map((_, i) => {
+              const cx = 9 + i * 17.5;
+              return (
+                <g key={i}>
+                  <rect
+                    x={cx - 6.5}
+                    y="62"
+                    width="13"
+                    height="24"
+                    rx="6"
+                    fill="#3d5082"
+                    stroke="#1c274a"
+                    strokeWidth="1.2"
+                  />
+                  <circle
+                    cx={cx}
+                    cy="76"
+                    r="5.6"
+                    fill="#4c629c"
+                    stroke="#1a2445"
+                    strokeWidth="1.2"
+                  />
+                  <circle cx={cx} cy="76" r="2.6" fill="#2d3c69" />
+                </g>
+              );
+            })}
+            {/* Bottom golden roof cornice bar */}
+            <rect x="0" y="83" width="420" height="5" fill="url(#dvtRoofGold)" />
+            {/* Center Curved Fan Shield Plaque behind VS */}
+            <path
+              d="M148 45 Q210 20 272 45 L254 78 Q210 64 166 78 Z"
+              fill="url(#dvtFanShield)"
+              stroke="#e8b878"
+              strokeWidth="2.4"
+            />
+            <path
+              d="M155 47 Q210 25 265 47 L250 73 Q210 60 170 73 Z"
+              fill="none"
+              stroke="#b0724c"
+              strokeWidth="1"
+              opacity="0.7"
+            />
+          </svg>
+        </div>
+
+        {/* ================= 3. MAROON WOODEN PILLARS, LANTERNS & DARK INDIGO TABLE ================= */}
+        {/* Deep Royal Indigo Matte Felt Table Canvas */}
+        <div
+          className="pointer-events-none absolute inset-x-[4%] top-[27.5%] bottom-[8.5%] z-[1]"
+          style={{
+            background:
+              'linear-gradient(180deg, #1b1838 0%, #24224b 24%, #26244f 68%, #1a1839 100%)',
+          }}
         />
+
+        {/* Left & Right Deep Maroon Temple Pillars */}
+        <div
+          className="pointer-events-none absolute left-0 top-[27.5%] bottom-[8.5%] w-[4.2%] z-[4] border-r border-[#8c4347]/55"
+          style={{
+            background:
+              'linear-gradient(90deg, #331317 0%, #682c31 52%, #4a1c21 100%)',
+          }}
+        />
+        <div
+          className="pointer-events-none absolute right-0 top-[27.5%] bottom-[8.5%] w-[4.2%] z-[4] border-l border-[#8c4347]/55"
+          style={{
+            background:
+              'linear-gradient(90deg, #4a1c21 0%, #682c31 48%, #331317 100%)',
+          }}
+        />
+
+        {/* Hanging Warm Glowing Temple Lanterns (Left & Right below pagoda eaves) */}
+        <div className="pointer-events-none absolute -left-[3px] top-[28.2%] z-[9] flex flex-col items-center">
+          <div className="w-[20px] h-[34px] rounded-[9px] bg-gradient-to-b from-[#ffeb78] via-[#ffb52e] to-[#e06a14] border-y-[3px] border-[#78260f] shadow-[0_0_22px_5px_rgba(255,180,45,0.7)]" />
+          <div className="w-[3px] h-[14px] bg-gradient-to-b from-[#d93025] to-[#8a120a] rounded-b-full" />
+        </div>
+        <div className="pointer-events-none absolute -right-[3px] top-[28.2%] z-[9] flex flex-col items-center">
+          <div className="w-[20px] h-[34px] rounded-[9px] bg-gradient-to-b from-[#ffeb78] via-[#ffb52e] to-[#e06a14] border-y-[3px] border-[#78260f] shadow-[0_0_22px_5px_rgba(255,180,45,0.7)]" />
+          <div className="w-[3px] h-[14px] bg-gradient-to-b from-[#d93025] to-[#8a120a] rounded-b-full" />
+        </div>
 
         {/* Top-center dealer origin anchor for card dealing & chip settlement */}
         <div
           ref={dealerRef}
-          className="pointer-events-none absolute left-1/2 top-[18%] -translate-x-1/2 w-4 h-4"
+          className="pointer-events-none absolute left-1/2 top-[19%] -translate-x-1/2 w-4 h-4"
         />
 
         {/* Temporary Background Darken Overlay during Start Intro */}
@@ -1162,24 +1318,16 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         )}
 
         {/* ================= CONTINUOUSLY MOVING TOP DRAGON & TOP TIGER ================= */}
-        {/* Top-Left Moving Blue Dragon with Ice-Fire Mane & Glowing Eye */}
+        {/* Top-Left Moving Blue Dragon */}
         <div
-          className="pointer-events-none absolute left-0 top-[13.5%] w-[29%] h-[13%] z-[8] overflow-hidden"
+          className="pointer-events-none absolute -left-[1%] top-[14.2%] w-[31%] h-[13.6%] z-[8] overflow-hidden"
           style={{
             WebkitMaskImage:
-              'radial-gradient(ellipse 84% 78% at 44% 54%, #000 58%, transparent 96%)',
+              'radial-gradient(ellipse 84% 78% at 44% 56%, #000 56%, transparent 94%)',
             maskImage:
-              'radial-gradient(ellipse 84% 78% at 44% 54%, #000 58%, transparent 96%)',
+              'radial-gradient(ellipse 84% 78% at 44% 56%, #000 56%, transparent 94%)',
           }}
         >
-          {/* Soft night-sky cover behind moving horns/mane so static edge doesn't ghost */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(ellipse 75% 65% at 42% 38%, rgba(7, 25, 68, 0.88) 38%, transparent 82%)',
-            }}
-          />
           <div className="relative w-full h-full animate-top-dragon-move">
             <img
               src="/assets/sprites/dvt/board_bg_full.webp"
@@ -1188,20 +1336,18 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               referrerPolicy="no-referrer"
               className="absolute left-0 max-w-none object-fill"
               style={{
-                width: '344.8276%',
-                height: '769.2308%',
-                top: '-103.846%',
+                width: '322.58%',
+                height: '735.29%',
+                top: '-103.5%',
               }}
             />
-            {/* Flowing Blue Frost Flame Aura along Dragon's Mane & Horns */}
             <div
               className="absolute left-[4%] top-[24%] w-[62%] h-[42%] rounded-full animate-card-fire-lick mix-blend-screen"
               style={{
                 background:
-                  'radial-gradient(ellipse at 45% 55%, rgba(125,243,255,0.65) 0%, rgba(56,189,248,0.38) 55%, transparent 82%)',
+                  'radial-gradient(ellipse at 45% 55%, rgba(125,243,255,0.62) 0%, rgba(56,189,248,0.34) 55%, transparent 82%)',
               }}
             />
-            {/* Glowing Blue Dragon Eye */}
             <span
               className="absolute left-[69%] top-[53%] w-2.5 h-2.5 rounded-full bg-cyan-200 animate-beast-eye mix-blend-screen"
               style={{ boxShadow: '0 0 10px 3px rgba(56,189,248,0.95)' }}
@@ -1209,24 +1355,16 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           </div>
         </div>
 
-        {/* Top-Right Moving Fiery Tiger with Blazing Mane & Glowing Eye */}
+        {/* Top-Right Moving Fiery Tiger */}
         <div
-          className="pointer-events-none absolute right-0 top-[13.5%] w-[29%] h-[13%] z-[8] overflow-hidden"
+          className="pointer-events-none absolute -right-[1%] top-[14.2%] w-[31%] h-[13.6%] z-[8] overflow-hidden"
           style={{
             WebkitMaskImage:
-              'radial-gradient(ellipse 84% 78% at 56% 54%, #000 58%, transparent 96%)',
+              'radial-gradient(ellipse 84% 78% at 56% 56%, #000 56%, transparent 94%)',
             maskImage:
-              'radial-gradient(ellipse 84% 78% at 56% 54%, #000 58%, transparent 96%)',
+              'radial-gradient(ellipse 84% 78% at 56% 56%, #000 56%, transparent 94%)',
           }}
         >
-          {/* Soft night-sky cover behind moving tiger fire mane */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(ellipse 75% 65% at 58% 38%, rgba(7, 25, 68, 0.88) 38%, transparent 82%)',
-            }}
-          />
           <div className="relative w-full h-full animate-top-tiger-move">
             <img
               src="/assets/sprites/dvt/board_bg_full.webp"
@@ -1235,25 +1373,22 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               referrerPolicy="no-referrer"
               className="absolute right-0 max-w-none object-fill"
               style={{
-                width: '344.8276%',
-                height: '769.2308%',
-                top: '-103.846%',
+                width: '322.58%',
+                height: '735.29%',
+                top: '-103.5%',
               }}
             />
-            {/* Blazing Fire Aura along Tiger's Flaming Mane */}
             <div
               className="absolute right-[4%] top-[14%] w-[68%] h-[46%] rounded-full animate-card-fire-lick mix-blend-screen"
               style={{
                 background:
-                  'radial-gradient(ellipse at 50% 60%, rgba(255,235,120,0.65) 0%, rgba(251,146,60,0.42) 55%, transparent 82%)',
+                  'radial-gradient(ellipse at 50% 60%, rgba(255,235,120,0.62) 0%, rgba(251,146,60,0.38) 55%, transparent 82%)',
               }}
             />
-            {/* Glowing Golden Tiger Eye */}
             <span
               className="absolute left-[22.5%] top-[44.5%] w-2.5 h-2.5 rounded-full bg-amber-200 animate-beast-eye mix-blend-screen"
               style={{ boxShadow: '0 0 10px 3px rgba(255,190,40,0.98)' }}
             />
-            {/* Rising Tiger Fire Sparks */}
             <span
               className="absolute right-[24%] top-[22%] w-1.5 h-1.5 rounded-full bg-[#fff4a3] shadow-[0_0_6px_#ff8c00] animate-card-ember"
               style={{ '--ember-x': '4px', animationDelay: '0ms' } as React.CSSProperties}
@@ -1265,13 +1400,13 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           </div>
         </div>
 
-        {/* Dragon Blue Glow Aura over top Dragon & Board */}
+        {/* Dragon Blue Glow Aura over top Dragon */}
         {(showStartIntro || roundWinner === 'D') && (
           <div
-            className="pointer-events-none absolute left-0 top-[10%] w-[46%] h-[20%] z-10 animate-side-aura"
+            className="pointer-events-none absolute left-0 top-[11%] w-[46%] h-[19%] z-10 animate-side-aura"
             style={{
               background:
-                'radial-gradient(circle at 42% 55%, rgba(56,189,248,0.58) 0%, rgba(37,99,235,0.22) 52%, transparent 76%)',
+                'radial-gradient(circle at 42% 55%, rgba(56,189,248,0.52) 0%, rgba(37,99,235,0.2) 52%, transparent 76%)',
             }}
           />
         )}
@@ -1279,17 +1414,17 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         {/* Tiger Orange Fire Glow Aura over top Tiger */}
         {(showStartIntro || roundWinner === 'T') && (
           <div
-            className="pointer-events-none absolute right-0 top-[10%] w-[46%] h-[20%] z-10 animate-side-aura"
+            className="pointer-events-none absolute right-0 top-[11%] w-[46%] h-[19%] z-10 animate-side-aura"
             style={{
               background:
-                'radial-gradient(circle at 58% 55%, rgba(251,146,60,0.62) 0%, rgba(234,88,12,0.25) 52%, transparent 76%)',
+                'radial-gradient(circle at 58% 55%, rgba(251,146,60,0.56) 0%, rgba(234,88,12,0.22) 52%, transparent 76%)',
             }}
           />
         )}
 
-        {/* ================= TOP SKY CONTROLS (MENU · TIGER KING · BONUS · ADD CASH) ================= */}
-        <div className="absolute inset-x-0 top-[1.3%] px-3 flex items-start justify-between z-30">
-          {/* Menu Button */}
+        {/* ================= 4. TOP SKY CONTROLS (MENU · TIGER KING · BONUS · ADD CASH) ================= */}
+        <div className="absolute inset-x-0 top-[2.6%] px-3 flex items-start justify-between z-30">
+          {/* Top-Left Circular List Menu Button */}
           <button
             type="button"
             onClick={() => {
@@ -1297,14 +1432,12 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               setSubModal('menu');
             }}
             aria-label="Game menu"
-            className="w-9 h-9 rounded-full bg-[#15203f]/85 border border-sky-300/35 shadow-[0_3px_10px_rgba(0,0,0,0.6)] flex flex-col items-center justify-center gap-[3.5px] active:scale-90 transition cursor-pointer"
+            className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/25 shadow-[0_3px_10px_rgba(0,0,0,0.55)] flex items-center justify-center text-slate-200 active:scale-90 transition cursor-pointer"
           >
-            <span className="w-4 h-[2px] rounded-full bg-slate-100" />
-            <span className="w-4 h-[2px] rounded-full bg-slate-100" />
-            <span className="w-4 h-[2px] rounded-full bg-slate-100" />
+            <List className="w-5 h-5 stroke-[2.2]" />
           </button>
 
-          {/* Center Tiger King Banner */}
+          {/* Center Tiger King Get ₹10,000 Bronze Plaque */}
           <button
             type="button"
             onClick={() => {
@@ -1313,16 +1446,20 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               onOpenLobbyModal('tiger_king');
             }}
             aria-label="Tiger King Get 10000"
-            className="px-3.5 py-1 rounded-xl bg-gradient-to-b from-[#4c2824]/95 to-[#281113]/95 border border-amber-300/65 shadow-[0_4px_12px_rgba(0,0,0,0.65)] text-center active:scale-95 transition cursor-pointer"
+            className="relative px-4 py-1 rounded-[5px] bg-gradient-to-b from-[#694827]/92 via-[#4a2e17]/95 to-[#331d0e]/95 border border-[#c99558]/80 shadow-[0_4px_14px_rgba(0,0,0,0.65)] text-center active:scale-95 transition cursor-pointer"
           >
-            <div className="text-[11px] font-black text-amber-200 leading-tight">Tiger King</div>
-            <div className="text-[9.5px] font-extrabold text-[#ffe45e] leading-tight tabular-nums">
+            <span className="pointer-events-none absolute left-1.5 top-1 text-[8px] text-amber-200/80 leading-none">✦</span>
+            <span className="pointer-events-none absolute right-1.5 top-1 text-[8px] text-amber-200/80 leading-none">✦</span>
+            <div className="text-[12px] font-extrabold text-[#ffebb8] leading-tight tracking-wide">
+              Tiger King
+            </div>
+            <div className="text-[12px] font-black text-[#ffd84d] leading-tight tabular-nums">
               Get ₹10,000
             </div>
           </button>
 
           {/* Right Bonus Pot & Add Cash */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-start gap-2.5">
             <button
               type="button"
               onClick={() => {
@@ -1333,15 +1470,15 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
             >
               <img
-                src="/assets/sprites/promo_bonus.png"
+                src="/assets/sprites/modal_bonus_pot.png"
                 alt="Bonus"
                 referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-full object-cover border border-amber-300/60 shadow"
+                className="w-9 h-9 object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.7)]"
               />
-              <span className="absolute -top-1 -right-2 px-1 py-[0.5px] rounded-full bg-gradient-to-b from-[#ff7a18] to-[#d93d00] border border-amber-200/80 text-[8.5px] font-black text-white tabular-nums shadow">
-                ₹{player.bonusPotAvailable.toFixed(2)}
+              <span className="absolute -top-1 -right-2.5 px-1.5 py-[1px] rounded-full bg-gradient-to-b from-[#ff5a1f] to-[#c92a00] border border-amber-200/75 text-[9px] font-black text-white tabular-nums shadow leading-none">
+                ₹{Number(player.bonusPotAvailable.toFixed(2))}
               </span>
-              <span className="text-[8.5px] font-extrabold text-amber-200 -mt-0.5 drop-shadow">
+              <span className="text-[10px] font-black text-[#ffe46b] -mt-1 drop-shadow-[0_1.5px_1px_rgba(0,0,0,0.95)]">
                 Bonus
               </span>
             </button>
@@ -1359,10 +1496,10 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 src="/assets/sprites/dvt/add_cash_coin.png"
                 alt="Add Cash"
                 referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-full object-cover shadow"
+                className="w-9 h-9 rounded-full object-cover drop-shadow-[0_3px_6px_rgba(0,0,0,0.7)]"
               />
-              <span className="notif-ring absolute -top-0.5 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
-              <span className="text-[8.5px] font-extrabold text-amber-200 -mt-0.5 drop-shadow whitespace-nowrap">
+              <span className="notif-ring absolute -top-0.5 right-0 w-2.5 h-2.5 rounded-full bg-red-500 border border-white/90" />
+              <span className="text-[10px] font-black text-[#ffe46b] -mt-1 drop-shadow-[0_1.5px_1px_rgba(0,0,0,0.95)] whitespace-nowrap">
                 Add Cash
               </span>
             </button>
@@ -1370,16 +1507,16 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         </div>
 
         {/* Live Winner Marquee Floating Cleanly Above Roof Crest */}
-        <div className="absolute left-[18%] right-[15%] top-[10.8%] h-[20px] rounded-full bg-black/60 border border-white/15 flex items-center overflow-hidden px-2 z-20">
-          <Volume2 className="w-3 h-3 text-sky-300 shrink-0 mr-1.5" />
+        <div className="absolute left-[22%] right-[16%] top-[16.4%] h-[22px] rounded-[3px] bg-black/72 flex items-center overflow-hidden px-2 z-20">
+          <Megaphone className="w-3.5 h-3.5 text-[#5eeaff] shrink-0 mr-1.5 -scale-x-100" />
           <div className="overflow-hidden flex-1">
-            <div className="animate-marquee text-[9.5px] font-bold leading-none">
+            <div className="animate-marquee text-[11px] font-bold leading-none">
               {[...TICKER_ANNOUNCEMENTS, ...TICKER_ANNOUNCEMENTS].map((item, idx) => (
                 <span key={idx} className="inline-flex items-center mr-7">
-                  <span className="text-[#8ae3ff] font-bold">{item.vip}</span>
-                  <span className="mx-1 text-white/95">Won</span>
-                  <span className="text-[#ffd23f] font-extrabold">{item.amount}</span>
-                  <span className="mx-1 text-white/95">in</span>
+                  <span className="text-[#5eeaff] font-bold">{item.vip}</span>
+                  <span className="mx-1 text-white">Won</span>
+                  <span className="text-[#ffd63b] font-extrabold">{item.amount}</span>
+                  <span className="mx-1 text-white">in</span>
                   <span className="text-[#ff5947] font-bold">{item.game}</span>
                 </span>
               ))}
@@ -1389,7 +1526,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
         {/* VIP Entry Greeting Toast */}
         {vipBanner && (
-          <div className="pointer-events-none absolute right-0 top-[6.8%] z-30 flex items-center gap-2 rounded-l-full bg-gradient-to-r from-[#5e2214]/95 to-[#3d130a]/95 border border-amber-400/50 pl-1.5 pr-3 py-1 shadow-lg">
+          <div className="pointer-events-none absolute right-0 top-[9.8%] z-30 flex items-center gap-2 rounded-l-full bg-gradient-to-r from-[#5e2214]/95 to-[#3d130a]/95 border border-amber-400/50 pl-1.5 pr-3 py-1 shadow-lg">
             <div className="relative w-7 h-7 rounded-full border-2 border-purple-300 shrink-0">
               <img
                 src="/assets/sprites/dvt/seat_4.png"
@@ -1412,24 +1549,24 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           </div>
         )}
 
-        {/* ================= PAGODA ROOF CREST: LEFT CARD · VS · RIGHT CARD ================= */}
-        {/* Center Fiery VS Emblem inside Roof Plaque */}
+        {/* ================= 5. PAGODA ROOF CREST: LEFT CARD · VS · RIGHT CARD ================= */}
+        {/* Center Fiery VS Emblem inside Roof Fan Shield */}
         <div
-          className="pointer-events-none absolute left-1/2 top-[19.3%] -translate-x-1/2 z-20 font-arcade text-[34px] leading-none tracking-tight"
+          className="pointer-events-none absolute left-1/2 top-[20.3%] -translate-x-1/2 z-20 font-arcade text-[34px] leading-none tracking-tight"
           style={{
-            background: 'linear-gradient(180deg, #fffdf0 0%, #ffe66b 45%, #ff8800 88%, #b43400 100%)',
+            background: 'linear-gradient(180deg, #fffdf0 0%, #ffe66b 42%, #ff7b14 86%, #b82d00 100%)',
             WebkitBackgroundClip: 'text',
             backgroundClip: 'text',
             color: 'transparent',
             WebkitTextStroke: '1.5px #4d1900',
-            filter: 'drop-shadow(0 0 10px rgba(255,190,40,0.85)) drop-shadow(0 2px 3px #000)',
+            filter: 'drop-shadow(0 0 10px rgba(255,180,40,0.8)) drop-shadow(0 2px 3px #000)',
           }}
         >
           VS
         </div>
 
         {/* Left & Right Card Slots Flanking VS on Pagoda Roof */}
-        <div className="pointer-events-none absolute left-[27.8%] top-[17.1%] w-[13.6%] h-[8.8%] z-20 overflow-visible">
+        <div className="pointer-events-none absolute left-[27.5%] top-[18.4%] w-[12.8%] h-[8.2%] z-20 overflow-visible">
           <FlipCardSlot
             side="D"
             dealt={cardsDealt}
@@ -1439,7 +1576,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             isLoser={roundWinner === 'T'}
           />
         </div>
-        <div className="pointer-events-none absolute left-[58.6%] top-[17.1%] w-[13.6%] h-[8.8%] z-20 overflow-visible">
+        <div className="pointer-events-none absolute left-[59.7%] top-[18.4%] w-[12.8%] h-[8.2%] z-20 overflow-visible">
           <FlipCardSlot
             side="T"
             dealt={cardsDealt}
@@ -1452,7 +1589,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
         {/* Card Value Comparison Badge after Sequential 3D Reveal */}
         {bothRevealed && roundWinner && (
-          <div className="pointer-events-none absolute left-1/2 top-[24.8%] -translate-x-1/2 z-30 px-2.5 py-0.5 rounded-full bg-black/88 border border-amber-300/75 text-[10px] font-black text-amber-200 whitespace-nowrap shadow-lg animate-victory-pop">
+          <div className="pointer-events-none absolute left-1/2 top-[25.8%] -translate-x-1/2 z-30 px-2.5 py-0.5 rounded-full bg-black/88 border border-amber-300/75 text-[10px] font-black text-amber-200 whitespace-nowrap shadow-lg animate-victory-pop">
             {dragonCard.label}
             {dragonCard.suit}{' '}
             {dragonCard.rank > tigerCard.rank
@@ -1476,11 +1613,11 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           </div>
         )}
 
-        {/* ================= STATUS TIMER & 11-CHIP ROAD STRIP ================= */}
-        {/* Countdown Status Line Aligned Inside Upper Indigo Band (27.1% - 30.2%) */}
-        <div className="absolute inset-x-[8%] top-[27.0%] h-[3.2%] flex items-center justify-center z-20 text-[13px] font-extrabold tracking-wide tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+        {/* ================= 6. STATUS TIMER & 11-CHIP ROAD STRIP ================= */}
+        {/* Countdown Status Line (28.3% - 31.6%) */}
+        <div className="absolute inset-x-[6%] top-[28.3%] h-[3.4%] flex items-center justify-center z-20 text-[15px] font-extrabold tracking-wide tabular-nums drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.9)]">
           {phase === 'betting' && (
-            <span className={isWarningCountdown ? 'text-[#ff7854]' : 'text-[#ffe494]'}>
+            <span className={isWarningCountdown ? 'text-[#ff7854]' : 'text-[#ffe89e]'}>
               Bet time...{' '}
               <span
                 key={`${roundId}-b-${timer}`}
@@ -1498,11 +1635,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             <span className="text-rose-300 font-black">Stop Betting...</span>
           )}
           {phase === 'showdown' && (
-            <span className="text-amber-200">
-              Showdown...{' '}
-              <span key={`${roundId}-s-${timer}`} className="animate-timer-bounce">
-                {timer}
-              </span>
+            <span className="text-[#ffe89e]">
+              Showdown...
             </span>
           )}
           {phase === 'waiting' && (
@@ -1515,8 +1649,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           )}
         </div>
 
-        {/* 11-Chip Road Strip + Trend Button Aligned Inside Lower Indigo Band (30.8% - 35.4%) */}
-        <div className="absolute inset-x-[5.5%] top-[30.7%] h-[4.6%] flex items-center justify-between gap-1 z-20">
+        {/* 11-Chip Road Strip + Trend Button (31.8% - 36.2%) */}
+        <div className="absolute inset-x-[4.2%] top-[31.8%] h-[4.4%] bg-[#262040]/92 border-y border-[#6e4c56]/55 px-[2.2%] flex items-center justify-between gap-1 z-20">
           <div className="flex items-center gap-[3px] flex-1 justify-between">
             {recent11.map((res, idx) => {
               const isNewest = idx === recent11.length - 1;
@@ -1537,178 +1671,223 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               setSubModal('trend');
             }}
             aria-label="Open Trend Road"
-            className="ml-1 w-9 h-7 rounded-[6px] bg-gradient-to-b from-[#8b8df0] via-[#6669d4] to-[#4b4eb0] border border-indigo-200/80 text-white flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.5)] active:scale-90 transition cursor-pointer shrink-0"
+            className="ml-1 w-9 h-7 rounded-[6px] bg-gradient-to-b from-[#9ea0f7] via-[#7578db] to-[#5255b5] border border-indigo-200/80 text-white flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.5)] active:scale-90 transition cursor-pointer shrink-0"
           >
             <TrendingUp className="w-5 h-5 stroke-[2.8]" />
           </button>
         </div>
 
-        {/* ================= 3 INTERACTIVE BETTING ZONES ALIGNED OVER PAINTED BOARD ================= */}
-        {/* TOP GREEN TIE (1:9) BOX (36.2% - 47.0%) */}
+        {/* ================= 7. THREE COLOR-BLOCKED BETTING ZONES (MATCHING SCREENSHOT 2) ================= */}
+        {/* TOP GREEN TIE (1:9) BOX (37.8% - 49.0%) */}
         <button
           type="button"
           disabled={!isBettingActive}
           onClick={() => placeBet('Tie')}
-          className={`absolute left-[5.5%] right-[5.5%] top-[36.2%] h-[10.8%] rounded-[10px] transition-all duration-300 flex flex-col z-10 ${
+          className={`absolute left-[8%] right-[8%] top-[37.8%] h-[11.2%] rounded-[9px] transition-all duration-300 flex flex-col z-10 shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
             isBettingActive ? 'cursor-pointer active:brightness-110' : 'cursor-default'
           } ${
             roundWinner === 'Tie'
-              ? 'ring-[3px] ring-[#5cff9d] shadow-[0_0_28px_rgba(52,211,153,0.95),0_0_46px_rgba(168,85,247,0.75)]'
+              ? 'ring-[2.5px] ring-[#ffe875] shadow-[0_0_26px_rgba(120,255,140,0.95)]'
               : roundWinner
-              ? 'bg-black/45 brightness-75'
-              : 'bg-transparent'
+              ? 'brightness-75'
+              : 'border border-[#69d65c]/45'
           } ${tableResetting ? 'opacity-65' : ''}`}
         >
           {roundWinner === 'Tie' && (
-            <span className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[10px] border-[3px] border-[#c084fc] shadow-[inset_0_0_24px_rgba(52,211,153,0.85)] animate-win-border" />
+            <span className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[9px] border-[2.5px] border-[#fff08a] shadow-[inset_0_0_20px_rgba(255,240,120,0.65)] animate-win-border" />
           )}
 
-          {/* Top Pool Strip */}
-          <div className="relative z-20 w-full h-[18px] rounded-t-[10px] bg-black/25 flex items-center justify-center shrink-0">
-            <span className="dvt-pool-num text-[14px] font-black tabular-nums leading-none">
+          {/* Top Emerald Pool Strip */}
+          <div className="relative z-20 w-full h-[23px] rounded-t-[8px] bg-[#3ca633] flex items-center justify-center shrink-0">
+            <span className="dvt-pool-num text-[16px] font-black tabular-nums leading-none">
               {tablePools.Tie}
             </span>
           </div>
 
-          {/* Transparent Middle Lotus Playfield + Chips (unclipped so chips fly smoothly across table) */}
+          {/* Center Fresh Meadow Green Tie Field */}
           <div
             ref={tiePlayfieldRef}
-            className="relative flex-1 w-full flex items-center justify-center"
+            className="relative flex-1 w-full bg-gradient-to-b from-[#72bd5a] via-[#68b450] to-[#5ba645] flex items-center justify-center"
           >
-            <div className="pointer-events-none flex flex-col items-center justify-center select-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
-              <span className="text-[22px] font-black text-[#eaffdf] leading-none tracking-tight">
+            <div className="pointer-events-none flex flex-col items-center justify-center select-none leading-none">
+              <span className="dvt-tie-label text-[25px] font-black tracking-tight">
                 Tie
               </span>
-              <span className="text-[12px] font-extrabold text-[#c7ffc0] leading-none mt-0.5">
+              <span className="dvt-tie-label text-[15px] font-extrabold mt-0.5">
                 1:9
               </span>
             </div>
           </div>
 
-          {/* Bottom Player Bet Strip */}
-          <div className="relative z-20 w-full h-[18px] rounded-b-[10px] bg-black/28 flex items-center justify-center shrink-0">
-            <span className="dvt-mybet-num text-[13.5px] font-black tabular-nums leading-none">
+          {/* Bottom Emerald My Bet Strip */}
+          <div className="relative z-20 w-full h-[21px] rounded-b-[8px] bg-[#3ca633] flex items-center justify-center shrink-0">
+            <span className="dvt-mybet-num text-[15px] font-black tabular-nums leading-none">
               {myBets.Tie}
             </span>
           </div>
         </button>
 
-        {/* DRAGON (1:2) LEFT BOX (48.1% - 74.1%) */}
+        {/* DRAGON (1:2) LEFT BOX (50.8% - 75.0%) */}
         <button
           type="button"
           disabled={!isBettingActive}
           onClick={() => placeBet('D')}
-          className={`absolute left-[5.5%] w-[43.5%] top-[48.1%] h-[26.0%] rounded-[10px] transition-all duration-300 flex flex-col z-10 ${
+          className={`absolute left-[8%] w-[40.8%] top-[50.8%] h-[24.2%] rounded-[9px] transition-all duration-300 flex flex-col z-10 shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
             !isBettingActive
               ? 'cursor-default'
               : myBets.T > 0
-              ? 'cursor-not-allowed opacity-60'
+              ? 'cursor-not-allowed opacity-65'
               : 'cursor-pointer active:brightness-110'
           } ${
             roundWinner === 'D'
-              ? 'ring-[3px] ring-[#66e5ff] shadow-[0_0_28px_rgba(56,189,248,0.98)]'
+              ? 'ring-[2.5px] ring-[#ffe875] shadow-[0_0_26px_rgba(120,210,255,0.95)]'
               : roundWinner
-              ? 'bg-black/45 brightness-75'
+              ? 'brightness-75'
               : myBets.D > 0
-              ? 'ring-2 ring-[#7dd3fc]/85'
-              : showStartIntro
-              ? 'ring-2 ring-[#7dd3fc]/80 shadow-[0_0_18px_rgba(56,189,248,0.65)]'
-              : 'bg-transparent'
+              ? 'ring-2 ring-[#9bd6ff]'
+              : 'border border-[#8c94f5]/50'
           } ${tableResetting ? 'opacity-65' : ''}`}
         >
           {roundWinner === 'D' && (
-            <span className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[10px] border-[3px] border-[#66e5ff] shadow-[inset_0_0_26px_rgba(56,189,248,0.85)] animate-win-border" />
+            <span className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[9px] border-[2.5px] border-[#fff08a] shadow-[inset_0_0_22px_rgba(125,211,252,0.75)] animate-win-border" />
           )}
 
-          {/* Top Pool Strip */}
-          <div className="relative z-20 w-full h-[22px] rounded-t-[10px] bg-black/28 flex items-center justify-center shrink-0">
-            <span className="dvt-pool-num text-[15px] font-black tabular-nums leading-none">
+          {/* Top Indigo Pool Strip */}
+          <div className="relative z-20 w-full h-[25px] rounded-t-[8px] bg-[#6460dc] flex items-center justify-center shrink-0">
+            <span className="dvt-pool-num text-[16px] font-black tabular-nums leading-none">
               {tablePools.D}
             </span>
           </div>
 
-          {/* Transparent Dragon Playfield letting Painted Glowing Dragon Shine Through */}
+          {/* Center Periwinkle Dragon Field with Coiled Dragon Art */}
           <div
             ref={dragonPlayfieldRef}
-            className="relative flex-1 w-full flex flex-col items-center justify-end pb-2"
+            className="relative flex-1 w-full bg-gradient-to-b from-[#98a3f2] via-[#8894e8] to-[#7c87e0] flex flex-col items-center justify-end pb-2.5 overflow-hidden"
           >
-            <div className="pointer-events-none relative z-0 flex flex-col items-center leading-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-              <span className="text-[22px] font-black text-[#e6efff] tracking-tight">
+            <img
+              src="/assets/sprites/dvt/board_dragon_wm.png"
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute inset-0 w-full h-full object-contain object-center opacity-95 scale-[1.06]"
+              style={{
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 84% 84% at 52% 48%, #000 62%, transparent 98%)',
+                maskImage:
+                  'radial-gradient(ellipse 84% 84% at 52% 48%, #000 62%, transparent 98%)',
+              }}
+            />
+            <div className="pointer-events-none relative z-10 flex flex-col items-center leading-none">
+              <span className="dvt-dragon-label text-[24px] font-black tracking-tight">
                 Dragon
               </span>
-              <span className="text-[14px] font-extrabold text-[#bdd4ff] mt-0.5">1:2</span>
+              <span className="dvt-dragon-label text-[16px] font-extrabold mt-0.5">
+                1:2
+              </span>
             </div>
           </div>
 
-          {/* Bottom Player Bet Strip */}
-          <div className="relative z-20 w-full h-[22px] rounded-b-[10px] bg-black/30 flex items-center justify-center shrink-0">
-            <span className="dvt-mybet-num text-[14.5px] font-black tabular-nums leading-none">
+          {/* Bottom Indigo My Bet Strip */}
+          <div className="relative z-20 w-full h-[23px] rounded-b-[8px] bg-[#6460dc] flex items-center justify-center shrink-0">
+            <span className="dvt-mybet-num text-[15px] font-black tabular-nums leading-none">
               {myBets.D}
             </span>
           </div>
         </button>
 
-        {/* TIGER (1:2) RIGHT BOX (48.1% - 74.1%) */}
+        {/* TIGER (1:2) RIGHT BOX (50.8% - 75.0%) */}
         <button
           type="button"
           disabled={!isBettingActive}
           onClick={() => placeBet('T')}
-          className={`absolute left-[51.0%] w-[43.5%] top-[48.1%] h-[26.0%] rounded-[10px] transition-all duration-300 flex flex-col z-10 ${
+          className={`absolute left-[51.2%] w-[40.8%] top-[50.8%] h-[24.2%] rounded-[9px] transition-all duration-300 flex flex-col z-10 shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
             !isBettingActive
               ? 'cursor-default'
               : myBets.D > 0
-              ? 'cursor-not-allowed opacity-60'
+              ? 'cursor-not-allowed opacity-65'
               : 'cursor-pointer active:brightness-110'
           } ${
             roundWinner === 'T'
-              ? 'ring-[3px] ring-[#ffbe3b] shadow-[0_0_28px_rgba(251,146,60,0.98)]'
+              ? 'ring-[2.5px] ring-[#ffe875] shadow-[0_0_28px_rgba(255,198,64,0.95)]'
               : roundWinner
-              ? 'bg-black/45 brightness-75'
+              ? 'brightness-75'
               : myBets.T > 0
-              ? 'ring-2 ring-[#fdba74]/85'
-              : showStartIntro
-              ? 'ring-2 ring-[#fdba74]/80 shadow-[0_0_18px_rgba(251,146,60,0.68)]'
-              : 'bg-transparent'
+              ? 'ring-2 ring-[#ffe082]'
+              : 'border border-[#f2c179]/55'
           } ${tableResetting ? 'opacity-65' : ''}`}
         >
           {roundWinner === 'T' && (
-            <span className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[10px] border-[3px] border-[#ffbe3b] shadow-[inset_0_0_26px_rgba(251,146,60,0.85)] animate-win-border" />
+            <span className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[9px] border-[2.5px] border-[#fff08a] shadow-[inset_0_0_24px_rgba(255,214,90,0.72)] animate-win-border" />
           )}
 
-          {/* Top Pool Strip */}
-          <div className="relative z-20 w-full h-[22px] rounded-t-[10px] bg-black/28 flex items-center justify-center shrink-0">
-            <span className="dvt-pool-num text-[15px] font-black tabular-nums leading-none">
+          {/* Top Golden-Ochre Pool Strip */}
+          <div className="relative z-20 w-full h-[25px] rounded-t-[8px] bg-[#c77d36] flex items-center justify-center shrink-0">
+            <span className="dvt-pool-num text-[16px] font-black tabular-nums leading-none">
               {tablePools.T}
             </span>
           </div>
 
-          {/* Transparent Tiger Playfield letting Painted Roaring Tiger Shine Through */}
+          {/* Center Golden-Amber Tiger Field with Roaring Tiger Art */}
           <div
             ref={tigerPlayfieldRef}
-            className="relative flex-1 w-full flex flex-col items-center justify-end pb-2"
+            className="relative flex-1 w-full bg-gradient-to-b from-[#e0b278] via-[#d39a5a] to-[#c48546] flex flex-col items-center justify-end pb-2.5 overflow-hidden"
           >
-            <div className="pointer-events-none relative z-0 flex flex-col items-center leading-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-              <span className="text-[22px] font-black text-[#fff3d6] tracking-tight">
+            {/* Clean roaring tiger illustration cropped from board artwork (zero stray text) */}
+            <img
+              src="/assets/sprites/dvt/board_bg_full.webp"
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute max-w-none opacity-42 mix-blend-multiply"
+              style={{
+                width: '268%',
+                height: '520%',
+                left: '-148%',
+                top: '-270%',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 68% 66% at 72% 62%, #000 50%, transparent 92%)',
+                maskImage:
+                  'radial-gradient(ellipse 68% 66% at 72% 62%, #000 50%, transparent 92%)',
+              }}
+            />
+            <img
+              src="/assets/sprites/dvt/board_tiger_wm.png"
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute inset-x-[-6%] top-[6%] w-[112%] h-[78%] object-contain object-right opacity-85"
+              style={{
+                clipPath: 'inset(15% 0% 6% 15%)',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 78% 76% at 56% 52%, #000 52%, transparent 95%)',
+                maskImage:
+                  'radial-gradient(ellipse 78% 76% at 56% 52%, #000 52%, transparent 95%)',
+              }}
+            />
+            <div className="pointer-events-none relative z-10 flex flex-col items-center leading-none">
+              <span className="dvt-tiger-label text-[24px] font-black tracking-tight">
                 Tiger
               </span>
-              <span className="text-[14px] font-extrabold text-[#ffe0a3] mt-0.5">1:2</span>
+              <span className="dvt-tiger-label text-[16px] font-extrabold mt-0.5">
+                1:2
+              </span>
             </div>
           </div>
 
-          {/* Bottom Player Bet Strip */}
-          <div className="relative z-20 w-full h-[22px] rounded-b-[10px] bg-black/30 flex items-center justify-center shrink-0">
-            <span className="dvt-mybet-num text-[14.5px] font-black tabular-nums leading-none">
+          {/* Bottom Golden-Ochre My Bet Strip */}
+          <div className="relative z-20 w-full h-[23px] rounded-b-[8px] bg-[#c77d36] flex items-center justify-center shrink-0">
+            <span className="dvt-mybet-num text-[15px] font-black tabular-nums leading-none">
               {myBets.T}
             </span>
           </div>
         </button>
 
-        {/* ================= 6 CLICKABLE WINGED VIP PLAYER SEATS ================= */}
+        {/* ================= 8. SIX CLICKABLE ORNATE VIP PLAYER SEATS ================= */}
         {seats.map((seat, idx) => {
           const isLeft = seat.side === 'left';
           const rowIndex = isLeft ? idx : idx - 3;
           const topPos =
-            rowIndex === 0 ? 'top-[37.2%]' : rowIndex === 1 ? 'top-[50.4%]' : 'top-[62.6%]';
+            rowIndex === 0 ? 'top-[40.0%]' : rowIndex === 1 ? 'top-[51.6%]' : 'top-[62.0%]';
           const hasMagic = magicFx && magicFx.seatId === seat.id;
           const seatWin = seatWinFloats[seat.id];
           const isJustJoined = justJoinedSeats[seat.id];
@@ -1735,16 +1914,17 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               }}
               aria-label={`View ${seat.name} profile`}
               className={`absolute ${seatWin ? 'z-[36]' : 'z-20'} ${
-                isLeft ? 'left-[0.5%]' : 'right-[0.5%]'
-              } ${topPos} flex flex-col items-center w-[56px] active:scale-92 transition cursor-pointer`}
+                isLeft ? 'left-[1.2%]' : 'right-[1.2%]'
+              } ${topPos} flex flex-col items-center w-[64px] active:scale-92 transition cursor-pointer`}
             >
+              {/* Bold Metallic Gold +Amount Win Pop Across Avatar (matches +1600 in Screenshot 2) */}
               {seatWin && (
-                <span className="pointer-events-none absolute -top-5 left-1/2 z-40 px-1.5 py-[1px] rounded-full bg-black/75 border border-[#a8ff47]/70 text-[11px] font-black text-[#a8ff47] drop-shadow-[0_2px_3px_rgba(0,0,0,0.95)] tabular-nums whitespace-nowrap animate-win-float">
-                  +₹{seatWin}
+                <span className="pointer-events-none absolute top-[14%] left-1/2 z-40 text-[18px] font-black dvt-seat-win-num tabular-nums whitespace-nowrap animate-win-float">
+                  +{seatWin}
                 </span>
               )}
               {isJustJoined && !seatWin && (
-                <span className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[7.5px] font-black text-white shadow animate-bounce">
+                <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[7.5px] font-black text-white shadow animate-bounce">
                   NEW
                 </span>
               )}
@@ -1753,23 +1933,40 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                   {magicFx.icon}
                 </span>
               )}
-              <img
-                src={seat.frameSprite}
-                alt={seat.name}
-                referrerPolicy="no-referrer"
-                className={`w-[48px] h-[48px] rounded-full object-cover transition ${
-                  seatWin
-                    ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_12px_rgba(168,255,71,0.95)]'
-                    : isJustJoined
-                    ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_10px_rgba(52,211,153,0.9)]'
-                    : 'drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]'
-                }`}
-              />
-              <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px] shadow">
+
+              {/* Clean Circular Ornate VIP Avatar + Medallion Badge */}
+              <div className="relative w-[52px] h-[52px] flex items-center justify-center">
+                {seat.vip >= 6 && (
+                  <span className="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 text-[11px] leading-none drop-shadow z-20">
+                    👑
+                  </span>
+                )}
+                <div
+                  className={`w-[48px] h-[48px] rounded-full p-[3px] bg-gradient-to-b ${seat.ringClass} transition ${
+                    seatWin
+                      ? 'ring-2 ring-[#ffe873] shadow-[0_0_16px_rgba(255,224,90,0.95)]'
+                      : isJustJoined
+                      ? 'ring-2 ring-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.9)]'
+                      : 'shadow-[0_4px_10px_rgba(0,0,0,0.75)]'
+                  }`}
+                >
+                  <img
+                    src={seat.sprite}
+                    alt={seat.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                </div>
+                <span
+                  className={`absolute -bottom-1 left-1/2 -translate-x-1/2 min-w-[20px] h-[18px] px-1 rounded-full ${seat.badgeBg} border-[1.5px] border-amber-200 text-[10.5px] font-black text-white flex items-center justify-center shadow-[0_2px_4px_rgba(0,0,0,0.7)]`}
+                >
+                  {seat.vip}
+                </span>
+              </div>
+
+              {/* Single Sleek Dark Name Pill (matching Screenshot 2) */}
+              <span className="mt-1 px-2 py-[1px] rounded-full bg-black/68 text-[10px] font-semibold text-[#e8ca9e] truncate max-w-[66px] shadow">
                 {seat.name}
-              </span>
-              <span className="mt-[1px] px-1 rounded-full bg-black/70 text-[7.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
-                ₹{seat.balance.toLocaleString('en-IN')}
               </span>
             </button>
           );
@@ -1789,7 +1986,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             className="pointer-events-none absolute inset-x-0 top-[33.2%] z-30 flex items-center justify-center overflow-hidden"
           >
             <div className="relative w-full aspect-[702/441]">
-              {/* Center Impact Flash Behind Seam */}
               <div
                 className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 w-[190px] h-[190px] rounded-full animate-clash-burst"
                 style={{
@@ -1798,16 +1994,12 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                     'radial-gradient(circle, rgba(255,255,240,0.95) 0%, rgba(255,212,82,0.82) 28%, rgba(255,120,20,0.45) 56%, transparent 78%)',
                 }}
               />
-
-              {/* Left Blue Dragon + V Clash Half */}
               <img
                 src="/assets/sprites/dvt/clash_dragon.webp"
                 alt="Dragon VS"
                 referrerPolicy="no-referrer"
                 className="absolute left-0 top-0 w-[57.55%] h-[82.54%] object-contain animate-dragon-clash drop-shadow-[0_0_20px_rgba(56,189,248,0.85)]"
               />
-
-              {/* Right Fiery Tiger + S Clash Half */}
               <img
                 src="/assets/sprites/dvt/clash_tiger.webp"
                 alt="VS Tiger"
@@ -1864,20 +2056,23 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           </div>
         )}
 
-        {/* ================= PERIOD PILL OVER CHERRY-BLOSSOM RIVER ================= */}
-        <div className="pointer-events-none absolute inset-x-3 top-[83.4%] z-20 flex items-center justify-center">
-          <div className="text-[10.5px] font-bold text-slate-100 drop-shadow-[0_1px_3px_#000] tabular-nums whitespace-nowrap">
-            Period{' '}
-            <span className="px-2 py-0.5 rounded bg-[#181433]/85 text-white font-extrabold tracking-wide border border-white/15">
+        {/* ================= 9. PERIOD LINE DIRECTLY BELOW DRAGON & TIGER ================= */}
+        <div className="pointer-events-none absolute inset-x-3 top-[75.8%] z-20 flex items-center justify-center">
+          <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[#9a99bd] tabular-nums whitespace-nowrap">
+            <span>Period</span>
+            <span className="px-2.5 py-[2px] rounded-[4px] bg-[#14132a] text-white font-extrabold tracking-wide border border-white/10">
               {period}
             </span>
           </div>
         </div>
 
-        {/* ================= LOWER ACTION ICONS + CURVED ARCH BALANCE ================= */}
-        <div className="absolute inset-x-0 top-[86.9%] h-[5.3%] px-3 flex items-center justify-between z-[36]">
+        {/* ================= 10. LOWER ACTION ICONS + CURVED MAROON BALANCE ARCH ================= */}
+        {/* Bottom Curved Maroon Dock Backdrop */}
+        <div className="pointer-events-none absolute inset-x-0 top-[91.2%] bottom-0 z-[15] bg-gradient-to-b from-[#5d2e2b] via-[#4a2220] to-[#361614] border-t-[2px] border-[#b0785e]/85 shadow-[0_-6px_20px_rgba(0,0,0,0.55)]" />
+
+        <div className="absolute inset-x-0 top-[85.8%] h-[6.2%] px-3 flex items-end justify-between z-[36]">
           {/* Left: Jackpot + Chat */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5 pb-1">
             <button
               type="button"
               onClick={() => {
@@ -1891,7 +2086,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 src="/assets/sprites/dvt/jackpot_badge.png"
                 alt="Jackpot Lucky 3Patti"
                 referrerPolicy="no-referrer"
-                className="w-[40px] h-[40px] object-contain drop-shadow"
+                className="w-[46px] h-[46px] object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.7)]"
               />
             </button>
 
@@ -1902,49 +2097,38 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 setSubModal('emote');
               }}
               aria-label="Open Emotes and Chat"
-              className="w-9 h-9 rounded-full bg-black/45 border border-white/25 text-slate-200 flex items-center justify-center active:scale-90 transition cursor-pointer"
+              className="w-10 h-10 rounded-full bg-[#15142b]/80 border border-white/25 text-slate-200 flex items-center justify-center active:scale-90 transition cursor-pointer"
             >
-              <MessageCircle className="w-4 h-4 fill-slate-200/85 text-slate-900" />
+              <MessageCircle className="w-5 h-5 fill-slate-200/90 text-[#15142b]" />
             </button>
           </div>
 
-          {/* Center Avatar & Balance Pill Aligned inside Painted Curved Arch */}
+          {/* Center Curved Maroon Arch with Dark Recessed Balance Pill */}
           <div
-            className={`relative mt-2.5 flex items-center gap-1.5 px-2 py-0.5 rounded-full transition-transform duration-300 ${
-              balancePulse ? 'scale-105 ring-2 ring-amber-300 bg-black/40' : ''
+            ref={avatarRef}
+            className={`relative flex flex-col items-center justify-center px-3 pt-1.5 pb-1 rounded-t-[18px] bg-gradient-to-b from-[#653431] to-[#562a28] border-t-[2px] border-x-[2px] border-[#b57c62]/90 min-w-[112px] transition-transform duration-300 ${
+              balancePulse ? 'scale-105 ring-2 ring-amber-300' : ''
             }`}
           >
-            <div
-              ref={avatarRef}
-              className="relative w-6 h-6 rounded-full border-2 border-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.5)] shrink-0 overflow-hidden bg-slate-900"
-              title={player.playerName}
-            >
-              <img
-                src="/assets/sprites/avatar.png"
-                alt={player.playerName}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-            </div>
             {winFloatAmt !== null && (
               <span className="pointer-events-none absolute -top-7 left-1/2 z-40 text-[16px] font-black text-[#a8ff47] drop-shadow-[0_2px_2px_#0b3600] tabular-nums whitespace-nowrap animate-win-float">
                 +₹{winFloatAmt.toFixed(0)}
               </span>
             )}
-            <div className="flex flex-col items-start leading-none">
-              <span className="text-[12px] font-black text-[#ffdf66] tabular-nums drop-shadow">
+            <div className="px-3.5 py-[3px] rounded-full bg-[#2a1211] border border-[#733f37]/60 shadow-inner flex items-center justify-center">
+              <span className="text-[12.5px] font-extrabold text-[#ffda5c] tabular-nums leading-none">
                 ₹{player.balance.toFixed(2)}
               </span>
-              {totalStaked > 0 && (
-                <span className="text-[8.5px] font-bold text-amber-200/90 tabular-nums">
-                  Bet ₹{totalStaked}
-                </span>
-              )}
             </div>
+            {totalStaked > 0 && (
+              <span className="mt-0.5 text-[8.5px] font-bold text-amber-200/90 tabular-nums leading-none">
+                Bet ₹{totalStaked}
+              </span>
+            )}
           </div>
 
-          {/* Right: Online Players + Gear Chip */}
-          <div className="flex items-center gap-2">
+          {/* Right: Online Players + Green Gear Chip */}
+          <div className="flex items-center gap-2.5 pb-1">
             <button
               ref={onlinePlayersBtnRef}
               type="button"
@@ -1953,7 +2137,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 setSubModal('players');
               }}
               aria-label="Online players"
-              className={`relative z-30 w-9 h-9 rounded-full bg-black/50 border text-slate-200 flex items-center justify-center active:scale-90 transition cursor-pointer ${
+              className={`relative z-30 w-10 h-10 rounded-full bg-[#15142b]/80 border text-slate-200 flex items-center justify-center active:scale-90 transition cursor-pointer ${
                 otherWinFloat !== null
                   ? 'border-[#a8ff47] ring-2 ring-[#a8ff47] shadow-[0_0_16px_rgba(168,255,71,0.95)] scale-105'
                   : otherThrowPulse
@@ -1966,10 +2150,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                   +₹{otherWinFloat}
                 </span>
               )}
-              <Users className="w-4 h-4" />
-              <span className="pointer-events-none absolute -bottom-1 -right-1 min-w-[16px] h-[14px] px-1 rounded-full bg-amber-500 border border-amber-100 text-[8.5px] font-black text-amber-950 flex items-center justify-center shadow">
-                {onlinePlayers.length}
-              </span>
+              <Users className="w-5 h-5" />
             </button>
 
             <button
@@ -1979,22 +2160,22 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 setSubModal('chips');
               }}
               aria-label="Customize bet chips"
-              className="w-9 h-9 rounded-full active:scale-90 transition cursor-pointer"
+              className="w-10 h-10 rounded-full active:scale-90 transition cursor-pointer"
             >
               <img
                 src="/assets/sprites/dvt/btn_gear_chip.png"
                 alt="Bet Chips Settings"
                 referrerPolicy="no-referrer"
-                className="w-full h-full rounded-full object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.6)]"
+                className="w-full h-full rounded-full object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.65)]"
               />
             </button>
           </div>
         </div>
 
-        {/* ================= BOTTOM 4 REAL CHIPS + REBET TRAY ================= */}
+        {/* ================= 11. BOTTOM 4 REAL CHIPS + REBET TRAY ================= */}
         <div
-          className={`absolute inset-x-0 top-[92.3%] bottom-0 z-20 px-2.5 flex items-center justify-between gap-1.5 transition-opacity duration-200 ${
-            !isBettingActive ? 'opacity-65' : 'opacity-100'
+          className={`absolute inset-x-0 top-[91.8%] bottom-0 z-20 px-2.5 flex items-center justify-between gap-1.5 transition-opacity duration-200 ${
+            !isBettingActive ? 'opacity-70' : 'opacity-100'
           }`}
         >
           {chipSlots.map((val) => (
@@ -2024,7 +2205,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             disabled={!isBettingActive}
             onClick={handleRebet}
             aria-label="Rebet previous round"
-            className={`w-[46px] h-[46px] sm:w-[54px] sm:h-[54px] rounded-full transition shrink-0 ${
+            className={`w-[54px] h-[54px] sm:w-[58px] sm:h-[58px] rounded-full transition shrink-0 ${
               isBettingActive ? 'active:scale-92 cursor-pointer' : 'opacity-50 cursor-not-allowed'
             }`}
           >

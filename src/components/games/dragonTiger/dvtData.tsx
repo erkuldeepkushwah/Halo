@@ -44,7 +44,7 @@ export const CasinoChip: React.FC<{
       : size === 'sm'
       ? 'w-9 h-9'
       : size === 'md'
-      ? 'w-[46px] h-[46px] sm:w-[54px] sm:h-[54px]'
+      ? 'w-[54px] h-[54px] sm:w-[58px] sm:h-[58px]'
       : 'w-[62px] h-[62px]';
 
   return (
