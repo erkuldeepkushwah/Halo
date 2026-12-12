@@ -130,3 +130,14 @@ export interface PlayerState {
   transactions: TransactionRecord[];
   mails: MailMessage[];
 }
+
+export interface TigerKingEntry {
+  id: string;
+  name: string;
+  totalWon: number;
+  vip: number;
+  avatar: string;
+  ringClass: string;
+  badgeBg: string;
+  isSelf?: boolean;
+}

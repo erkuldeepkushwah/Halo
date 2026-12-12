@@ -41,6 +41,7 @@ import {
   ModalType,
   PlayerState,
   TransactionRecord,
+  TigerKingEntry,
 } from './types/app';
 import { soundFX } from './utils/sound';
 
@@ -94,6 +95,7 @@ function extractGameName(label: string): string {
 }
 
 export default function App() {
+  const [tigerKingEntries, setTigerKingEntries] = useState<TigerKingEntry[]>([]);
   const [category, setCategory] = useState<LobbyCategory>('multipayer');
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [activeGame, setActiveGame] = useState<GameItem | null>(null);
@@ -843,6 +845,7 @@ export default function App() {
           variant={activeModal}
           player={player}
           playerTotalBet={player.luckySpinWagerTotal || 0}
+          tigerKingEntries={tigerKingEntries}
           onClose={() => setActiveModal(null)}
         />
       )}
@@ -971,6 +974,7 @@ export default function App() {
           onExit={() => setActiveGame(null)}
           onAdjustBalance={handleAdjustBalance}
           onOpenLobbyModal={setActiveModal}
+          onTigerKingUpdate={setTigerKingEntries}
           onToggleSound={() =>
             setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
           }
