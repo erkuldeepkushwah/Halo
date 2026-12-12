@@ -194,12 +194,6 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
             </div>
           </div>
 
-          {/* Rules quick note */}
-          <div className="flex items-center justify-between text-[11px] text-indigo-200/80 px-1">
-            <span>24 Shared Moves · Same 1–6 (×4) Deck</span>
-            <span className="text-amber-300 font-bold">30s Timer · Cut = Bonus Spin</span>
-          </div>
-
           {/* Contest Cards */}
           {visibleContests.map((contest) => {
             const isJoinedThis = joinedContestId === contest.id;
@@ -333,7 +327,6 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
                     <Users className="w-3.5 h-3.5 text-sky-300" />
                     {joined} Joined
                   </span>
-                  <span className="text-emerald-300 font-bold">Real Rupees Only</span>
                 </div>
               </div>
             );
