@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import {
   accumulateGullakBalance,
   applyDailyScratchClaim,
+  applyTigerKingBetMilestone,
   calculateGullakCashback,
   collectGullakToWallet,
   formatGullakAmount,
+  formatTigerKingRowBonus,
   getScratchCardStatus,
+  getTigerKingRankBonus,
   validateGiftPackPurchase,
 } from './rewardsLogic';
 
@@ -129,3 +132,36 @@ test('Gift Card Pack purchase validates wallet balance and deducts exact pack pr
   assert.equal(duplicate.ok, false);
   assert.equal(duplicate.code, 'ALREADY_BOUGHT');
 });
+
+test('Tiger King: awards exact Top 1-10 bonuses and ₹20 universal bonus per ₹1,000 bet', () => {
+  assert.equal(getTigerKingRankBonus(1), 10000);
+  assert.equal(getTigerKingRankBonus(2), 5000);
+  assert.equal(getTigerKingRankBonus(3), 1000);
+  for (let r = 4; r <= 10; r++) {
+    assert.equal(getTigerKingRankBonus(r), 100);
+    assert.equal(formatTigerKingRowBonus(r), '₹ 100');
+  }
+  assert.equal(getTigerKingRankBonus(11), 0);
+  assert.equal(formatTigerKingRowBonus(1), '₹ 10,000');
+  assert.equal(formatTigerKingRowBonus(2), '₹ 5,000');
+  assert.equal(formatTigerKingRowBonus(3), '₹ 1,000');
+  assert.equal(formatTigerKingRowBonus(11, true), '₹ 20');
+  assert.equal(formatTigerKingRowBonus(11, false), '—');
+
+  // ₹600 bet: no milestone yet
+  const step1 = applyTigerKingBetMilestone(0, 600, 0);
+  assert.equal(step1.bonusAwarded, 0);
+  assert.equal(step1.remainingForNextBonus, 400);
+
+  // Additional ₹400 bet -> crosses ₹1,000 -> earns ₹20
+  const step2 = applyTigerKingBetMilestone(step1.nextTotalBet, 400, step1.nextClaimedMilestones);
+  assert.equal(step2.bonusAwarded, 20);
+  assert.equal(step2.nextClaimedMilestones, 1);
+
+  // Big ₹2,500 bet -> crosses ₹2,000 and ₹3,000 -> earns ₹40 (2 milestones)
+  const step3 = applyTigerKingBetMilestone(step2.nextTotalBet, 2500, step2.nextClaimedMilestones);
+  assert.equal(step3.bonusAwarded, 40);
+  assert.equal(step3.nextClaimedMilestones, 3);
+  assert.equal(step3.progressInCurrentCycle, 500);
+});
+

@@ -47,6 +47,7 @@ import {
 import {
   accumulateGullakBalance,
   applyDailyScratchClaim,
+  applyTigerKingBetMilestone,
   collectGullakToWallet,
   validateGiftPackPurchase,
 } from './utils/rewardsLogic';
@@ -260,15 +261,47 @@ export default function App() {
           ]
         : prev.gameHistory || [];
 
+      const tkMilestone =
+        safeWagered > 0
+          ? applyTigerKingBetMilestone(
+              prev.luckySpinWagerTotal || 0,
+              safeWagered,
+              prev.tigerKingBetMilestonesClaimed || 0
+            )
+          : null;
+      const tkBonus = tkMilestone ? tkMilestone.bonusAwarded : 0;
+      const finalBalance = Number((nextBalance + tkBonus).toFixed(2));
+      let nextTransactions = addTx(prev, delta >= 0 ? 'win' : 'bet', label, delta);
+      if (tkBonus > 0) {
+        nextTransactions = [
+          {
+            id: `tx-tk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            type: 'bonus' as const,
+            title: `Tiger King ₹1,000 Bet Bonus (+₹${tkBonus})`,
+            amount: tkBonus,
+            timestamp: `Today ${nowTimeLabel()}`,
+          },
+          ...nextTransactions.slice(0, 49),
+        ];
+        window.setTimeout(() => {
+          flashToast(`Tiger King Bet Bonus: +₹${tkBonus} credited for ₹1,000 bet!`);
+        }, 0);
+      }
+
       return {
         ...prev,
-        balance: nextBalance,
+        balance: finalBalance,
         gullakBalance: gullakUpdate.nextGullakBalance,
         gullakTotalWagered: Number(((prev.gullakTotalWagered || 0) + safeWagered).toFixed(2)),
         vipCashbackAvailable: nextCashback,
-        luckySpinWagerTotal: Number((prev.luckySpinWagerTotal + safeWagered).toFixed(2)),
+        luckySpinWagerTotal: tkMilestone
+          ? tkMilestone.nextTotalBet
+          : Number((prev.luckySpinWagerTotal + safeWagered).toFixed(2)),
+        tigerKingBetMilestonesClaimed: tkMilestone
+          ? tkMilestone.nextClaimedMilestones
+          : prev.tigerKingBetMilestonesClaimed || 0,
         gameHistory: nextGameHistory,
-        transactions: addTx(prev, delta >= 0 ? 'win' : 'bet', label, delta),
+        transactions: nextTransactions,
       };
     });
   };

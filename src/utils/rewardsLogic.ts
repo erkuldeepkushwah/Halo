@@ -270,3 +270,74 @@ export function validateGiftPackPurchase(params: {
     nextWalletBalance,
   };
 }
+
+export const TIGER_KING_BET_MILESTONE = 1000;
+export const TIGER_KING_BET_REWARD = 20;
+
+/**
+ * Returns the Tiger King leaderboard rank bonus:
+ * Top 1 -> ₹10,000, Top 2 -> ₹5,000, Top 3 -> ₹1,000, Top 4-10 -> ₹100.
+ */
+export function getTigerKingRankBonus(rank: number): number {
+  if (rank === 1) return 10000;
+  if (rank === 2) return 5000;
+  if (rank === 3) return 1000;
+  if (rank >= 4 && rank <= 10) return 100;
+  return 0;
+}
+
+/**
+ * Formats the Tiger King Bonus column value for a leaderboard row.
+ */
+export function formatTigerKingRowBonus(rank: number, qualifiesBetBonus: boolean = false): string {
+  const rankBonus = getTigerKingRankBonus(rank);
+  if (rankBonus > 0) {
+    return `₹ ${rankBonus.toLocaleString('en-IN')}`;
+  }
+  if (qualifiesBetBonus) {
+    return `₹ ${TIGER_KING_BET_REWARD}`;
+  }
+  return '—';
+}
+
+/**
+ * Calculates ₹20 universal bonus awarded to every player for every ₹1,000 wagered.
+ */
+export function applyTigerKingBetMilestone(
+  prevTotalBet: number,
+  addedBet: number,
+  claimedMilestones: number
+): {
+  nextTotalBet: number;
+  completedMilestones: number;
+  newlyEarnedMilestones: number;
+  bonusAwarded: number;
+  nextClaimedMilestones: number;
+  progressInCurrentCycle: number;
+  remainingForNextBonus: number;
+} {
+  const safePrev = Number.isFinite(prevTotalBet) && prevTotalBet > 0 ? prevTotalBet : 0;
+  const safeAdded = Number.isFinite(addedBet) && addedBet > 0 ? addedBet : 0;
+  const safeClaimed = Math.max(0, Math.floor(claimedMilestones || 0));
+
+  const nextTotalBet = Number((safePrev + safeAdded).toFixed(2));
+  const completedMilestones = Math.floor(nextTotalBet / TIGER_KING_BET_MILESTONE);
+  const newlyEarnedMilestones = Math.max(0, completedMilestones - safeClaimed);
+  const bonusAwarded = newlyEarnedMilestones * TIGER_KING_BET_REWARD;
+  const nextClaimedMilestones = Math.max(safeClaimed, completedMilestones);
+  const progressInCurrentCycle = Number((nextTotalBet % TIGER_KING_BET_MILESTONE).toFixed(2));
+  const remainingForNextBonus = Number(
+    (TIGER_KING_BET_MILESTONE - progressInCurrentCycle).toFixed(2)
+  );
+
+  return {
+    nextTotalBet,
+    completedMilestones,
+    newlyEarnedMilestones,
+    bonusAwarded,
+    nextClaimedMilestones,
+    progressInCurrentCycle,
+    remainingForNextBonus,
+  };
+}
+

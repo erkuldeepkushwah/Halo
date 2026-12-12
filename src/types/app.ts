@@ -126,6 +126,7 @@ export interface PlayerState {
   luckySpinStreak: number;
   luckySpinLastFreeDate: string | null;
   luckySpinWagerTotal: number;
+  tigerKingBetMilestonesClaimed?: number;
   luckySpinClaimedChallenges: string[];
   luckySpinRecords: LuckySpinRecord[];
   soundEnabled: boolean;

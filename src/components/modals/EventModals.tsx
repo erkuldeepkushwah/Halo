@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { HelpCircle, Menu, Share2, X } from 'lucide-react';
 import { PlayerState, TigerKingEntry } from '../../types/app';
+import {
+  formatTigerKingRowBonus,
+  getTigerKingRankBonus,
+  TIGER_KING_BET_MILESTONE,
+  TIGER_KING_BET_REWARD,
+} from '../../utils/rewardsLogic';
 import { soundFX } from '../../utils/sound';
 
 const KYC_STORAGE_KEY = 'royal_ludo_kyc_v1';
@@ -147,6 +153,19 @@ function formatCountdown(secs: number): string {
    1. RANKING (₹5000) & TIGER KING (₹10,000) EXACT MODAL
    Matches Screenshots 19-49-33 & 19-48-34
    ========================================================= */
+const DEFAULT_TIGER_KING_PLAYERS: TigerKingEntry[] = [
+  { id: 'tk-1', name: 'vibha', totalWon: 7380, vip: 10, avatar: '/assets/sprites/dvt/seat_1.png', ringClass: 'from-amber-200 via-yellow-400 to-orange-500', badgeBg: 'bg-red-600' },
+  { id: 'tk-2', name: '17 6A Re..', totalWon: 5620, vip: 7, avatar: '/assets/sprites/dvt/seat_2.png', ringClass: 'from-yellow-200 via-amber-400 to-red-500', badgeBg: 'bg-purple-600' },
+  { id: 'tk-3', name: 'Drshan D..', totalWon: 5160, vip: 3, avatar: '/assets/sprites/dvt/seat_3.png', ringClass: 'from-sky-200 via-blue-400 to-indigo-600', badgeBg: 'bg-blue-600' },
+  { id: 'tk-4', name: 'Main Pag..', totalWon: 3720, vip: 5, avatar: '/assets/sprites/dvt/seat_4.png', ringClass: 'from-purple-300 via-fuchsia-400 to-purple-700', badgeBg: 'bg-indigo-600' },
+  { id: 'tk-5', name: 'Ardeep K..', totalWon: 3100, vip: 7, avatar: '/assets/sprites/dvt/seat_5.png', ringClass: 'from-amber-200 via-yellow-400 to-orange-500', badgeBg: 'bg-purple-600' },
+  { id: 'tk-6', name: 'Rohit_881', totalWon: 2640, vip: 4, avatar: '/assets/sprites/dvt/seat_6.png', ringClass: 'from-emerald-200 via-emerald-400 to-teal-600', badgeBg: 'bg-emerald-600' },
+  { id: 'tk-7', name: 'Priya_VIP', totalWon: 2180, vip: 6, avatar: '/assets/sprites/dvt/seat_1.png', ringClass: 'from-amber-200 via-amber-400 to-amber-600', badgeBg: 'bg-amber-600' },
+  { id: 'tk-8', name: 'Karan_99', totalWon: 1840, vip: 3, avatar: '/assets/sprites/dvt/seat_2.png', ringClass: 'from-sky-200 via-sky-400 to-blue-600', badgeBg: 'bg-sky-600' },
+  { id: 'tk-9', name: 'Aakash_DT', totalWon: 1490, vip: 2, avatar: '/assets/sprites/dvt/seat_3.png', ringClass: 'from-slate-200 via-slate-400 to-slate-600', badgeBg: 'bg-slate-600' },
+  { id: 'tk-10', name: 'Sonia_77', totalWon: 1120, vip: 4, avatar: '/assets/sprites/dvt/seat_4.png', ringClass: 'from-rose-200 via-rose-400 to-pink-600', badgeBg: 'bg-rose-600' },
+];
+
 export const EventRankingModal: React.FC<{
   variant: 'ranking' | 'tiger_king';
   player: PlayerState;
@@ -171,17 +190,39 @@ export const EventRankingModal: React.FC<{
     avatar: '/assets/sprites/avatar.png', ringClass: 'from-slate-100 via-slate-300 to-slate-500',
     badgeBg: 'bg-slate-600', isSelf: true,
   };
-  const entries = tigerKingEntries.some((row) => row.isSelf)
-    ? tigerKingEntries : [...tigerKingEntries, selfEntry];
-  const sorted = [...entries].sort((a, b) => b.totalWon - a.totalWon || a.id.localeCompare(b.id));
+  const hasLiveOpponentWins = tigerKingEntries.some((row) => !row.isSelf && row.totalWon > 0);
+  const selfFromLive = tigerKingEntries.find((row) => row.isSelf);
+  const baseEntries = hasLiveOpponentWins
+    ? tigerKingEntries
+    : [...DEFAULT_TIGER_KING_PLAYERS, selfFromLive || selfEntry];
+  const entries = baseEntries.some((row) => row.isSelf)
+    ? baseEntries
+    : [...baseEntries, selfEntry];
+  const sorted = [...entries].sort(
+    (a, b) => b.totalWon - a.totalWon || Number(!!a.isSelf) - Number(!!b.isSelf) || a.id.localeCompare(b.id)
+  );
   const selfIndex = sorted.findIndex((row) => row.isSelf);
   const selfWon = sorted[selfIndex]?.totalWon ?? 0;
-  const selfRank = sorted.filter((row) => row.totalWon > selfWon).length + 1;
+  const selfRank = selfIndex >= 0 ? selfIndex + 1 : sorted.length + 1;
+  const selfRankBonus = getTigerKingRankBonus(selfRank);
+  const tkMilestonesEarned = Math.floor(Math.max(0, playerTotalBet) / TIGER_KING_BET_MILESTONE);
+  const tkBetBonusTotal = tkMilestonesEarned * TIGER_KING_BET_REWARD;
+  const tkNextProgress = Math.round(Math.max(0, playerTotalBet) % TIGER_KING_BET_MILESTONE);
   const formatWon = (amount: number) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
   const list: RankingEntry[] = isTigerKing
-    ? sorted.map((row) => ({
-        ...row, rank: sorted.filter((other) => other.totalWon > row.totalWon).length + 1, totalBet: formatWon(row.totalWon), bonus: '—',
-      }))
+    ? sorted.map((row, idx) => {
+        const rank = idx + 1;
+        const qualifiesBetBonus = row.isSelf
+          ? playerTotalBet >= TIGER_KING_BET_MILESTONE
+          : row.totalWon >= TIGER_KING_BET_MILESTONE;
+        return {
+          ...row,
+          rank,
+          totalBet: formatWon(row.totalWon),
+          bonus: formatTigerKingRowBonus(rank, qualifiesBetBonus),
+          crown: rank <= 3,
+        };
+      })
     : RANKING_5000_LIST;
   const topPrize = isTigerKing ? '₹ 10,000' : '₹5000';
 
@@ -242,7 +283,7 @@ export const EventRankingModal: React.FC<{
         <div className="relative rounded-xl bg-gradient-to-b from-[#662612] via-[#57200e] to-[#461709] border-[2px] border-[#96512e] pt-8 pb-3 px-3 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
           {/* Promo Hero Banner */}
           {isTigerKing ? (
-            <div className="relative rounded-lg bg-[#521e0e] border border-[#b06d49]/70 px-3 py-2.5 text-center mb-2.5">
+            <div className="relative rounded-lg bg-[#521e0e] border border-[#b06d49]/70 px-3 py-2 text-center mb-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -254,17 +295,25 @@ export const EventRankingModal: React.FC<{
               >
                 <HelpCircle className="w-5 h-5" />
               </button>
-              <div className="text-[13.5px] font-bold text-[#ffdcc2] leading-snug">
-                Current DT session
-              </div>
-              <div className="text-[14px] font-bold text-[#ffdcc2] leading-snug flex items-center justify-center gap-1.5">
-                <span>Event header:</span>
+              <div className="text-[13.5px] font-bold text-[#ffdcc2] leading-snug flex items-center justify-center gap-1.5">
+                <span>Top 1 Prize:</span>
                 <span className="text-[17px] font-black italic text-[#ffe840] drop-shadow">
                   {topPrize}
                 </span>
               </div>
-              <div className="text-[12px] font-semibold text-[#f5ccb0] tabular-nums mt-0.5">
-                Local demo leaderboard · simulated opponents
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[10.5px] font-extrabold text-[#ffe4b8] tabular-nums">
+                <span>#1 ₹10,000</span>
+                <span>·</span>
+                <span>#2 ₹5,000</span>
+                <span>·</span>
+                <span>#3 ₹1,000</span>
+                <span>·</span>
+                <span>#4-10 ₹100</span>
+              </div>
+              <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#3a1206] border border-amber-400/55 text-[10.5px] font-extrabold text-[#ffe65c] tabular-nums">
+                <span>Bet ₹1,000 → ₹20 Bonus for ALL</span>
+                <span className="text-[#f5ccb0]/70">|</span>
+                <span className="text-[#ffdcc2]">{formatCountdown(secondsLeft)}</span>
               </div>
             </div>
           ) : (
@@ -299,7 +348,12 @@ export const EventRankingModal: React.FC<{
               <div className="font-black text-amber-300 mb-1">
                 {isTigerKing ? 'Tiger King Daily Event Rules' : 'Daily Betting Ranking Rules'}
               </div>
-              {isTigerKing ? <p>Ranks use total confirmed DT payouts in the current local session. Tied winning totals share a rank. Opponents are simulated; no event prize is calculated from this list.</p> : <>
+              {isTigerKing ? (
+                <>
+                  <p>1. Top 1 wins <strong>₹10,000</strong>, Top 2 wins <strong>₹5,000</strong>, Top 3 wins <strong>₹1,000</strong>, and Top 4–10 each win <strong>₹100</strong>.</p>
+                  <p>2. Every <strong>₹1,000 total bet</strong> automatically awards <strong>₹20 cash bonus</strong> to ALL players regardless of rank!</p>
+                </>
+              ) : <>
               <p>
                 1. Place bets in {isTigerKing ? 'Dragon VS Tiger' : 'any Multiplayer or Slot game'} to climb the Top 10 Bet List.
               </p>
@@ -386,17 +440,20 @@ export const EventRankingModal: React.FC<{
                 </div>
 
                 {/* Gold Bonus Prize */}
-                <div className="text-[16px] font-black text-[#ffe438] tabular-nums whitespace-nowrap pl-2">
+                <div
+                  data-testid={isTigerKing ? `tk-row-bonus-${row.rank}` : undefined}
+                  className="text-[15.5px] font-black text-[#ffe438] tabular-nums whitespace-nowrap pl-2"
+                >
                   {row.bonus}
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Sticky Bottom Current Player Row (20+) */}
+          {/* Sticky Bottom Current Player Row */}
           <div className="mt-1 rounded-md bg-gradient-to-r from-[#b85f41] via-[#c6694a] to-[#b85f41] border border-[#e39b7e]/50 px-2.5 py-2 flex items-center gap-2 shadow-lg">
             <div className="w-[34px] text-center text-[15px] font-black text-white shrink-0">
-              {isTigerKing ? selfRank : playerTotalBet >= 1240 ? '10' : '20+'}
+              {isTigerKing ? `#${selfRank}` : playerTotalBet >= 1240 ? '10' : '20+'}
             </div>
 
             <div className="relative w-10 h-10 shrink-0">
@@ -417,14 +474,36 @@ export const EventRankingModal: React.FC<{
               <div className="text-[12px] font-bold text-[#ffe6d5] truncate">
                 {isTigerKing ? `${player.playerName} (You)` : `Player_${player.playerId.slice(0, 7)}`}
               </div>
-              <div className="text-[12px] font-extrabold text-[#ffe6d5] tabular-nums">
-                {isTigerKing ? formatWon(selfWon) : `₹${Math.round(playerTotalBet)}`}
+              <div className="text-[11px] font-extrabold text-[#ffe6d5] tabular-nums">
+                {isTigerKing
+                  ? `Won ${formatWon(selfWon)} · Bet ₹${Math.round(playerTotalBet)}`
+                  : `₹${Math.round(playerTotalBet)}`}
               </div>
             </div>
 
             <div className="text-right leading-tight shrink-0">
-              <div className="text-[11px] font-bold text-[#ffe6d5]">{isTigerKing ? 'Your rank' : 'Bet ₹1000 can get'}</div>
-              <div className="text-[16px] font-black text-[#ffe438] tabular-nums">{isTigerKing ? `#${selfRank}` : "₹30"}</div>
+              {isTigerKing ? (
+                <>
+                  <div className="text-[10px] font-bold text-[#ffe6d5]">
+                    {selfRankBonus > 0
+                      ? `Rank #${selfRank} · ₹${selfRankBonus.toLocaleString('en-IN')}`
+                      : `Bet ₹1000 → ₹20`}
+                  </div>
+                  <div
+                    data-testid="tk-self-bet-bonus"
+                    className="text-[12.5px] font-black text-[#ffe438] tabular-nums"
+                  >
+                    {tkBetBonusTotal > 0
+                      ? `Earned ₹${tkBetBonusTotal}`
+                      : `₹${tkNextProgress}/₹1000`}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-[11px] font-bold text-[#ffe6d5]">Bet ₹1000 can get</div>
+                  <div className="text-[16px] font-black text-[#ffe438] tabular-nums">₹30</div>
+                </>
+              )}
             </div>
           </div>
         </div>

@@ -390,6 +390,7 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   luckySpinStreak: 0,
   luckySpinLastFreeDate: null,
   luckySpinWagerTotal: 0,
+  tigerKingBetMilestonesClaimed: 0,
   luckySpinClaimedChallenges: [],
   luckySpinRecords: [],
   soundEnabled: true,
