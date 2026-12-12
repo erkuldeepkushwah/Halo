@@ -983,7 +983,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
         </div>
 
         {/* ================= 4x2 FUTURISTIC HEX-BLUE CAR BETTING CARDS ================= */}
-        <div className="relative z-10 flex-1 min-h-0 px-2.5 pt-1 flex flex-col justify-center">
+        <div className="relative z-30 flex-1 min-h-0 px-2.5 pt-1 flex flex-col justify-center">
           <div className="grid grid-cols-4 gap-1.5">
             {CAR_BRANDS.map((brand) => {
               const poolAmt = tablePools[brand.id];
@@ -996,7 +996,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                   key={brand.id}
                   type="button"
                   onClick={() => placeCarBet(brand.id)}
-                  className={`relative h-[clamp(54px,9.2dvh,76px)] rounded-[7px] overflow-hidden flex flex-col items-center justify-between py-1 px-1 border transition cursor-pointer bg-gradient-to-b from-[#081938] via-[#0b2b63] to-[#0f489e] ${
+                  className={`relative h-[clamp(54px,9.2dvh,76px)] rounded-[7px] overflow-visible flex flex-col items-center justify-between py-1 px-1 border transition cursor-pointer bg-gradient-to-b from-[#081938] via-[#0b2b63] to-[#0f489e] ${
                     isWin
                       ? 'border-white ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(0,238,255,0.95)] brightness-125'
                       : 'border-cyan-400/55 active:scale-[0.97] active:brightness-115'
@@ -1031,7 +1031,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                   )}
 
                   {/* Scattered Real Casino Chips */}
-                  <div className="pointer-events-none absolute inset-0 z-10">
+                  <div className="pointer-events-none absolute inset-0 z-40 overflow-visible">
                     {chipsHere.slice(-9).map((c) => (
                       <div
                         key={c.id}

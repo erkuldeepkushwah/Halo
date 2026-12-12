@@ -738,7 +738,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
           key={c.id}
           src={CHIP_META[c.denom].sprite}
           alt=""
-          className="animate-table-chip-enter pointer-events-none absolute w-6 h-6 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)] transition-all duration-300"
+          className="animate-table-chip-enter pointer-events-none absolute z-40 w-6 h-6 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)] transition-all duration-300"
           style={{
             left: `${c.xPct}%`,
             top: `${c.yPct}%`,
@@ -943,14 +943,14 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
           </div>
 
           {/* Green Felt Frame */}
-          <div className="relative flex-1 min-h-0 rounded-2xl bg-gradient-to-b from-[#1f9e60] via-[#1b8c54] to-[#136d41] border-[5px] border-[#2c313d] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden">
+          <div className="relative flex-1 min-h-0 rounded-2xl bg-gradient-to-b from-[#1f9e60] via-[#1b8c54] to-[#136d41] border-[5px] border-[#2c313d] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)] flex flex-col overflow-visible">
             {/* Top Main Bets Row: ANDAR | Joker Card | BAHAR */}
             <div className="grid grid-cols-[1fr_68px_1fr] items-stretch border-b border-emerald-300/30 min-h-[clamp(62px,10.5dvh,82px)]">
               {/* ANDAR Box */}
               <button
                 type="button"
                 onClick={() => placeBet('andar')}
-                className={`relative bg-gradient-to-b from-[#1868ad] to-[#13558f] flex flex-col items-center justify-center p-1 cursor-pointer active:brightness-110 transition overflow-hidden ${
+                className={`relative bg-gradient-to-b from-[#1868ad] to-[#13558f] flex flex-col items-center justify-center p-1 cursor-pointer active:brightness-110 transition overflow-visible ${
                   winnerSide === 'andar' ? 'ring-3 ring-inset ring-amber-300' : ''
                 }`}
               >
@@ -979,7 +979,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
               <button
                 type="button"
                 onClick={() => placeBet('bahar')}
-                className={`relative bg-gradient-to-b from-[#8f211c] to-[#6e1713] flex flex-col items-center justify-center p-1 cursor-pointer active:brightness-110 transition overflow-hidden ${
+                className={`relative bg-gradient-to-b from-[#8f211c] to-[#6e1713] flex flex-col items-center justify-center p-1 cursor-pointer active:brightness-110 transition overflow-visible ${
                   winnerSide === 'bahar' ? 'ring-3 ring-inset ring-amber-300' : ''
                 }`}
               >
@@ -1020,7 +1020,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
                     key={sb.id}
                     type="button"
                     onClick={() => placeBet(sb.id)}
-                    className={`relative flex flex-col items-center justify-center px-2 py-1 cursor-pointer active:bg-emerald-400/20 transition overflow-hidden ${
+                    className={`relative flex flex-col items-center justify-center px-2 py-1 cursor-pointer active:bg-emerald-400/20 transition overflow-visible ${
                       isWinner ? 'bg-amber-400/30 ring-2 ring-inset ring-amber-300' : ''
                     }`}
                   >

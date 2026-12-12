@@ -822,6 +822,17 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
             </div>
           </div>
 
+          {/* Each pot change shows a visible coin landing at the center of the table. */}
+          {pot > 0 && (
+            <div key={pot} className="pointer-events-none absolute top-1/2 left-1/2 z-40 -translate-x-1/2 -translate-y-1/2">
+              <img
+                src="/assets/sprites/teenpatti/gold_coin.png"
+                alt=""
+                className="w-9 h-9 object-contain animate-pot-coin"
+              />
+            </div>
+          )}
+
           {/* Boot Collection Banner */}
           {tablePhase === 'boot' && (
             <div className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 z-30 py-2 rounded-full bg-black/75 text-center text-[13px] font-bold text-white shadow-xl">

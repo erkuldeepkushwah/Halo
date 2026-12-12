@@ -1226,7 +1226,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         </div>
 
         {/* ================= 11-CARD ZOO BETTING GRID (Bird / Shark / Beast + 8 Animals) ================= */}
-        <div className="relative z-10 flex-1 min-h-0 px-1.5 pt-1 pb-0.5 flex flex-col justify-evenly overflow-hidden">
+        <div className="relative z-30 flex-1 min-h-0 px-1.5 pt-1 pb-0.5 flex flex-col justify-evenly overflow-visible">
           {/* Row 1: Bird x2 | Shark x24 | Beast x2 */}
           <div className="grid grid-cols-3 gap-1.5">
             {(
@@ -1261,7 +1261,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   key={card.id}
                   type="button"
                   onClick={() => placeZooBet(card.id)}
-                  className={`relative h-[clamp(42px,7.2dvh,56px)] rounded-[9px] bg-gradient-to-b ${card.bg} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-1 transition cursor-pointer shadow ${
+                  className={`relative h-[clamp(42px,7.2dvh,56px)] rounded-[9px] bg-gradient-to-b ${card.bg} border-2 overflow-visible flex flex-col items-center justify-between py-0.5 px-1 transition cursor-pointer shadow ${
                     win ? 'ring-[3px] ring-white brightness-125 shadow-[0_0_20px_#fff]' : 'active:scale-[0.97]'
                   }`}
                 >
@@ -1293,7 +1293,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       ₹{myBets[card.id]}
                     </span>
                   )}
-                  <div className="pointer-events-none absolute inset-0 z-10">
+                  <div className="pointer-events-none absolute inset-0 z-40 overflow-visible">
                     {chipsHere.slice(-7).map((c) => (
                       <div
                         key={c.id}
@@ -1329,7 +1329,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   key={card.id}
                   type="button"
                   onClick={() => placeZooBet(card.id)}
-                  className={`relative h-[clamp(44px,7.4dvh,58px)] rounded-[8px] bg-gradient-to-b ${bgClass} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-0.5 transition cursor-pointer shadow ${
+                  className={`relative h-[clamp(44px,7.4dvh,58px)] rounded-[8px] bg-gradient-to-b ${bgClass} border-2 overflow-visible flex flex-col items-center justify-between py-0.5 px-0.5 transition cursor-pointer shadow ${
                     win ? 'ring-[3px] ring-white brightness-125 shadow-[0_0_18px_#fff]' : 'active:scale-[0.97]'
                   }`}
                 >
@@ -1361,7 +1361,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       ₹{myBets[card.id]}
                     </span>
                   )}
-                  <div className="pointer-events-none absolute inset-0 z-10">
+                  <div className="pointer-events-none absolute inset-0 z-40 overflow-visible">
                     {chipsHere.slice(-6).map((c) => (
                       <div
                         key={c.id}

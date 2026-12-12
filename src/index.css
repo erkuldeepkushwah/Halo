@@ -264,21 +264,36 @@
 /* Shared chip flight used by car, zoo and cricket tables. */
 @keyframes chip-fly {
   0% { opacity: 0; transform: translate3d(var(--from-x, 0px), var(--from-y, 0px), 0) scale(0.85); }
-  15% { opacity: 1; }
-  70% { transform: translate3d(0, -6px, 0) scale(1.04); }
+  8% { opacity: 1; }
+  42% { opacity: 1; transform: translate3d(calc(var(--from-x, 0px) * 0.5), calc(var(--from-y, 0px) * 0.5 - 22px), 0) rotate(12deg) scale(1.05); }
+  78% { transform: translate3d(0, -6px, 0) scale(1.04); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 .animate-chip-fly {
-  animation: chip-fly 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: chip-fly 0.86s cubic-bezier(0.33, 0.05, 0.4, 1) both;
 }
 @keyframes table-chip-enter {
-  0% { opacity: 0; translate: 0 72px; scale: 0.85; }
-  18% { opacity: 1; }
+  0% { opacity: 0; translate: 0 115px; scale: 0.85; }
+  8% { opacity: 1; }
+  45% { opacity: 1; translate: 14px 45px; scale: 1.05; }
   78% { translate: 0 -5px; scale: 1.05; }
   100% { opacity: 1; translate: 0 0; scale: 1; }
 }
 .animate-table-chip-enter {
-  animation: table-chip-enter 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: table-chip-enter 0.86s cubic-bezier(0.33, 0.05, 0.4, 1) both;
+}
+@keyframes pot-coin {
+  0% { opacity: 0; transform: translate3d(0, 125px, 0) scale(0.8); }
+  10% { opacity: 1; }
+  48% { opacity: 1; transform: translate3d(20px, 48px, 0) rotate(12deg); }
+  85% { opacity: 1; transform: translate3d(0, -5px, 0) scale(1.04); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.9); }
+}
+.animate-pot-coin {
+  animation: pot-coin 0.95s cubic-bezier(0.33, 0.05, 0.4, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-pot-coin { display: none; }
 }
 @keyframes dvt-winner-fallback {
   0% { opacity: 0; transform: scale(0.76); }

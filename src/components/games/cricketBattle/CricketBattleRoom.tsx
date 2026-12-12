@@ -1031,7 +1031,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
         </div>
 
         {/* ================= 4x2 GOLDEN IPL TEAM BETTING CARDS ================= */}
-        <div className="relative z-10 flex-1 min-h-0 px-2.5 pt-1 pb-0.5 flex flex-col justify-center">
+        <div className="relative z-30 flex-1 min-h-0 px-2.5 pt-1 pb-0.5 flex flex-col justify-center">
           <div className="grid grid-cols-4 gap-1.5">
             {CRICKET_TEAMS.map((team) => {
               const poolAmt = tablePools[team.id];
@@ -1044,7 +1044,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                   key={team.id}
                   type="button"
                   onClick={() => placeTeamBet(team.id)}
-                  className={`relative h-[clamp(54px,9.2dvh,76px)] rounded-[8px] overflow-hidden flex flex-col border transition cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.5)] ${
+                  className={`relative h-[clamp(54px,9.2dvh,76px)] rounded-[8px] overflow-visible flex flex-col border transition cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.5)] ${
                     isWinCard
                       ? 'border-white ring-2 ring-[#ffe86b] shadow-[0_0_20px_rgba(255,232,107,0.95)] brightness-110'
                       : 'border-[#f5cd58]/60 active:scale-[0.97] active:brightness-110'
@@ -1058,7 +1058,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                   </div>
 
                   {/* Middle Golden Card Body: Team Crest + Multiplier + Flying Chips */}
-                  <div className="relative flex-1 w-full bg-gradient-to-b from-[#e0ab1e] via-[#d49a12] to-[#be840a] flex items-center justify-between px-1.5 overflow-hidden">
+                  <div className="relative flex-1 w-full bg-gradient-to-b from-[#e0ab1e] via-[#d49a12] to-[#be840a] flex items-center justify-between px-1.5 overflow-visible">
                     <img
                       src={team.logo}
                       alt={team.shortName}
@@ -1070,7 +1070,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                     </span>
 
                     {/* Scattered Real Casino Chips Tossed Onto Card */}
-                    <div className="pointer-events-none absolute inset-0 z-10">
+                    <div className="pointer-events-none absolute inset-0 z-40 overflow-visible">
                       {chipsHere.slice(-8).map((c) => (
                         <div
                           key={c.id}

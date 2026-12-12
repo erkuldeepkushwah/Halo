@@ -623,7 +623,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
           key={c.id}
           src={CHIP_META[c.denom].sprite}
           alt=""
-          className="animate-table-chip-enter pointer-events-none absolute w-7 h-7 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.7)]"
+          className="animate-table-chip-enter pointer-events-none absolute z-40 w-7 h-7 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.7)]"
           style={{
             left: `${c.xPct}%`,
             top: `${c.yPct}%`,
@@ -705,7 +705,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
 
         {/* Main Blue Felt Table + 6 Winged VIP Seats */}
         <div className="relative flex-1 min-h-0 px-2.5 pb-1 flex flex-col">
-          <div className="relative flex-1 min-h-0 rounded-[26px] bg-gradient-to-b from-[#1360a8] via-[#1772c2] to-[#0f5291] border-[6px] border-[#262b38] shadow-[inset_0_0_26px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden">
+          <div className="relative flex-1 min-h-0 rounded-[26px] bg-gradient-to-b from-[#1360a8] via-[#1772c2] to-[#0f5291] border-[6px] border-[#262b38] shadow-[inset_0_0_26px_rgba(0,0,0,0.45)] flex flex-col overflow-visible">
             {/* Road Strip (10 R/B Pills + Purple Trend Button) */}
             <div className="px-3 pt-2.5 pb-2 flex items-center justify-center gap-1.5 bg-[#0e4d88]/60">
               {history.slice(-10).map((item, idx) => {
@@ -787,7 +787,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
             <button
               type="button"
               onClick={() => placeBet('lucky')}
-              className={`relative flex-1 flex flex-col items-center justify-center border-b border-sky-300/35 cursor-pointer active:bg-sky-400/15 transition overflow-hidden ${
+              className={`relative flex-1 flex flex-col items-center justify-center border-b border-sky-300/35 cursor-pointer active:bg-sky-400/15 transition overflow-visible ${
                 winner &&
                 ((winner === 'red' && redEval.luckyMult > 0) ||
                   (winner === 'black' && blackEval.luckyMult > 0))
@@ -813,7 +813,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
               <button
                 type="button"
                 onClick={() => placeBet('red')}
-                className={`relative flex flex-col items-center justify-center transition overflow-hidden ${
+                className={`relative flex flex-col items-center justify-center transition overflow-visible ${
                   myBets.black > 0 && phase === 'betting'
                     ? 'cursor-not-allowed opacity-50'
                     : 'cursor-pointer active:bg-sky-400/15'
@@ -837,7 +837,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
               <button
                 type="button"
                 onClick={() => placeBet('black')}
-                className={`relative flex flex-col items-center justify-center transition overflow-hidden ${
+                className={`relative flex flex-col items-center justify-center transition overflow-visible ${
                   myBets.red > 0 && phase === 'betting'
                     ? 'cursor-not-allowed opacity-50'
                     : 'cursor-pointer active:bg-sky-400/15'
