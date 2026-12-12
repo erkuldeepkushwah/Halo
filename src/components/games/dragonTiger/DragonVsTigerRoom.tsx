@@ -1424,7 +1424,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             type="button"
             onClick={() => {
               soundFX.playClick();
-              setSubModal('tiger_king');
+              onOpenLobbyModal('tiger_king');
             }}
             aria-label="Tiger King Get 10000"
             className="px-3.5 py-1 rounded-xl bg-gradient-to-b from-[#4c2824]/95 to-[#281113]/95 border border-amber-300/65 shadow-[0_4px_12px_rgba(0,0,0,0.65)] text-center active:scale-95 transition cursor-pointer"
