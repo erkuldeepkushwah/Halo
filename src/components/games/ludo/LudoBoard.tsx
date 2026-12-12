@@ -13,7 +13,7 @@ import {
   START_OFFSET,
   getTokenGridCoord,
 } from './ludoTypes';
-import { LudoPawnSvg } from './LudoPieces';
+import { LudoPawnCluster, LudoPawnSvg } from './LudoPieces';
 
 interface LudoBoardProps {
   seats: LudoSeat[];
@@ -27,43 +27,44 @@ interface LudoBoardProps {
 
 /** Determine cell background and decorative marker for any (r, c) in the 15x15 grid */
 function getTrackCellStyle(r: number, c: number): {
+  kind: 'white' | 'colored' | 'star' | 'arrow';
   bg: string;
   marker?: 'star' | 'up' | 'down' | 'left' | 'right';
   markerColor?: string;
 } {
   // Colored Start squares (safe)
-  if (r === 13 && c === 6) return { bg: COLOR_THEME.yellow.cellBg };
-  if (r === 6 && c === 1) return { bg: COLOR_THEME.blue.cellBg };
-  if (r === 1 && c === 8) return { bg: COLOR_THEME.red.cellBg };
-  if (r === 8 && c === 13) return { bg: COLOR_THEME.green.cellBg };
+  if (r === 13 && c === 6) return { kind: 'colored', bg: COLOR_THEME.yellow.cellBg };
+  if (r === 6 && c === 1) return { kind: 'colored', bg: COLOR_THEME.blue.cellBg };
+  if (r === 1 && c === 8) return { kind: 'colored', bg: COLOR_THEME.red.cellBg };
+  if (r === 8 && c === 13) return { kind: 'colored', bg: COLOR_THEME.green.cellBg };
 
   // Colored Home stretches
   if (HOME_STRETCH.yellow.some((p) => p.r === r && p.c === c)) {
-    return { bg: COLOR_THEME.yellow.cellBg };
+    return { kind: 'colored', bg: COLOR_THEME.yellow.cellBg };
   }
   if (HOME_STRETCH.blue.some((p) => p.r === r && p.c === c)) {
-    return { bg: COLOR_THEME.blue.cellBg };
+    return { kind: 'colored', bg: COLOR_THEME.blue.cellBg };
   }
   if (HOME_STRETCH.red.some((p) => p.r === r && p.c === c)) {
-    return { bg: COLOR_THEME.red.cellBg };
+    return { kind: 'colored', bg: COLOR_THEME.red.cellBg };
   }
   if (HOME_STRETCH.green.some((p) => p.r === r && p.c === c)) {
-    return { bg: COLOR_THEME.green.cellBg };
+    return { kind: 'colored', bg: COLOR_THEME.green.cellBg };
   }
 
   // Entry directional arrow squares
-  if (r === 14 && c === 7) return { bg: '#f8fafc', marker: 'up', markerColor: '#eab308' };
-  if (r === 7 && c === 0) return { bg: '#f8fafc', marker: 'right', markerColor: '#2563eb' };
-  if (r === 0 && c === 7) return { bg: '#f8fafc', marker: 'down', markerColor: '#dc2626' };
-  if (r === 7 && c === 14) return { bg: '#f8fafc', marker: 'left', markerColor: '#16a34a' };
+  if (r === 14 && c === 7) return { kind: 'arrow', bg: '#f8fafc', marker: 'up', markerColor: '#eab308' };
+  if (r === 7 && c === 0) return { kind: 'arrow', bg: '#f8fafc', marker: 'right', markerColor: '#2563eb' };
+  if (r === 0 && c === 7) return { kind: 'arrow', bg: '#f8fafc', marker: 'down', markerColor: '#dc2626' };
+  if (r === 7 && c === 14) return { kind: 'arrow', bg: '#f8fafc', marker: 'left', markerColor: '#16a34a' };
 
   // Star safe squares
   const outerIdx = OUTER_TRACK.findIndex((p) => p.r === r && p.c === c);
   if (outerIdx !== -1 && STAR_PERIMETER_INDICES.has(outerIdx)) {
-    return { bg: '#f8fafc', marker: 'star', markerColor: '#d4a72c' };
+    return { kind: 'star', bg: '#e6e8ee', marker: 'star', markerColor: '#d4a72c' };
   }
 
-  return { bg: '#f8fafc' };
+  return { kind: 'white', bg: '#f8fafc' };
 }
 
 function isCornerYard(r: number, c: number): boolean {
@@ -85,27 +86,24 @@ const CornerYard: React.FC<{
   return (
     <div
       style={{ gridArea, borderColor: theme.yardBorder }}
-      className={`relative bg-gradient-to-br ${theme.yardBg} border flex flex-col items-center justify-center p-1.5 overflow-hidden select-none`}
+      className={`relative bg-gradient-to-br ${theme.yardBg} border-[1px] flex flex-col items-center justify-center pt-2 pb-1.5 px-1.5 overflow-hidden select-none`}
     >
-      {/* Subtle diagonal sheen */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/10 via-transparent to-white/15" />
+      {/* Subtle bevel sheen */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/15 via-transparent to-black/15" />
 
       {seat ? (
         <>
-          {/* White Score Circle with active concentric glow ring (exact match to screenshots 2 & 3) */}
-          <div className="relative flex items-center justify-center">
+          {/* White Score Circle with bright glowing concentric ring when active (exact match to reference photo) */}
+          <div className="relative flex items-center justify-center my-auto">
             {isActive && !seat.hasLeft && (
-              <>
-                <span className="absolute -inset-2 rounded-full border-[2.5px] border-white/90 animate-pulse shadow-[0_0_14px_rgba(255,255,255,0.85)]" />
-                <span className="absolute -inset-3.5 rounded-full border border-white/45" />
-              </>
+              <span className="pointer-events-none absolute -inset-[6px] rounded-full border-[3px] border-white shadow-[0_0_16px_3px_rgba(255,255,255,0.95)]" />
             )}
             <div
-              className={`relative w-[62px] h-[62px] sm:w-[68px] sm:h-[68px] rounded-full bg-white shadow-[0_4px_12px_rgba(0,0,0,0.28),inset_0_-3px_6px_rgba(0,0,0,0.08)] flex flex-col items-center justify-center ${
+              className={`relative w-[64px] h-[64px] sm:w-[68px] sm:h-[68px] rounded-full bg-white shadow-[0_3px_10px_rgba(0,0,0,0.28),inset_0_-2px_4px_rgba(0,0,0,0.06)] flex flex-col items-center justify-center ${
                 seat.hasLeft ? 'opacity-60 grayscale' : ''
               }`}
             >
-              <span className="text-[10px] font-bold text-[#1e293b] leading-none">Score</span>
+              <span className="text-[10.5px] font-bold text-[#1e3a5f] leading-none">Score</span>
               <span
                 className="text-[22px] font-extrabold leading-tight tabular-nums mt-0.5"
                 style={{ color: theme.scoreText }}
@@ -116,15 +114,15 @@ const CornerYard: React.FC<{
           </div>
 
           {/* Mover Label Pill */}
-          <div className="mt-2 px-2.5 py-[2px] rounded-full bg-black/30 backdrop-blur-[1px] max-w-[92%] truncate">
-            <span className="text-[9px] font-bold text-white/95 tracking-wide whitespace-nowrap">
+          <div className="relative z-10 px-3 py-[2px] rounded-full bg-black/28 max-w-[92%] truncate">
+            <span className="text-[9.5px] font-semibold text-white/95 tracking-wide whitespace-nowrap">
               {seat.hasLeft ? 'LEFT (3 Skips)' : seat.moverLabel}
             </span>
           </div>
         </>
       ) : (
         /* Inactive corner in 2-player mode */
-        <div className="w-[54px] h-[54px] rounded-full bg-white/15 border border-white/25 flex items-center justify-center">
+        <div className="w-[56px] h-[56px] rounded-full bg-white/15 border border-white/25 flex items-center justify-center">
           <span className="text-[10px] font-extrabold text-white/60 uppercase tracking-wider">
             Open
           </span>
@@ -162,7 +160,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
     return cells;
   }, []);
 
-  // Group active tokens by cell so stacked tokens render crisply without overlapping unreadably
+  // Group active tokens by cell so stacked tokens render crisply in 3D clusters
   const { boardTokenGroups, homeFinishedByColor } = useMemo(() => {
     const groups = new Map<
       string,
@@ -206,11 +204,11 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   }, [seats]);
 
   return (
-    <div className="relative w-full max-w-[366px] mx-auto aspect-square rounded-[16px] p-[5px] bg-gradient-to-b from-[#2b49b5] via-[#1c2f87] to-[#111b59] shadow-[0_12px_32px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.3)] select-none">
-      <div className="relative w-full h-full rounded-[11px] overflow-hidden bg-[#cbd5e1] border border-[#1e293b]/40">
+    <div className="relative w-full max-w-[368px] mx-auto aspect-square rounded-[18px] p-[7px] bg-gradient-to-b from-[#0b40a3] via-[#0a2f7a] to-[#061c52] shadow-[0_14px_36px_rgba(0,0,0,0.68),inset_0_1.5px_1px_rgba(147,197,253,0.35)] select-none">
+      <div className="relative w-full h-full rounded-[10px] overflow-hidden bg-[#bcc4d1] p-[1.5px] border border-[#0f172a]/50">
         {/* 15 x 15 Grid */}
         <div
-          className="grid w-full h-full"
+          className="grid w-full h-full gap-[1.5px] bg-[#bcc4d1]"
           style={{
             gridTemplateColumns: 'repeat(15, minmax(0, 1fr))',
             gridTemplateRows: 'repeat(15, minmax(0, 1fr))',
@@ -245,31 +243,31 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
           {/* Center 3x3 Home Finish Triangles */}
           <div
             style={{ gridArea: '7 / 7 / 10 / 10' }}
-            className="relative w-full h-full border border-[#334155]/40 overflow-hidden"
+            className="relative w-full h-full overflow-hidden rounded-[2px] border border-[#334155]/60"
           >
             <svg viewBox="0 0 100 100" className="w-full h-full block">
               {/* Top = Red */}
-              <polygon points="0,0 100,0 50,50" fill="#e02c2c" stroke="#1e293b" strokeWidth="1.2" />
+              <polygon points="0,0 100,0 50,50" fill="#e02424" stroke="#1e293b" strokeWidth="1.6" />
               {/* Right = Green */}
               <polygon
                 points="100,0 100,100 50,50"
-                fill="#27b550"
+                fill="#1fb04b"
                 stroke="#1e293b"
-                strokeWidth="1.2"
+                strokeWidth="1.6"
               />
               {/* Bottom = Yellow */}
               <polygon
                 points="0,100 100,100 50,50"
-                fill="#f0c42a"
+                fill="#efc21f"
                 stroke="#1e293b"
-                strokeWidth="1.2"
+                strokeWidth="1.6"
               />
               {/* Left = Blue */}
-              <polygon points="0,0 0,100 50,50" fill="#3b68e0" stroke="#1e293b" strokeWidth="1.2" />
+              <polygon points="0,0 0,100 50,50" fill="#2862e3" stroke="#1e293b" strokeWidth="1.6" />
             </svg>
           </div>
 
-          {/* All 72 Track Cells */}
+          {/* All 72 Track Cells (3D raised rounded tiles) */}
           {trackCells.map(({ r, c }) => {
             const style = getTrackCellStyle(r, c);
             const isDest =
@@ -281,37 +279,52 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
                 style={{
                   gridRow: r + 1,
                   gridColumn: c + 1,
-                  backgroundColor: style.bg,
+                  background:
+                    style.kind === 'colored'
+                      ? style.bg
+                      : style.kind === 'star'
+                      ? 'linear-gradient(180deg, #eff1f5 0%, #dcdde4 100%)'
+                      : 'linear-gradient(180deg, #ffffff 0%, #eef2f7 100%)',
                 }}
-                className="relative border-[0.5px] border-[#94a3b8]/75 flex items-center justify-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.7)]"
+                className={`relative rounded-[2.5px] flex items-center justify-center ${
+                  style.kind === 'colored'
+                    ? 'shadow-[inset_0_1.5px_1px_rgba(255,255,255,0.45),inset_0_-1.5px_1px_rgba(0,0,0,0.22)] border-[0.5px] border-black/25'
+                    : 'shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_0.5px_0.5px_rgba(15,23,42,0.25)] border-[0.5px] border-[#9aa5b4]/70'
+                }`}
               >
                 {style.marker === 'star' && (
-                  <svg viewBox="0 0 24 24" className="w-[72%] h-[72%] drop-shadow-[0_1px_1px_rgba(0,0,0,0.2)]">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-[74%] h-[74%] drop-shadow-[0_1px_1.5px_rgba(180,130,20,0.45)]"
+                  >
                     <path
-                      d="M12 2.5 L14.9 8.6 L21.6 9.5 L16.7 14.2 L17.9 20.8 L12 17.6 L6.1 20.8 L7.3 14.2 L2.4 9.5 L9.1 8.6 Z"
-                      fill="#e5c158"
-                      stroke="#a16207"
-                      strokeWidth="1.4"
+                      d="M12 2.4 L14.9 8.5 L21.6 9.5 L16.8 14.2 L17.9 20.8 L12 17.7 L6.1 20.8 L7.2 14.2 L2.4 9.5 L9.1 8.5 Z"
+                      fill="#ffffff"
+                      stroke="#d9a528"
+                      strokeWidth="1.7"
+                      strokeLinejoin="round"
                     />
                   </svg>
                 )}
                 {style.marker === 'up' && (
-                  <svg viewBox="0 0 20 20" className="w-[64%] h-[64%]">
+                  <svg viewBox="0 0 20 20" className="w-[62%] h-[62%]">
                     <polygon points="10,3 17,15 3,15" fill={style.markerColor} />
                   </svg>
                 )}
                 {style.marker === 'down' && (
-                  <svg viewBox="0 0 20 20" className="w-[64%] h-[64%]">
+                  <svg viewBox="0 0 20 20" className="w-[62%] h-[62%]">
                     <polygon points="10,17 17,5 3,5" fill={style.markerColor} />
                   </svg>
                 )}
                 {style.marker === 'right' && (
-                  <svg viewBox="0 0 20 20" className="w-[64%] h-[64%]">
-                    <polygon points="17,10 5,3 5,17" fill={style.markerColor} />
-                  </svg>
+                  <div className="w-[74%] h-[74%] rounded-[3px] bg-[#2563eb] flex items-center justify-center shadow-sm">
+                    <svg viewBox="0 0 20 20" className="w-[72%] h-[72%]">
+                      <polygon points="15,10 6,4 6,16" fill="#ffffff" />
+                    </svg>
+                  </div>
                 )}
                 {style.marker === 'left' && (
-                  <svg viewBox="0 0 20 20" className="w-[64%] h-[64%]">
+                  <svg viewBox="0 0 20 20" className="w-[62%] h-[62%]">
                     <polygon points="3,10 15,3 15,17" fill={style.markerColor} />
                   </svg>
                 )}
@@ -337,7 +350,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
               }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none"
             >
-              <LudoPawnSvg color={color} size={17} countBadge={list.length} />
+              <LudoPawnSvg color={color} size={17} countBadge={list.length} uid={`home-${color}`} />
             </div>
           );
         })}
@@ -349,7 +362,6 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
           const leftPct = ((group.c + 0.5) / 15) * 100;
           const topPct = ((group.r + 0.5) / 15) * 100;
 
-          // Sub-cell offsets when multiple colors share a safe tile
           const subOffsets: [number, number][] =
             colorsPresent.length === 2
               ? [
@@ -380,7 +392,6 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
             >
               {colorsPresent.map((color, idx) => {
                 const tokensOfColor = group.byColor[color] || [];
-                // Find if any token in this color stack is movable
                 const movableToken = tokensOfColor.find((t) =>
                   movableTokenKeys.has(`${t.color}-${t.id}`)
                 );
@@ -411,15 +422,14 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
                         : 'pointer-events-none z-20'
                     }`}
                   >
-                    {/* Generous touch target when selectable */}
                     {isClickable && (
                       <span className="absolute -inset-2.5 rounded-full bg-amber-300/25 border-2 border-white shadow-[0_0_12px_rgba(253,224,71,0.95)] animate-pulse" />
                     )}
-                    <LudoPawnSvg
+                    <LudoPawnCluster
                       color={color}
+                      count={tokensOfColor.length}
                       size={multiColor ? 18 : 22}
                       highlight={isClickable}
-                      countBadge={tokensOfColor.length}
                     />
                   </button>
                 );
