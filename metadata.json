@@ -1,6 +1,0 @@
-{
-  "name": "Royal Ludo & MultiPlay Lobby",
-  "description": "Mobile casual gaming lobby with Ludo, Multiplayer, Competition, Slots, Lottery, VIP rewards, Scratch Cards, Daily Bonus Cards, and Bonus Pot.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
