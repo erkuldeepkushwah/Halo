@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bomb, ChevronRight, List, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronRight, List, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
 
@@ -42,17 +42,36 @@ const RANDOM_NAMES = [
   'Suman Joshi',
 ];
 
-const BET_OPTIONS = [1, 2, 5, 10, 20];
-const MINE_COUNT = 3; // 3 mines in 16 boxes
+const BET_OPTIONS = [1, 2, 5, 10, 20] as const;
 
-function multiplierForPass(pass: number): number {
+const BOMB_COUNT_BY_BET: Record<number, number> = {
+  1: 1,
+  2: 2,
+  5: 3,
+  10: 4,
+  20: 5,
+};
+
+const PAYOUT_TABLE: Record<number, number[]> = {
+  1: [1.13, 1.27, 1.40, 1.53, 1.67, 1.80, 1.93, 2.07, 2.20, 2.33, 2.47, 2.60, 2.73, 2.87, 3],
+  2: [1.14, 1.29, 1.43, 1.57, 1.71, 1.86, 2.00, 2.14, 2.29, 2.43, 2.57, 2.71, 2.86, 3],
+  5: [1.15, 1.31, 1.46, 1.62, 1.77, 1.92, 2.08, 2.23, 2.38, 2.54, 2.69, 2.85, 3],
+  10: [1.17, 1.33, 1.50, 1.67, 1.83, 2.00, 2.17, 2.33, 2.50, 2.67, 2.83, 3],
+  20: [1.18, 1.36, 1.55, 1.73, 1.91, 2.09, 2.27, 2.45, 2.64, 2.82, 3],
+};
+
+const OPEN_ROWS = Array.from({ length: 15 }, (_, i) => i + 1);
+const BOMB_ASSET_PATH = '/assets/aistudio/image_a3e494cc.png';
+
+function multiplierForPass(bet: number, pass: number): number {
   if (pass <= 0) return 1;
-  // Fair progressive multiplier for 3 mines out of 16 tiles
-  let prob = 1;
-  for (let i = 0; i < pass; i++) {
-    prob *= (16 - MINE_COUNT - i) / (16 - i);
-  }
-  return Number((0.96 / prob).toFixed(2));
+  const list = PAYOUT_TABLE[bet] || PAYOUT_TABLE[1];
+  const idx = Math.min(pass - 1, list.length - 1);
+  return list[idx];
+}
+
+function formatMult(mult: number): string {
+  return mult === 3 ? '3x' : `${mult.toFixed(2)}x`;
 }
 
 function nowStamp(): string {
@@ -73,14 +92,18 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
   onToggleSound,
 }) => {
   const [status, setStatus] = useState<'idle' | 'playing' | 'boom' | 'cashed'>('idle');
-  const [betAmount, setBetAmount] = useState(1);
+  const [betAmount, setBetAmount] = useState<number>(1);
   const [mines, setMines] = useState<Set<number>>(new Set());
-  const [revealed, setRevealed] = useState<Set<number>>(new Set());
+  const [revealedOrder, setRevealedOrder] = useState<number[]>([]);
   const [explodedTile, setExplodedTile] = useState<number | null>(null);
   const [records, setRecords] = useState<MineRecord[]>(INITIAL_RECORDS);
+  const [bottomTab, setBottomTab] = useState<'chart' | 'records'>('chart');
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const bombCount = BOMB_COUNT_BY_BET[betAmount] ?? 1;
+  const maxSafeTiles = 16 - bombCount;
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -93,9 +116,10 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
   useEffect(() => {
     const t = window.setInterval(() => {
       const name = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
-      const pass = 2 + Math.floor(Math.random() * 6);
-      const bet = [2, 5, 10, 20][Math.floor(Math.random() * 4)];
-      const bonus = Number((bet * multiplierForPass(pass)).toFixed(2));
+      const bet = BET_OPTIONS[Math.floor(Math.random() * BET_OPTIONS.length)];
+      const maxOpen = 16 - (BOMB_COUNT_BY_BET[bet] ?? 1);
+      const pass = 1 + Math.floor(Math.random() * Math.min(7, maxOpen));
+      const bonus = Number((bet * multiplierForPass(bet, pass)).toFixed(2));
       const frame = `/assets/sprites/dvt/seat_frame_${1 + Math.floor(Math.random() * 6)}.png`;
       setRecords((prev) => [
         {
@@ -119,30 +143,34 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
       return;
     }
     soundFX.playClick();
-    onAdjustBalance(-betAmount, 'MineSweeper Entry', betAmount);
+    onAdjustBalance(-betAmount, `Bomb Blast ₹${betAmount} Entry`, betAmount);
 
     const mineSet = new Set<number>();
-    while (mineSet.size < MINE_COUNT) {
+    while (mineSet.size < bombCount) {
       mineSet.add(Math.floor(Math.random() * 16));
     }
     setMines(mineSet);
-    setRevealed(new Set());
+    setRevealedOrder([]);
     setExplodedTile(null);
     setStatus('playing');
+    setBottomTab('chart');
   };
 
-  const passCount = revealed.size;
-  const currentMult = multiplierForPass(passCount);
+  const passCount = revealedOrder.length;
+  const currentMult = multiplierForPass(betAmount, passCount);
   const currentPayout = Number((betAmount * currentMult).toFixed(2));
+  const nextMult =
+    passCount < maxSafeTiles ? multiplierForPass(betAmount, passCount + 1) : 3;
 
   const cashOut = (overridePass?: number) => {
     const p = overridePass ?? passCount;
     if (p <= 0) return;
-    const winVal = Number((betAmount * multiplierForPass(p)).toFixed(2));
+    const mult = multiplierForPass(betAmount, p);
+    const winVal = Number((betAmount * mult).toFixed(2));
     soundFX.playWin();
-    onAdjustBalance(winVal, `MineSweeper Cash Out (${p} Pass)`, 0);
+    onAdjustBalance(winVal, `Bomb Blast Cash Out (${p} Open · ${formatMult(mult)})`, 0);
     setStatus('cashed');
-    showToast(`Cashed Out ₹${winVal.toFixed(2)}!`);
+    showToast(`Cashed Out ₹${winVal.toFixed(2)} (${formatMult(mult)})!`);
     setRecords((prev) => [
       {
         id: `me-${Date.now()}`,
@@ -157,41 +185,42 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
   };
 
   const handleTileTap = (idx: number) => {
-    if (status !== 'playing' || revealed.has(idx)) return;
+    if (status !== 'playing' || revealedOrder.includes(idx)) return;
+    setBottomTab('chart');
     if (mines.has(idx)) {
       soundFX.playLoss();
       setExplodedTile(idx);
       setStatus('boom');
-      showToast('BOOM! You hit a mine.');
+      showToast('BOOM! Bomb Blast!');
       return;
     }
     soundFX.playCoin();
-    const next = new Set(revealed);
-    next.add(idx);
-    setRevealed(next);
-    if (next.size === 16 - MINE_COUNT) {
-      cashOut(next.size);
+    const nextOrder = [...revealedOrder, idx];
+    setRevealedOrder(nextOrder);
+    if (nextOrder.length === maxSafeTiles) {
+      cashOut(nextOrder.length);
     }
   };
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0f1714]">
       <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-white flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-emerald-700/60 shadow-2xl">
-        {/* Top Emerald Curved Header (exact screenshot 22-51-12) */}
-        <div className="relative z-20 bg-gradient-to-r from-[#0a5c3a] via-[#10804e] to-[#0a5c3a] px-3 py-2.5 flex items-center justify-between shadow-md">
+        {/* Top Emerald Curved Header */}
+        <div className="relative z-20 shrink-0 bg-gradient-to-r from-[#0a5c3a] via-[#10804e] to-[#0a5c3a] px-3 py-2 flex items-center justify-between shadow-md">
           <button
             type="button"
             onClick={() => {
               soundFX.playClick();
               setMenuOpen(true);
             }}
+            aria-label="Open menu"
             className="w-9 h-9 rounded-full bg-black/20 border border-white/50 flex items-center justify-center text-white active:scale-90 transition cursor-pointer"
           >
             <List className="w-5 h-5" />
           </button>
 
           {/* Dark Green Balance Pill */}
-          <div className="px-6 py-1 rounded-full bg-[#094a22] border border-emerald-400/25 text-[16px] font-bold text-white tabular-nums shadow-inner">
+          <div className="px-6 py-1 rounded-full bg-[#094a22] border border-emerald-400/25 text-[15px] font-bold text-white tabular-nums shadow-inner">
             ₹ {player.balance.toFixed(2)}
           </div>
 
@@ -230,50 +259,68 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
           </div>
         </div>
 
-        {/* 4x4 MineSweeper Board with Centered Sky-Blue Start Button */}
-        <div className="shrink-0 px-3.5 pt-2.5 pb-1.5">
-          <div className="relative grid grid-cols-4 gap-1.5 w-full max-h-[38dvh] aspect-[1.22/1] mx-auto">
+        {/* 4x4 Bomb Blast Board */}
+        <div className="shrink-0 px-3 pt-2 pb-1">
+          <div className="relative grid grid-cols-4 gap-1.5 w-full max-h-[34dvh] aspect-[1.28/1] mx-auto">
             {Array.from({ length: 16 }).map((_, idx) => {
-              const isSafe = revealed.has(idx);
+              const openIdx = revealedOrder.indexOf(idx);
+              const isSafe = openIdx !== -1;
               const isMine = mines.has(idx);
               const showAll = status === 'boom' || status === 'cashed';
               const isExploded = explodedTile === idx;
+              const tileMult = isSafe ? multiplierForPass(betAmount, openIdx + 1) : null;
 
               return (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => handleTileTap(idx)}
-                  className={`relative rounded-[4px] flex flex-col items-center justify-center transition cursor-pointer ${
+                  className={`relative rounded-[6px] flex flex-col items-center justify-center overflow-hidden transition cursor-pointer ${
                     isExploded
-                      ? 'bg-red-600 text-white shadow-inner'
+                      ? 'bg-gradient-to-b from-amber-200 via-orange-200 to-rose-300 border-2 border-red-600 shadow-[inset_0_0_12px_rgba(220,38,38,0.45)]'
                       : isSafe
                       ? 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-inner'
                       : showAll && isMine
-                      ? 'bg-rose-200 text-rose-700 border border-rose-400'
-                      : 'bg-[#a3a3a3] hover:bg-[#969696] active:scale-96'
+                      ? 'bg-rose-100 border border-rose-400'
+                      : 'bg-[#a3a3a3] hover:bg-[#969696] active:scale-96 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
                   }`}
                 >
-                  {isSafe && (
+                  {isSafe && tileMult !== null && (
                     <>
-                      <Sparkles className="w-5 h-5 text-amber-200" />
-                      <span className="text-[10px] font-black text-amber-100">SAFE</span>
+                      <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
+                      <span className="text-[11px] font-black text-white leading-tight tabular-nums drop-shadow">
+                        {formatMult(tileMult)}
+                      </span>
                     </>
                   )}
+
                   {(isExploded || (showAll && isMine)) && (
-                    <Bomb className="w-6 h-6 text-slate-900" />
+                    <div className="relative w-full h-full flex items-center justify-center p-0.5">
+                      <img
+                        src={BOMB_ASSET_PATH}
+                        alt="Bomb"
+                        className={`w-[86%] h-[86%] object-contain mix-blend-multiply ${
+                          isExploded ? 'scale-110 animate-pulse' : 'opacity-90'
+                        }`}
+                      />
+                      {isExploded && (
+                        <span className="absolute bottom-0.5 px-1.5 py-[1px] rounded bg-red-600 text-[8px] font-black text-white tracking-wider uppercase shadow">
+                          BLAST!
+                        </span>
+                      )}
+                    </div>
                   )}
                 </button>
               );
             })}
 
-            {/* Center Glowing Blue Circular Start Button (Idle / After round ends) */}
+            {/* Center Glowing Blue Circular Start / Again Button */}
             {status !== 'playing' && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <button
                   type="button"
                   onClick={startRound}
-                  className="pointer-events-auto w-[86px] h-[86px] rounded-full bg-[#0d7df8] text-white font-black text-[18px] shadow-[0_0_0_10px_rgba(56,152,255,0.35),0_8px_20px_rgba(13,125,248,0.5)] active:scale-92 transition cursor-pointer flex items-center justify-center"
+                  className="pointer-events-auto w-[80px] h-[80px] rounded-full bg-[#0d7df8] text-white font-black text-[17px] shadow-[0_0_0_9px_rgba(56,152,255,0.35),0_8px_20px_rgba(13,125,248,0.5)] active:scale-92 transition cursor-pointer flex items-center justify-center"
                 >
                   {status === 'idle' ? 'Start' : 'Again'}
                 </button>
@@ -281,26 +328,30 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
             )}
           </div>
 
-          {/* Authentic Bold Orange Tagline */}
-          <div className="text-center mt-2.5 px-2">
+          {/* Live Status / Bet Selector */}
+          <div className="text-center mt-2">
             {status === 'playing' ? (
-              <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2">
+              <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-xl px-3 py-1.5">
                 <div className="text-left">
-                  <div className="text-[11px] font-bold text-slate-600">
-                    Pass: <span className="font-black text-emerald-700">{passCount}</span> · Next:{' '}
-                    <span className="font-black text-amber-700">
-                      {multiplierForPass(passCount + 1)}x
-                    </span>
+                  <div className="text-[11px] font-bold text-slate-600 tabular-nums">
+                    Open: <span className="font-black text-emerald-700">{passCount}</span>
+                    {passCount > 0 && (
+                      <span className="ml-1 font-black text-emerald-700">
+                        ({formatMult(currentMult)})
+                      </span>
+                    )}{' '}
+                    · Next:{' '}
+                    <span className="font-black text-amber-700">{formatMult(nextMult)}</span>
                   </div>
-                  <div className="text-[15px] font-black text-emerald-600 tabular-nums">
-                    Bonus: ₹{currentPayout.toFixed(2)}
+                  <div className="text-[14px] font-black text-emerald-600 tabular-nums">
+                    Bonus: ₹{currentPayout.toFixed(2)} ({bombCount} Bomb{bombCount > 1 ? 's' : ''})
                   </div>
                 </div>
                 <button
                   type="button"
                   disabled={passCount === 0}
                   onClick={() => cashOut()}
-                  className={`px-4 py-2 rounded-lg text-xs font-black text-white shadow cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-lg text-xs font-black text-white shadow cursor-pointer shrink-0 ${
                     passCount > 0
                       ? 'bg-emerald-600 hover:bg-emerald-500 active:scale-95'
                       : 'bg-slate-400 cursor-not-allowed'
@@ -311,12 +362,12 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
               </div>
             ) : (
               <>
-                <p className="text-[15px] font-black leading-snug text-[#f2a01d] drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
-                  Check the boxes that you thonk have no mines to get a bonus!
+                <p className="text-[13px] font-black leading-snug text-[#f2a01d]">
+                  Open boxes without hitting a bomb! ({bombCount} Bomb{bombCount > 1 ? 's' : ''} · Max 3x)
                 </p>
-                {/* Compact Bet Selector Row */}
-                <div className="flex items-center justify-center gap-1.5 mt-2">
-                  <span className="text-[11px] font-bold text-slate-500">Bet:</span>
+                {/* Bet Selector Row */}
+                <div className="flex items-center justify-center gap-1 mt-1.5 flex-wrap">
+                  <span className="text-[11px] font-bold text-slate-500 mr-0.5">Bet:</span>
                   {BET_OPTIONS.map((b) => (
                     <button
                       key={b}
@@ -325,13 +376,20 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                         soundFX.playClick();
                         setBetAmount(b);
                       }}
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-black border cursor-pointer tabular-nums ${
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-black border cursor-pointer tabular-nums transition flex items-center gap-1 ${
                         betAmount === b
-                          ? 'bg-[#0d7df8] text-white border-[#0d7df8]'
-                          : 'bg-slate-100 text-slate-600 border-slate-300'
+                          ? 'bg-[#0d7df8] text-white border-[#0d7df8] shadow-sm'
+                          : 'bg-slate-100 text-slate-700 border-slate-300'
                       }`}
                     >
-                      ₹{b}
+                      <span>₹{b}</span>
+                      <span
+                        className={`text-[9px] font-bold ${
+                          betAmount === b ? 'text-amber-200' : 'text-rose-600'
+                        }`}
+                      >
+                        {BOMB_COUNT_BY_BET[b]}💣
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -340,55 +398,171 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
           </div>
         </div>
 
-        {/* MineSweeper Record Section */}
-        <div className="flex-1 min-h-0 flex flex-col px-3 pt-1.5 overflow-hidden">
-          <div className="flex items-center justify-between mb-1.5">
-            <h3 className="text-[16px] font-black text-[#0d9ca8]">MineSweeper Record</h3>
+        {/* Bottom Panel: Payout Multiplier Chart & Records */}
+        <div className="flex-1 min-h-0 flex flex-col px-3 pt-1 pb-1.5 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 mb-1.5 shrink-0">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setBottomTab('chart');
+                }}
+                className={`px-3 py-1 rounded-full text-[12px] font-black cursor-pointer transition ${
+                  bottomTab === 'chart'
+                    ? 'bg-[#0a5c3a] text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                Multiplier Table
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setBottomTab('records');
+                }}
+                className={`px-3 py-1 rounded-full text-[12px] font-black cursor-pointer transition ${
+                  bottomTab === 'records'
+                    ? 'bg-[#0d9ca8] text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                Records
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
-              className="flex items-center text-[13px] font-black text-slate-900 cursor-pointer"
+              className="flex items-center text-[12px] font-black text-slate-800 cursor-pointer"
             >
               more <ChevronRight className="w-4 h-4 -ml-0.5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-[1.35fr_1.5fr_0.5fr_0.95fr] text-[12px] font-semibold text-slate-400 pb-1.5 border-b border-slate-200">
-            <span>Time</span>
-            <span className="pl-3">User</span>
-            <span className="text-center">Pass</span>
-            <span className="text-right">Bonus</span>
-          </div>
-
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-200/80">
-            {records.map((rec) => (
-              <div
-                key={rec.id}
-                className="grid grid-cols-[1.35fr_1.5fr_0.5fr_0.95fr] items-center py-2 text-[12.5px] text-slate-800"
-              >
-                <span className="text-[11.5px] font-medium text-slate-700 tabular-nums whitespace-nowrap">
-                  {rec.time}
-                </span>
-                <div className="flex items-center gap-1 min-w-0 pl-1">
-                  <img
-                    src={rec.avatar}
-                    alt=""
-                    className="w-7 h-7 rounded-full object-contain shrink-0"
-                  />
-                  <span className="truncate font-semibold text-slate-800">{rec.user}</span>
-                </div>
-                <span className="text-center font-bold text-slate-800 tabular-nums">{rec.pass}</span>
-                <span className="text-right font-bold text-slate-900 tabular-nums">
-                  ₹{rec.bonus.toFixed(2)}
-                </span>
+          {bottomTab === 'chart' ? (
+            <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70">
+              <table className="w-full border-collapse text-right text-[11.5px] tabular-nums">
+                <thead className="sticky top-0 z-10 bg-[#0a5c3a] text-white">
+                  <tr>
+                    <th className="py-1.5 px-2 text-center font-black border-b border-emerald-700">
+                      Open
+                    </th>
+                    {BET_OPTIONS.map((b) => (
+                      <th
+                        key={b}
+                        className={`py-1 px-1.5 font-black border-b border-emerald-700 leading-tight ${
+                          betAmount === b ? 'bg-[#f59e0b] text-[#451a03]' : ''
+                        }`}
+                      >
+                        <div>₹{b}</div>
+                        <div
+                          className={`text-[9px] font-bold ${
+                            betAmount === b ? 'text-[#78350f]' : 'text-emerald-200'
+                          }`}
+                        >
+                          {BOMB_COUNT_BY_BET[b]} Bomb{BOMB_COUNT_BY_BET[b] > 1 ? 's' : ''}
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/90">
+                  {OPEN_ROWS.map((openNum) => {
+                    const isCurrentRow = passCount === openNum;
+                    const isNextRow = status === 'playing' && passCount + 1 === openNum;
+                    return (
+                      <tr
+                        key={openNum}
+                        className={
+                          isCurrentRow
+                            ? 'bg-emerald-100 font-black'
+                            : isNextRow
+                            ? 'bg-amber-50'
+                            : 'bg-white'
+                        }
+                      >
+                        <td
+                          className={`py-1 px-2 text-center font-extrabold border-r border-slate-200 ${
+                            isCurrentRow ? 'text-emerald-800' : 'text-slate-700'
+                          }`}
+                        >
+                          {openNum}
+                        </td>
+                        {BET_OPTIONS.map((b) => {
+                          const val = PAYOUT_TABLE[b][openNum - 1];
+                          const isActiveCell = betAmount === b && isCurrentRow;
+                          const isBetCol = betAmount === b;
+                          return (
+                            <td
+                              key={b}
+                              className={`py-1 px-1.5 ${
+                                isActiveCell
+                                  ? 'bg-emerald-600 text-white font-black'
+                                  : isBetCol
+                                  ? 'bg-amber-50/80 text-slate-900 font-bold'
+                                  : 'text-slate-600 font-medium'
+                              }`}
+                            >
+                              {val === undefined ? (
+                                <span className="text-slate-400">—</span>
+                              ) : val === 3 ? (
+                                <strong className={isActiveCell ? 'text-white' : 'text-emerald-700'}>
+                                  3x
+                                </strong>
+                              ) : (
+                                formatMult(val)
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="grid grid-cols-[1.35fr_1.5fr_0.5fr_0.95fr] text-[12px] font-semibold text-slate-400 pb-1.5 border-b border-slate-200 shrink-0">
+                <span>Time</span>
+                <span className="pl-3">User</span>
+                <span className="text-center">Open</span>
+                <span className="text-right">Bonus</span>
               </div>
-            ))}
-          </div>
+
+              <div className="flex-1 overflow-y-auto divide-y divide-slate-200/80">
+                {records.map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="grid grid-cols-[1.35fr_1.5fr_0.5fr_0.95fr] items-center py-2 text-[12.5px] text-slate-800"
+                  >
+                    <span className="text-[11.5px] font-medium text-slate-700 tabular-nums whitespace-nowrap">
+                      {rec.time}
+                    </span>
+                    <div className="flex items-center gap-1 min-w-0 pl-1">
+                      <img
+                        src={rec.avatar}
+                        alt=""
+                        className="w-7 h-7 rounded-full object-contain shrink-0"
+                      />
+                      <span className="truncate font-semibold text-slate-800">{rec.user}</span>
+                    </div>
+                    <span className="text-center font-bold text-slate-800 tabular-nums">{rec.pass}</span>
+                    <span className="text-right font-bold text-slate-900 tabular-nums">
+                      ₹{rec.bonus.toFixed(2)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Toast */}
         {toast && (
-          <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-slate-900/90 text-[11px] font-bold text-amber-200 whitespace-nowrap shadow-xl">
+          <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-slate-900/90 text-[11px] font-bold text-amber-200 whitespace-nowrap shadow-xl">
             {toast}
           </div>
         )}
@@ -404,7 +578,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-white/15 pb-2">
-                <span className="text-xs font-black text-amber-300">MINE SWEEPER</span>
+                <span className="text-xs font-black text-amber-300">BOMB BLAST</span>
                 <button
                   type="button"
                   onClick={() => setMenuOpen(false)}
@@ -453,7 +627,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-black text-[#0d9ca8]">All MineSweeper Winners</span>
+                <span className="text-sm font-black text-[#0d9ca8]">All Bomb Blast Winners</span>
                 <button
                   type="button"
                   onClick={() => setMoreOpen(false)}
@@ -471,7 +645,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                     <span className="text-slate-500 tabular-nums">{rec.time}</span>
                     <span className="font-bold">{rec.user}</span>
                     <span className="font-black text-emerald-700 tabular-nums">
-                      {rec.pass} Pass · ₹{rec.bonus.toFixed(2)}
+                      {rec.pass} Open · ₹{rec.bonus.toFixed(2)}
                     </span>
                   </div>
                 ))}
