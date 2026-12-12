@@ -18,6 +18,11 @@ import {
   pickSeatChip,
 } from '../dragonTiger/dvtData';
 import { PlayerInfoModal, PlayersListModal } from '../dragonTiger/DvtSubModals';
+import {
+  ChipFlightOverlay,
+  useChipFlightController,
+} from '../shared/ChipFlightLayer';
+import { runRafStepSequence } from '../shared/rafUtils';
 
 interface AndarBaharRoomProps {
   player: PlayerState;
@@ -44,16 +49,6 @@ type Suit = '♠' | '♥' | '♦' | '♣';
 interface PlayingCard {
   rank: number; // 1..13
   suit: Suit;
-}
-
-interface TableChip {
-  id: string;
-  zone: AbZone;
-  denom: ChipDenom;
-  xPct: number;
-  yPct: number;
-  rot: number;
-  fromSide: 'bottom' | 'left' | 'right';
 }
 
 interface AbHistoryItem {
@@ -162,7 +157,7 @@ const MiniCard: React.FC<{ card: PlayingCard; highlight?: boolean; size?: 'sm' |
 
   return (
     <div
-      className={`shrink-0 w-[26px] h-[38px] rounded-[3px] bg-white border ${
+      className={`animate-card-slide-in shrink-0 w-[26px] h-[38px] rounded-[3px] bg-white border ${
         highlight
           ? 'border-amber-400 ring-2 ring-amber-300 z-10 scale-105'
           : 'border-slate-300'
@@ -209,7 +204,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
   const [myBets, setMyBets] = useState<Record<AbZone, number>>(createEmptyBets);
   const [lastMyBets, setLastMyBets] = useState<Record<AbZone, number>>(createEmptyBets);
   const [tableBets, setTableBets] = useState<Record<AbZone, number>>(createEmptyBets);
-  const [tableChips, setTableChips] = useState<TableChip[]>([]);
+  const chipFlight = useChipFlightController();
 
   const [toast, setToast] = useState<string | null>(null);
   const [winBannerAmt, setWinBannerAmt] = useState<number | null>(null);
@@ -253,8 +248,25 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
   const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
   const seatBetsRef = useRef<Record<string, Record<AbZone, number>>>({});
   const seatTotalWonRef = useRef<Record<string, number>>({});
-  const dealTimerRef = useRef<number | null>(null);
+  const cancelDealRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(true);
+
+  const playerAvatarRef = useRef<HTMLDivElement | null>(null);
+  const onlineBtnRef = useRef<HTMLButtonElement | null>(null);
+  const jokerAnchorRef = useRef<HTMLDivElement | null>(null);
+  const seatRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const zoneRefs = useRef<Record<AbZone, HTMLButtonElement | null>>({
+    andar: null,
+    bahar: null,
+    r1_5: null,
+    r6_10: null,
+    r11_15: null,
+    r16_25: null,
+    r26_30: null,
+    r31_35: null,
+    r36_40: null,
+    r41p: null,
+  });
 
   useEffect(() => {
     mountedRef.current = true;
@@ -278,20 +290,29 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
     return () => window.clearInterval(t);
   }, []);
 
-  const spawnChip = useCallback(
-    (zone: AbZone, denom: ChipDenom, fromSide: 'bottom' | 'left' | 'right') => {
-      const chip: TableChip = {
-        id: `ab-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        zone,
-        denom,
-        xPct: 16 + Math.random() * 68,
-        yPct: 18 + Math.random() * 64,
-        rot: Math.floor(Math.random() * 44 - 22),
-        fromSide,
-      };
-      setTableChips((prev) => [...prev.slice(-70), chip]);
+  const throwTableChip = useCallback(
+    (
+      zone: AbZone,
+      denom: ChipDenom,
+      fromEl: HTMLElement | null,
+      owner: 'self' | 'seat' | 'online' = 'self',
+      delay = 0
+    ) => {
+      const isMain = zone === 'andar' || zone === 'bahar';
+      chipFlight.throwChip({
+        fromEl,
+        toEl: zoneRefs.current[zone],
+        sprite: CHIP_META[denom]?.sprite,
+        value: denom,
+        size: isMain ? 22 : 18,
+        delay,
+        zoneKey: zone,
+        maxZoneChips: isMain ? 16 : 8,
+        scatter: isMain ? 0.3 : 0.24,
+        owner,
+      });
     },
-    []
+    [chipFlight]
   );
 
   // Run the card dealing sequence
@@ -329,12 +350,24 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
       }
     }
 
-    let step = 0;
-    const stepMs = sequence.length > 22 ? 120 : 190;
+    const stepMs = sequence.length > 22 ? 120 : 185;
+    if (cancelDealRef.current) cancelDealRef.current();
 
-    const dealNext = () => {
-      if (step >= sequence.length) {
-        // Showdown!
+    cancelDealRef.current = runRafStepSequence(
+      sequence.length,
+      (idx) => (idx === 0 ? 320 : stepMs),
+      (idx) => {
+        if (!mountedRef.current) return;
+        const item = sequence[idx];
+        soundFX.playClick();
+        if (item.side === 'andar') {
+          setAndarCards((prev) => [...prev, item.card]);
+        } else {
+          setBaharCards((prev) => [...prev, item.card]);
+        }
+      },
+      () => {
+        if (!mountedRef.current) return;
         const totalDealt = sequence.length;
         const rangeInfo = getRangeForCount(totalDealt);
         setWinnerSide(matchSide);
@@ -356,7 +389,15 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
           },
         ]);
 
-        // Settle all 6 seated players & online players
+        // Sweep losing zone chips smoothly to center joker/dealer & winning chips back to winners
+        const winZones: AbZone[] = [matchSide, rangeInfo.id];
+        chipFlight.sweepChips({
+          excludeZoneKeys: winZones,
+          toEl: jokerAnchorRef.current,
+          duration: 440,
+          maxAnimated: 22,
+        });
+
         const calcAbPayout = (bets?: Record<AbZone, number>): number => {
           if (!bets) return 0;
           let pay = 0;
@@ -368,13 +409,23 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
 
         const nextSeatWins: Record<string, number> = {};
         let anySeatWon = false;
-        seatsRef.current.forEach((seat) => {
+        seatsRef.current.forEach((seat, sIdx) => {
           const winPay = calcAbPayout(seatBetsRef.current[seat.id]);
           if (winPay > 0) {
             seat.balance += winPay;
             seatTotalWonRef.current[seat.id] = (seatTotalWonRef.current[seat.id] ?? 0) + winPay;
             nextSeatWins[seat.id] = winPay;
             anySeatWon = true;
+            chipFlight.throwChip({
+              fromEl: zoneRefs.current[matchSide],
+              toEl: seatRefs.current[seat.id] ?? null,
+              value: winPay >= 500 ? 500 : winPay >= 100 ? 100 : 20,
+              size: 20,
+              delay: 140 + sIdx * 35,
+              persist: false,
+              fadeOutOnLand: true,
+              duration: 460,
+            });
           }
         });
         if (anySeatWon) {
@@ -402,9 +453,9 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
           setOtherWinFloat(totalOtherWin);
         }
 
-        // Settle human player bets
         const bets = myBetsRef.current;
         const totalWagered = Object.values(bets).reduce((a, b) => a + b, 0);
+        let playerWon = false;
         if (totalWagered > 0) {
           setLastMyBets({ ...bets });
           let payout = 0;
@@ -413,28 +464,40 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
           if (bets[rangeInfo.id] > 0) payout += bets[rangeInfo.id] * rangeInfo.mult;
 
           if (payout > 0) {
+            playerWon = true;
             const rounded = Number(payout.toFixed(2));
             setWinBannerAmt(rounded);
             onAdjustBalance(rounded, `Andar & Bahar Win (${matchSide.toUpperCase()})`, 0);
+            chipFlight.throwBurst(
+              rounded,
+              {
+                fromEl: zoneRefs.current[bets[matchSide] > 0 ? matchSide : rangeInfo.id],
+                toEl: playerAvatarRef.current,
+                size: 22,
+                persist: false,
+                fadeOutOnLand: true,
+                duration: 480,
+                scatter: 0.08,
+              },
+              4,
+              45
+            );
             window.setTimeout(() => setWinBannerAmt(null), 2800);
           }
         }
-        return;
-      }
 
-      const item = sequence[step];
-      soundFX.playClick();
-      if (item.side === 'andar') {
-        setAndarCards((prev) => [...prev, item.card]);
-      } else {
-        setBaharCards((prev) => [...prev, item.card]);
+        window.setTimeout(() => {
+          if (!mountedRef.current) return;
+          chipFlight.sweepChips({
+            zoneKeys: winZones,
+            toEl: playerWon ? playerAvatarRef.current : onlineBtnRef.current,
+            duration: 460,
+            maxAnimated: 20,
+          });
+        }, 280);
       }
-      step += 1;
-      dealTimerRef.current = window.setTimeout(dealNext, stepMs);
-    };
-
-    dealTimerRef.current = window.setTimeout(dealNext, 350);
-  }, [onAdjustBalance]);
+    );
+  }, [chipFlight, onAdjustBalance]);
 
   // Main round loop timer
   useEffect(() => {
@@ -456,7 +519,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
             setWinningSideBet(null);
             setMyBets(createEmptyBets());
             setTableBets(createEmptyBets());
-            setTableChips([]);
+            chipFlight.clearAll();
             seatBetsRef.current = {};
             setSeatWinFloats({});
             setOtherWinFloat(null);
@@ -524,12 +587,12 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [phase, startDealing, showToast]);
+  }, [chipFlight, phase, startDealing, showToast]);
 
-  // Cleanup deal timeout on unmount
+  // Cleanup deal rAF on unmount
   useEffect(() => {
     return () => {
-      if (dealTimerRef.current) window.clearTimeout(dealTimerRef.current);
+      if (cancelDealRef.current) cancelDealRef.current();
     };
   }, []);
 
@@ -598,7 +661,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
               }
               seatBetsRef.current[seat.id][z] += d;
               delta[z] += d;
-              spawnChip(z, d, seat.side === 'left' ? 'left' : 'right');
+              throwTableChip(z, d, seatRefs.current[seat.id] ?? null, 'seat', i * 75);
               continue;
             }
           }
@@ -620,7 +683,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
               }
               seatBetsRef.current[op.id][z] += d;
               delta[z] += d;
-              spawnChip(z, d, 'bottom');
+              throwTableChip(z, d, onlineBtnRef.current, 'online', i * 75);
               continue;
             }
           }
@@ -633,7 +696,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
         }
         seatBetsRef.current.other[z] += d;
         delta[z] += d;
-        spawnChip(z, d, Math.random() > 0.5 ? 'left' : 'right');
+        throwTableChip(z, d, onlineBtnRef.current, 'online', i * 75);
       }
 
       if (seatsChanged) {
@@ -657,7 +720,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
       });
     }, 450);
     return () => window.clearInterval(t);
-  }, [phase, spawnChip]);
+  }, [phase, throwTableChip]);
 
   const placeBet = (zone: AbZone) => {
     if (phase !== 'betting') {
@@ -673,7 +736,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
     onAdjustBalance(-selectedChip, `Andar & Bahar Bet (${zone})`, selectedChip);
     setMyBets((prev) => ({ ...prev, [zone]: prev[zone] + selectedChip }));
     setTableBets((prev) => ({ ...prev, [zone]: prev[zone] + selectedChip }));
-    spawnChip(zone, selectedChip, 'bottom');
+    throwTableChip(zone, selectedChip, playerAvatarRef.current, 'self', 0);
   };
 
   const handleRebet = () => {
@@ -690,13 +753,17 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
     }
     soundFX.playChip();
     onAdjustBalance(-total, 'Andar & Bahar Rebet', total);
+    let stagger = 0;
+    (Object.keys(lastMyBets) as AbZone[]).forEach((k) => {
+      if (lastMyBets[k] > 0) {
+        throwTableChip(k, selectedChip, playerAvatarRef.current, 'self', stagger);
+        stagger += 55;
+      }
+    });
     setMyBets((prev) => {
       const next = { ...prev };
       (Object.keys(lastMyBets) as AbZone[]).forEach((k) => {
-        if (lastMyBets[k] > 0) {
-          next[k] += lastMyBets[k];
-          spawnChip(k, selectedChip, 'bottom');
-        }
+        if (lastMyBets[k] > 0) next[k] += lastMyBets[k];
       });
       return next;
     });
@@ -728,24 +795,6 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
 
   const totalDealtCards = andarCards.length + baharCards.length;
   const ticker = TICKER_MESSAGES[tickerIdx];
-
-  const renderZoneChips = (zone: AbZone) =>
-    tableChips
-      .filter((c) => c.zone === zone)
-      .slice(-14)
-      .map((c) => (
-        <img
-          key={c.id}
-          src={CHIP_META[c.denom].sprite}
-          alt=""
-          className="animate-table-chip-enter pointer-events-none absolute z-40 w-6 h-6 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)] transition-all duration-300"
-          style={{
-            left: `${c.xPct}%`,
-            top: `${c.yPct}%`,
-            transform: `translate(-50%, -50%) rotate(${c.rot}deg)`,
-          }}
-        />
-      ));
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0c0d14]">
@@ -948,6 +997,9 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
             <div className="grid grid-cols-[1fr_68px_1fr] items-stretch border-b border-emerald-300/30 min-h-[clamp(62px,10.5dvh,82px)]">
               {/* ANDAR Box */}
               <button
+                ref={(el) => {
+                  zoneRefs.current.andar = el;
+                }}
                 type="button"
                 onClick={() => placeBet('andar')}
                 className={`relative bg-gradient-to-b from-[#1868ad] to-[#13558f] flex flex-col items-center justify-center p-1 cursor-pointer active:brightness-110 transition overflow-visible ${
@@ -962,11 +1014,13 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
                     {myBets.andar > 0 && <span className="text-amber-300">/{myBets.andar}</span>}
                   </span>
                 )}
-                {renderZoneChips('andar')}
               </button>
 
               {/* Center Joker Card */}
-              <div className="relative bg-[#146e42] flex flex-col items-center justify-center py-1">
+              <div
+                ref={jokerAnchorRef}
+                className="relative bg-[#146e42] flex flex-col items-center justify-center py-1"
+              >
                 <MiniCard card={jokerCard} size="lg" />
                 {totalDealtCards > 0 && (
                   <span className="absolute bottom-1 px-2 py-0.2 rounded-full bg-black/80 text-[10px] font-black text-amber-300 tabular-nums">
@@ -977,6 +1031,9 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
 
               {/* BAHAR Box */}
               <button
+                ref={(el) => {
+                  zoneRefs.current.bahar = el;
+                }}
                 type="button"
                 onClick={() => placeBet('bahar')}
                 className={`relative bg-gradient-to-b from-[#8f211c] to-[#6e1713] flex flex-col items-center justify-center p-1 cursor-pointer active:brightness-110 transition overflow-visible ${
@@ -991,7 +1048,6 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
                     {myBets.bahar > 0 && <span className="text-amber-300">/{myBets.bahar}</span>}
                   </span>
                 )}
-                {renderZoneChips('bahar')}
               </button>
             </div>
 
@@ -1018,6 +1074,9 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
                 return (
                   <button
                     key={sb.id}
+                    ref={(el) => {
+                      zoneRefs.current[sb.id] = el;
+                    }}
                     type="button"
                     onClick={() => placeBet(sb.id)}
                     className={`relative flex flex-col items-center justify-center px-2 py-1 cursor-pointer active:bg-emerald-400/20 transition overflow-visible ${
@@ -1040,7 +1099,6 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
                     <div className="text-[12.5px] font-extrabold text-emerald-100/85 tracking-tight leading-none">
                       {sb.label} <span className="text-emerald-200/95">x{sb.mult}</span>
                     </div>
-                    {renderZoneChips(sb.id)}
                   </button>
                 );
               })}
@@ -1070,6 +1128,9 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
             return (
               <button
                 key={seat.id}
+                ref={(el) => {
+                  seatRefs.current[seat.id] = el;
+                }}
                 type="button"
                 onClick={() => {
                   soundFX.playClick();
@@ -1149,7 +1210,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
           </div>
 
           {/* Center Player Avatar & Balance */}
-          <div className="flex flex-col items-center -mt-3">
+          <div ref={playerAvatarRef} className="flex flex-col items-center -mt-3">
             <div className="relative w-14 h-14 rounded-full p-[2px] bg-gradient-to-b from-slate-200 to-slate-500 shadow-lg">
               <img
                 src="/assets/sprites/avatar.png"
@@ -1167,6 +1228,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
 
           <div className="flex items-center gap-2">
             <button
+              ref={onlineBtnRef}
               type="button"
               onClick={() => {
                 soundFX.playClick();
@@ -1203,6 +1265,9 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
             </button>
           </div>
         </div>
+
+        {/* GPU-accelerated requestAnimationFrame Chip Flight Layer */}
+        <ChipFlightOverlay controller={chipFlight} className="z-[36]" />
 
         {/* Bottom Chip Tray + REBET */}
         <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#2f3242] to-[#1a1c28] border-t border-slate-500/40 px-2.5 py-1.5 flex items-center justify-between gap-1">

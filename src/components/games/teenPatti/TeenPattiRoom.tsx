@@ -12,6 +12,10 @@ import {
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
 import { TICKER_MESSAGES } from '../dragonTiger/dvtData';
+import {
+  ChipFlightOverlay,
+  useChipFlightController,
+} from '../shared/ChipFlightLayer';
 
 interface TeenPattiRoomProps {
   player: PlayerState;
@@ -149,7 +153,7 @@ const FaceCard: React.FC<{ card: Card; large?: boolean; dimmed?: boolean }> = ({
   const isRed = card.suit === '♥' || card.suit === '♦';
   return (
     <div
-      className={`${
+      className={`animate-card-reveal-pop ${
         large ? 'w-[48px] h-[68px]' : 'w-[34px] h-[48px]'
       } rounded-[4px] border border-slate-400 shadow-md flex flex-col justify-between p-1 select-none -ml-3 first:ml-0 ${
         dimmed ? 'bg-slate-300/90' : 'bg-white'
@@ -220,6 +224,31 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
   isPracticeRef.current = isPractice;
   const bootRef = useRef(bootAmt);
   bootRef.current = bootAmt;
+
+  const chipFlight = useChipFlightController();
+  const humanAvatarRef = useRef<HTMLDivElement | null>(null);
+  const potAnchorRef = useRef<HTMLDivElement | null>(null);
+  const dealerAnchorRef = useRef<HTMLDivElement | null>(null);
+  const opponentRefs = useRef<Record<number, HTMLDivElement | null>>({});
+
+  const throwPotCoins = useCallback(
+    (fromEl: HTMLElement | null, count = 1, baseDelay = 0) => {
+      for (let i = 0; i < count; i++) {
+        chipFlight.throwChip({
+          fromEl,
+          toEl: potAnchorRef.current,
+          sprite: '/assets/sprites/teenpatti/gold_coin.png',
+          size: 26,
+          delay: baseDelay + i * 55,
+          duration: 380,
+          persist: false,
+          fadeOutOnLand: true,
+          scatter: 0.24,
+        });
+      }
+    },
+    [chipFlight]
+  );
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -317,13 +346,21 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
       setDealerIdx((d) => (d + 1) % 4);
       soundFX.playCoin();
 
+      // Smoothly toss boot coins from every active seat into the center pot
+      window.setTimeout(() => {
+        [0, 1, 3].forEach((seatId, idx) => {
+          throwPotCoins(opponentRefs.current[seatId] ?? null, 1, idx * 65);
+        });
+        throwPotCoins(humanAvatarRef.current, 1, 200);
+      }, 120);
+
       window.setTimeout(() => {
         setTablePhase('playing');
         setTurnIdx(4); // Human starts first for snappy interactive feel!
         setTurnTimer(10);
       }, 1500);
     },
-    [onAdjustBalance, player.playerName, variant]
+    [onAdjustBalance, player.playerName, throwPotCoins, variant]
   );
 
   const joinTable = (boot: number, entry: number, practiceMode: boolean) => {
@@ -361,6 +398,24 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
       setWinPayout(netPot);
       soundFX.playWin();
 
+      // Sweep golden pot coins smoothly from center pot to the winning player
+      const winnerTarget = bestSeat.isHuman
+        ? humanAvatarRef.current
+        : opponentRefs.current[bestSeat.id] ?? null;
+      for (let i = 0; i < 6; i++) {
+        chipFlight.throwChip({
+          fromEl: potAnchorRef.current,
+          toEl: winnerTarget,
+          sprite: '/assets/sprites/teenpatti/gold_coin.png',
+          size: 26,
+          delay: 140 + i * 55,
+          duration: 460,
+          persist: false,
+          fadeOutOnLand: true,
+          scatter: 0.1,
+        });
+      }
+
       setSeats((prev) =>
         prev.map((s) =>
           s.id === bestSeat.id ? { ...s, chips: Number((s.chips + netPot).toFixed(2)) } : s
@@ -392,7 +447,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         });
       }, 4200);
     },
-    [jokerRank, onAdjustBalance, player.balance, practiceBank, startNewHand]
+    [chipFlight, jokerRank, onAdjustBalance, player.balance, practiceBank, startNewHand]
   );
 
   const advanceTurn = useCallback(
@@ -447,6 +502,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         const isNowSeen = bot.seen || shouldSee;
         const pay = isNowSeen ? stakeRef.current * 2 : stakeRef.current;
         soundFX.playChip();
+        throwPotCoins(opponentRefs.current[bot.id] ?? null, isNowSeen ? 2 : 1, 0);
         const nextPot = potRef.current + pay;
         setPot(nextPot);
         const nextSeats = currSeats.map((s) =>
@@ -474,7 +530,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(timerInt);
-  }, [advanceTurn, jokerRank, resolveShowdown, roundsPlayed, stage, tablePhase, turnIdx]);
+  }, [advanceTurn, jokerRank, resolveShowdown, roundsPlayed, stage, tablePhase, throwPotCoins, turnIdx]);
 
   const humanSeat = seats[4];
   const isMyTurn = tablePhase === 'playing' && turnIdx === 4 && humanSeat && !humanSeat.packed;
@@ -505,6 +561,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
       return;
     }
     soundFX.playChip();
+    throwPotCoins(humanAvatarRef.current, doubleStake ? 2 : 1, 0);
     if (doubleStake) setCurrentStake((s) => s * 2);
     if (isPractice) {
       setPracticeBank((b) => Math.max(0, b - cost));
@@ -530,6 +587,8 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
       if (isPractice) setPracticeBank((b) => Math.max(0, b - cost));
       else onAdjustBalance(-cost, 'Teen Patti Show', cost);
     }
+    soundFX.playChip();
+    throwPotCoins(humanAvatarRef.current, 2, 0);
     const nextPot = pot + cost;
     setPot(nextPot);
     resolveShowdown(seats, nextPot);
@@ -538,6 +597,19 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
   const handleTipDealer = () => {
     soundFX.playCoin();
     setTipAnim(true);
+    for (let i = 0; i < 3; i++) {
+      chipFlight.throwChip({
+        fromEl: humanAvatarRef.current,
+        toEl: dealerAnchorRef.current,
+        sprite: '/assets/sprites/teenpatti/gold_coin.png',
+        size: 24,
+        delay: i * 70,
+        duration: 460,
+        persist: false,
+        fadeOutOnLand: true,
+        scatter: 0.14,
+      });
+    }
     showToast('Thank you for tipping the Dealer! ♥');
     window.setTimeout(() => setTipAnim(false), 1600);
   };
@@ -749,7 +821,10 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         </div>
 
         {/* Female Dealer + TIP Heart Button */}
-        <div className="relative z-20 shrink-0 flex items-end justify-center -mb-5 pt-0.5">
+        <div
+          ref={dealerAnchorRef}
+          className="relative z-20 shrink-0 flex items-end justify-center -mb-5 pt-0.5"
+        >
           <img
             src="/assets/sprites/teenpatti/dealer.png"
             alt="Dealer"
@@ -803,7 +878,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
             <span className="font-arcade text-[28px] text-[#6d0408]/80 tracking-widest mb-1">
               TEEN PATTI
             </span>
-            <div className="relative w-28 h-20 flex items-center justify-center">
+            <div ref={potAnchorRef} className="relative w-28 h-20 flex items-center justify-center">
               <img
                 src="/assets/sprites/teenpatti/gold_coin.png"
                 alt=""
@@ -821,17 +896,6 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
               />
             </div>
           </div>
-
-          {/* Each pot change shows a visible coin landing at the center of the table. */}
-          {pot > 0 && (
-            <div key={pot} className="pointer-events-none absolute top-1/2 left-1/2 z-40 -translate-x-1/2 -translate-y-1/2">
-              <img
-                src="/assets/sprites/teenpatti/gold_coin.png"
-                alt=""
-                className="w-9 h-9 object-contain animate-pot-coin"
-              />
-            </div>
-          )}
 
           {/* Boot Collection Banner */}
           {tablePhase === 'boot' && (
@@ -874,7 +938,12 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                 } items-center gap-1.5`}
               >
                 {/* Avatar + Balance */}
-                <div className="relative flex flex-col items-center">
+                <div
+                  ref={(el) => {
+                    opponentRefs.current[seat.id] = el;
+                  }}
+                  className="relative flex flex-col items-center"
+                >
                   {dealerIdx === seat.id && (
                     <span className="absolute -top-1 -right-1 z-20 w-5 h-5 rounded-full bg-slate-200 border border-slate-700 text-[10px] font-black text-slate-900 flex items-center justify-center shadow">
                       D
@@ -951,7 +1020,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         {/* Bottom Human Seat + Cards + Action Bar */}
         <div className="relative z-20 shrink-0 px-3 pt-0.5 pb-2 flex flex-col items-center">
           {/* Human Avatar + PACKET bubble */}
-          <div className="relative flex flex-col items-center">
+          <div ref={humanAvatarRef} className="relative flex flex-col items-center">
             {humanSeat?.packed && (
               <span className="absolute -left-16 top-2 px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-[10px] font-bold text-slate-200">
                 PACKET
@@ -1089,6 +1158,9 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
             </button>
           </div>
         </div>
+
+        {/* GPU-accelerated requestAnimationFrame Chip/Coin Flight Layer */}
+        <ChipFlightOverlay controller={chipFlight} className="z-[36]" />
 
         {/* Toast */}
         {toast && (

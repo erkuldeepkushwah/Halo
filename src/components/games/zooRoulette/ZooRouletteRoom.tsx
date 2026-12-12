@@ -22,6 +22,8 @@ import {
   pickCrowdChip,
   pickSeatChip,
 } from '../dragonTiger/dvtData';
+import { ChipFlightOverlay, useChipFlightController } from '../shared/ChipFlightLayer';
+import { runRafStepSequence } from '../shared/rafUtils';
 
 type ZooOutcomeId =
   | 'pigeon'
@@ -154,39 +156,6 @@ function createInitialZooPools(): Record<ZooBetId, number> {
     lion: 13947,
     rabbit: 33614,
   };
-}
-
-interface PlacedZooChip {
-  id: string;
-  betId: ZooBetId;
-  value: number;
-  x: number;
-  y: number;
-  fromX: number;
-  fromY: number;
-}
-
-function createInitialZooChips(): PlacedZooChip[] {
-  const keys: ZooBetId[] = [
-    'bird', 'shark', 'beast', 'pigeon', 'peacock', 'panda', 'monkey', 'swallow', 'eagle', 'lion', 'rabbit',
-  ];
-  const vals = [1, 5, 10, 20, 50, 100, 500];
-  const out: PlacedZooChip[] = [];
-  keys.forEach((betId, i) => {
-    const cnt = betId === 'bird' || betId === 'beast' ? 4 : 2;
-    for (let k = 0; k < cnt; k += 1) {
-      out.push({
-        id: `iz-${betId}-${k}`,
-        betId,
-        value: vals[(i + k * 2) % vals.length],
-        x: 24 + Math.random() * 52,
-        y: 32 + Math.random() * 44,
-        fromX: 0,
-        fromY: 0,
-      });
-    }
-  });
-  return out;
 }
 
 function pickWeightedZooSlot(): number {
@@ -414,7 +383,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
   const [myBets, setMyBets] = useState<Record<ZooBetId, number>>(EMPTY_ZOO_BETS);
   const [lastRoundBets, setLastRoundBets] = useState<Record<ZooBetId, number>>(EMPTY_ZOO_BETS);
   const [tablePools, setTablePools] = useState<Record<ZooBetId, number>>(createInitialZooPools);
-  const [boardChips, setBoardChips] = useState<PlacedZooChip[]>(createInitialZooChips);
 
   const [roomToast, setRoomToast] = useState<string | null>(null);
   const [activeEmote, setActiveEmote] = useState<string | null>(null);
@@ -456,21 +424,63 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
   const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
   const seatBetsRef = useRef<Record<string, Record<ZooBetId, number>>>({});
   const seatTotalWonRef = useRef<Record<string, number>>({});
+  const chipFlight = useChipFlightController();
   const onlinePlayersBtnRef = useRef<HTMLButtonElement | null>(null);
+  const playerBalanceRef = useRef<HTMLDivElement | null>(null);
+  const arenaCenterRef = useRef<HTMLDivElement | null>(null);
+  const seatRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const zoneRefs = useRef<Record<ZooBetId, HTMLButtonElement | null>>({
+    bird: null,
+    shark: null,
+    beast: null,
+    pigeon: null,
+    peacock: null,
+    panda: null,
+    monkey: null,
+    swallow: null,
+    eagle: null,
+    lion: null,
+    rabbit: null,
+  });
   const onAdjustRef = useRef(onAdjustBalance);
   onAdjustRef.current = onAdjustBalance;
   const spinTimerRef = useRef<number | null>(null);
+  const cancelSpinRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
     const t = window.setTimeout(() => setShowStartBanner(false), 1600);
+    const rafId = requestAnimationFrame(() => {
+      if (!mountedRef.current) return;
+      const seedKeys: ZooBetId[] = ['bird', 'beast', 'pigeon', 'panda', 'swallow', 'lion', 'shark'];
+      const vals = [1, 5, 10, 20, 50, 100];
+      seedKeys.forEach((betId, i) => {
+        chipFlight.throwChip({
+          fromEl: onlinePlayersBtnRef.current,
+          fromFallback: { x: 0.78, y: 0.85 },
+          toEl: zoneRefs.current[betId],
+          value: vals[i % vals.length],
+          size: 18,
+          scatter: 0.26,
+          duration: 240,
+          delay: i * 40,
+          zoneKey: betId,
+          maxZoneChips: 10,
+          owner: 'online',
+        });
+      });
+    });
     return () => {
       mountedRef.current = false;
+      cancelAnimationFrame(rafId);
+      cancelSpinRef.current?.();
+      cancelSpinRef.current = null;
       window.clearTimeout(t);
       if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
+      chipFlight.clearAll();
     };
-  }, []);
+  }, [chipFlight]);
 
   const flashToast = useCallback((msg: string) => {
     setRoomToast(msg);
@@ -487,7 +497,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
     const iv = window.setInterval(() => {
       if (phaseRef.current !== 'betting' || timerRef.current <= 1) return;
 
-      const batch: PlacedZooChip[] = [];
       const delta = EMPTY_ZOO_BETS();
       let seatsChanged = false;
       let onlineChanged = false;
@@ -532,15 +541,18 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               seatBetsRef.current[seat.id][betId] += val;
               delta[betId] += val;
               const idx = seatsRef.current.findIndex((s) => s.id === seat.id);
-              const rowIdx = seat.side === 'left' ? idx : idx - 3;
-              batch.push({
-                id: `zc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
-                betId,
+              chipFlight.throwChip({
+                fromEl: seatRefs.current[seat.id],
+                fromFallback: { x: seat.side === 'left' ? 0.08 : 0.92, y: 0.3 },
+                toEl: zoneRefs.current[betId],
                 value: val,
-                x: 20 + Math.random() * 60,
-                y: 26 + Math.random() * 48,
-                fromX: seat.side === 'left' ? -125 : 125,
-                fromY: -95 + Math.max(0, rowIdx) * 80,
+                size: 18,
+                scatter: 0.26,
+                delay: k * 55,
+                zoneKey: betId,
+                maxZoneChips: 10,
+                owner: 'seat',
+                seatIndex: idx,
               });
               continue;
             }
@@ -563,14 +575,17 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               }
               seatBetsRef.current[op.id][betId] += val;
               delta[betId] += val;
-              batch.push({
-                id: `zc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
-                betId,
+              chipFlight.throwChip({
+                fromEl: onlinePlayersBtnRef.current,
+                fromFallback: { x: 0.78, y: 0.85 },
+                toEl: zoneRefs.current[betId],
                 value: val,
-                x: 20 + Math.random() * 60,
-                y: 26 + Math.random() * 48,
-                fromX: 85,
-                fromY: 145,
+                size: 18,
+                scatter: 0.26,
+                delay: k * 55,
+                zoneKey: betId,
+                maxZoneChips: 10,
+                owner: 'online',
               });
               continue;
             }
@@ -584,14 +599,17 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         }
         seatBetsRef.current.other[betId] += val;
         delta[betId] += val;
-        batch.push({
-          id: `zc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
-          betId,
+        chipFlight.throwChip({
+          fromEl: onlinePlayersBtnRef.current,
+          fromFallback: { x: 0.78, y: 0.85 },
+          toEl: zoneRefs.current[betId],
           value: val,
-          x: 20 + Math.random() * 60,
-          y: 26 + Math.random() * 48,
-          fromX: 85,
-          fromY: 145,
+          size: 18,
+          scatter: 0.26,
+          delay: k * 55,
+          zoneKey: betId,
+          maxZoneChips: 10,
+          owner: 'online',
         });
       }
 
@@ -614,35 +632,38 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         });
         return next;
       });
-      setBoardChips((prev) => [...prev.slice(-68), ...batch]);
-    }, 420);
+    }, 520);
     return () => window.clearInterval(iv);
-  }, [phase]);
+  }, [phase, chipFlight]);
 
   const runZooSpin = useCallback(() => {
     const targetSlot = pickWeightedZooSlot();
     const startSlot = activeSlotRef.current;
     const dist = (targetSlot - startSlot + 28) % 28;
     const totalSteps = 56 + (dist === 0 ? 28 : dist);
-    let step = 0;
     let cur = startSlot;
 
-    const advance = () => {
-      if (!mountedRef.current) return;
-      step += 1;
-      cur = (cur + 1) % 28;
-      setActiveSlot(cur);
-      setTrailSlots([cur, (cur + 27) % 28, (cur + 26) % 28, (cur + 25) % 28]);
-
-      if (step % 2 === 0 || step > totalSteps - 10) soundFX.playClick();
-
-      if (step < totalSteps) {
-        const rem = totalSteps - step;
+    cancelSpinRef.current?.();
+    cancelSpinRef.current = runRafStepSequence(
+      totalSteps,
+      (stepIdx) => {
+        if (stepIdx === 0) return 80;
+        const rem = totalSteps - stepIdx;
         let delay = 48;
         if (rem <= 16) delay = 68 + (16 - rem) * 13;
         if (rem <= 6) delay = 185 + (6 - rem) * 32;
-        spinTimerRef.current = window.setTimeout(advance, delay);
-      } else {
+        return delay;
+      },
+      (stepIdx) => {
+        if (!mountedRef.current) return;
+        cur = (cur + 1) % 28;
+        setActiveSlot(cur);
+        setTrailSlots([cur, (cur + 27) % 28, (cur + 26) % 28, (cur + 25) % 28]);
+        const step = stepIdx + 1;
+        if (step % 2 === 0 || step > totalSteps - 10) soundFX.playClick();
+      },
+      () => {
+        if (!mountedRef.current) return;
         const winId = ZOO_TRACK_28[targetSlot].outcome;
         const winDef = ZOO_OUTCOMES[winId];
         setTrailSlots([targetSlot]);
@@ -674,6 +695,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
 
         // Settle all 6 seated players
         const nextSeatWins: Record<string, number> = {};
+        const winningSeatIds: string[] = [];
         let anySeatWon = false;
         seatsRef.current.forEach((seat) => {
           const winPay = calcZooPayout(seatBetsRef.current[seat.id]);
@@ -681,6 +703,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             seat.balance += winPay;
             seatTotalWonRef.current[seat.id] = (seatTotalWonRef.current[seat.id] ?? 0) + winPay;
             nextSeatWins[seat.id] = winPay;
+            winningSeatIds.push(seat.id);
             anySeatWon = true;
           }
         });
@@ -724,11 +747,95 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         }
         if (totalStaked > 0) setLastRoundBets({ ...bets });
 
+        // Determine winning bet zones for smooth settlement sweeps
+        const allZones: ZooBetId[] = [
+          'bird', 'shark', 'beast', 'pigeon', 'peacock', 'panda',
+          'monkey', 'swallow', 'eagle', 'lion', 'rabbit',
+        ];
+        let winningZones: ZooBetId[] = [];
+        if (winId === 'winmore') {
+          winningZones = allZones;
+        } else if (winId === 'takeall') {
+          winningZones = [];
+        } else if (winId === 'shark' || winId === 'goldshark') {
+          winningZones = ['shark'];
+        } else {
+          winningZones = [winId as ZooBetId];
+          if (winDef.group === 'bird') winningZones.push('bird');
+          if (winDef.group === 'beast') winningZones.push('beast');
+        }
+
+        chipFlight.sweepChips({
+          excludeZoneKeys: winningZones,
+          toEl: arenaCenterRef.current,
+          toFallback: { x: 0.5, y: 0.34 },
+          duration: 420,
+        });
+
+        window.setTimeout(() => {
+          if (!mountedRef.current) return;
+          if (winningZones.length === 0) return;
+          const primaryZone = winningZones[0];
+          if (payout > 0) {
+            chipFlight.sweepChips({
+              zoneKeys: winningZones,
+              toEl: playerBalanceRef.current,
+              toFallback: { x: 0.5, y: 0.86 },
+              duration: 480,
+            });
+            chipFlight.throwBurst(
+              payout,
+              {
+                fromEl: zoneRefs.current[primaryZone],
+                toEl: playerBalanceRef.current,
+                toFallback: { x: 0.5, y: 0.86 },
+                size: 20,
+                persist: false,
+                fadeOutOnLand: true,
+                owner: 'self',
+              },
+              5,
+              55
+            );
+          } else if (winningSeatIds.length > 0) {
+            chipFlight.sweepChips({
+              zoneKeys: winningZones,
+              toEl: seatRefs.current[winningSeatIds[0]],
+              duration: 460,
+            });
+          } else if (totalOtherWin > 0) {
+            chipFlight.sweepChips({
+              zoneKeys: winningZones,
+              toEl: onlinePlayersBtnRef.current,
+              duration: 460,
+            });
+          } else {
+            chipFlight.sweepChips({
+              zoneKeys: winningZones,
+              toEl: arenaCenterRef.current,
+              duration: 420,
+            });
+          }
+
+          winningSeatIds.slice(0, 3).forEach((sid, idx) => {
+            chipFlight.throwChip({
+              fromEl: zoneRefs.current[primaryZone],
+              toEl: seatRefs.current[sid],
+              value: 100,
+              size: 18,
+              delay: idx * 70,
+              persist: false,
+              fadeOutOnLand: true,
+              owner: 'seat',
+            });
+          });
+        }, 320);
+
         spinTimerRef.current = window.setTimeout(() => {
           if (!mountedRef.current) return;
           setShowVictory(false);
           setWinnerOutcome(null);
-          setBoardChips([]);
+          chipFlight.clearAll();
           setTablePools(EMPTY_ZOO_BETS());
           setMyBets(EMPTY_ZOO_BETS());
           seatBetsRef.current = {};
@@ -800,10 +907,8 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
           }, 1500);
         }, 3200);
       }
-    };
-
-    spinTimerRef.current = window.setTimeout(advance, 80);
-  }, [flashToast]);
+    );
+  }, [flashToast, chipFlight]);
 
   useEffect(() => {
     if (phase !== 'betting') return;
@@ -833,18 +938,17 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
     onAdjustBalance(-selectedChip, `Zoo Roulette (${betId.toUpperCase()})`, selectedChip);
     setMyBets((prev) => ({ ...prev, [betId]: prev[betId] + selectedChip }));
     setTablePools((prev) => ({ ...prev, [betId]: prev[betId] + selectedChip }));
-    setBoardChips((prev) => [
-      ...prev.slice(-72),
-      {
-        id: `me-zoo-${Date.now()}-${Math.random()}`,
-        betId,
-        value: selectedChip,
-        x: 24 + Math.random() * 52,
-        y: 28 + Math.random() * 44,
-        fromX: 0,
-        fromY: 135,
-      },
-    ]);
+    chipFlight.throwChip({
+      fromEl: playerBalanceRef.current,
+      fromFallback: { x: 0.5, y: 0.86 },
+      toEl: zoneRefs.current[betId],
+      value: selectedChip,
+      size: 20,
+      scatter: 0.24,
+      zoneKey: betId,
+      maxZoneChips: 12,
+      owner: 'self',
+    });
   };
 
   const handleRebet = () => {
@@ -878,6 +982,25 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         next[k] += lastRoundBets[k];
       });
       return next;
+    });
+    (Object.keys(lastRoundBets) as ZooBetId[]).forEach((k, zIdx) => {
+      if (lastRoundBets[k] > 0) {
+        chipFlight.throwBurst(
+          lastRoundBets[k],
+          {
+            fromEl: playerBalanceRef.current,
+            fromFallback: { x: 0.5, y: 0.86 },
+            toEl: zoneRefs.current[k],
+            size: 20,
+            scatter: 0.24,
+            zoneKey: k,
+            maxZoneChips: 12,
+            owner: 'self',
+          },
+          3,
+          55 + zIdx * 8
+        );
+      }
     });
     flashToast(`Rebet ₹${needed} placed!`);
   };
@@ -1043,7 +1166,10 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               })}
 
               {/* Center 7x5 Jungle Arena */}
-              <div className="relative col-start-2 col-end-9 row-start-2 row-end-7 rounded-[8px] overflow-hidden bg-[#062922] border-2 border-[#08382c] flex flex-col justify-between">
+              <div
+                ref={arenaCenterRef}
+                className="relative col-start-2 col-end-9 row-start-2 row-end-7 rounded-[8px] overflow-hidden bg-[#062922] border-2 border-[#08382c] flex flex-col justify-between"
+              >
                 {/* Top Lion vs Eagle Banner + Countdown Ring */}
                 <div className="relative h-[46%] overflow-hidden flex flex-col items-center justify-center">
                   <img
@@ -1143,6 +1269,9 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               return (
                 <button
                   key={seat.id}
+                  ref={(el) => {
+                    seatRefs.current[seat.id] = el;
+                  }}
                   type="button"
                   onClick={() => {
                     soundFX.playClick();
@@ -1254,11 +1383,13 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 },
               ]
             ).map((card) => {
-              const chipsHere = boardChips.filter((c) => c.betId === card.id);
               const win = isBetCardWinning(card.id);
               return (
                 <button
                   key={card.id}
+                  ref={(el) => {
+                    zoneRefs.current[card.id] = el;
+                  }}
                   type="button"
                   onClick={() => placeZooBet(card.id)}
                   className={`relative h-[clamp(42px,7.2dvh,56px)] rounded-[9px] bg-gradient-to-b ${card.bg} border-2 overflow-visible flex flex-col items-center justify-between py-0.5 px-1 transition cursor-pointer shadow ${
@@ -1293,22 +1424,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       ₹{myBets[card.id]}
                     </span>
                   )}
-                  <div className="pointer-events-none absolute inset-0 z-40 overflow-visible">
-                    {chipsHere.slice(-7).map((c) => (
-                      <div
-                        key={c.id}
-                        className="absolute -translate-x-1/2 -translate-y-1/2"
-                        style={{ left: `${c.x}%`, top: `${c.y}%` }}
-                      >
-                        <div
-                          className={c.fromX !== 0 || c.fromY !== 0 ? 'animate-chip-fly' : ''}
-                          style={{ '--from-x': `${c.fromX}px`, '--from-y': `${c.fromY}px` } as React.CSSProperties}
-                        >
-                          <CasinoChip value={c.value} size="xs" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
                 </button>
               );
             })}
@@ -1317,7 +1432,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
           {/* Rows 2 & 3: 4x2 Individual Animals (Green Birds on Left, Purple Beasts on Right) */}
           <div className="grid grid-cols-4 gap-1.5 mt-1">
             {animalCards.map((card) => {
-              const chipsHere = boardChips.filter((c) => c.betId === card.id);
               const win = isBetCardWinning(card.id);
               const bgClass =
                 card.tone === 'green'
@@ -1327,6 +1441,9 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               return (
                 <button
                   key={card.id}
+                  ref={(el) => {
+                    zoneRefs.current[card.id] = el;
+                  }}
                   type="button"
                   onClick={() => placeZooBet(card.id)}
                   className={`relative h-[clamp(44px,7.4dvh,58px)] rounded-[8px] bg-gradient-to-b ${bgClass} border-2 overflow-visible flex flex-col items-center justify-between py-0.5 px-0.5 transition cursor-pointer shadow ${
@@ -1361,22 +1478,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       ₹{myBets[card.id]}
                     </span>
                   )}
-                  <div className="pointer-events-none absolute inset-0 z-40 overflow-visible">
-                    {chipsHere.slice(-6).map((c) => (
-                      <div
-                        key={c.id}
-                        className="absolute -translate-x-1/2 -translate-y-1/2"
-                        style={{ left: `${c.x}%`, top: `${c.y}%` }}
-                      >
-                        <div
-                          className={c.fromX !== 0 || c.fromY !== 0 ? 'animate-chip-fly' : ''}
-                          style={{ '--from-x': `${c.fromX}px`, '--from-y': `${c.fromY}px` } as React.CSSProperties}
-                        >
-                          <CasinoChip value={c.value} size="xs" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
                 </button>
               );
             })}
@@ -1425,7 +1526,10 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             </button>
           </div>
 
-          <div className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#9c693e] to-[#7a4f2c] border-t-2 border-x-2 border-[#d4a26a] shadow">
+          <div
+            ref={playerBalanceRef}
+            className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#9c693e] to-[#7a4f2c] border-t-2 border-x-2 border-[#d4a26a] shadow"
+          >
             <div className="px-4 py-[2px] rounded-full bg-[#4a2a14] text-[12px] font-black text-[#ffdf66] tabular-nums">
               ₹{player.balance.toFixed(2)}
             </div>
@@ -1502,6 +1606,9 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             <img src="/assets/sprites/dvt/btn_rebet.png" alt="REBET" referrerPolicy="no-referrer" className="w-full h-full rounded-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]" />
           </button>
         </div>
+
+        {/* GPU-Accelerated Smooth Chip Flight Layer */}
+        <ChipFlightOverlay controller={chipFlight} className="z-[36]" />
 
         {/* ================= ZOO GOLDEN SUNBURST + PURPLE RIBBON SHOWDOWN POPUP (fbb3ac3b.jpg) ================= */}
         {showVictory && winDef && (

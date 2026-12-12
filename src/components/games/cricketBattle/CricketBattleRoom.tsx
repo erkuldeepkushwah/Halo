@@ -31,18 +31,10 @@ import {
   INITIAL_CRICKET_HISTORY,
   pickWeightedSlotIndex,
 } from './cricketData';
+import { ChipFlightOverlay, useChipFlightController } from '../shared/ChipFlightLayer';
+import { runRafStepSequence } from '../shared/rafUtils';
 
 type CricketPhase = 'betting' | 'spinning' | 'result';
-
-interface PlacedCricketChip {
-  id: string;
-  teamId: CricketTeamId;
-  value: number;
-  x: number; // % 22..78
-  y: number; // % 24..74
-  fromX: number;
-  fromY: number;
-}
 
 interface CricketBattleRoomProps {
   player: PlayerState;
@@ -74,27 +66,6 @@ function createInitialPools(): Record<CricketTeamId, number> {
     kkr: 1480,
     csk: 2456,
   };
-}
-
-function createInitialChips(): PlacedCricketChip[] {
-  const seed: PlacedCricketChip[] = [];
-  const teams: CricketTeamId[] = ['mi', 'dc', 'lsg', 'rcb', 'srh', 'pbks', 'kkr', 'csk'];
-  const vals = [1, 5, 10, 20, 50, 100];
-  teams.forEach((teamId, idx) => {
-    const count = idx >= 6 ? 3 : idx >= 4 ? 2 : 1;
-    for (let i = 0; i < count; i += 1) {
-      seed.push({
-        id: `init-${teamId}-${i}`,
-        teamId,
-        value: vals[(idx + i) % vals.length],
-        x: 34 + Math.random() * 34,
-        y: 36 + Math.random() * 28,
-        fromX: 0,
-        fromY: 0,
-      });
-    }
-  });
-  return seed;
 }
 
 const CricketTrendModal: React.FC<{
@@ -209,7 +180,6 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
     EMPTY_TEAM_NUMS
   );
   const [tablePools, setTablePools] = useState<Record<CricketTeamId, number>>(createInitialPools);
-  const [boardChips, setBoardChips] = useState<PlacedCricketChip[]>(createInitialChips);
 
   // Banners, emotes & modals
   const [drawingNotice, setDrawingNotice] = useState<string | null>(null);
@@ -254,19 +224,58 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
   const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
   const seatBetsRef = useRef<Record<string, Record<CricketTeamId, number>>>({});
   const seatTotalWonRef = useRef<Record<string, number>>({});
+  const chipFlight = useChipFlightController();
   const onlinePlayersBtnRef = useRef<HTMLButtonElement | null>(null);
+  const playerBalanceRef = useRef<HTMLDivElement | null>(null);
+  const stadiumCenterRef = useRef<HTMLDivElement | null>(null);
+  const seatRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const zoneRefs = useRef<Record<CricketTeamId, HTMLButtonElement | null>>({
+    mi: null,
+    dc: null,
+    lsg: null,
+    rcb: null,
+    srh: null,
+    pbks: null,
+    kkr: null,
+    csk: null,
+  });
   const onAdjustRef = useRef(onAdjustBalance);
   onAdjustRef.current = onAdjustBalance;
   const spinTimeoutRef = useRef<number | null>(null);
+  const cancelSpinRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
+    const rafId = requestAnimationFrame(() => {
+      if (!mountedRef.current) return;
+      const teams: CricketTeamId[] = ['mi', 'dc', 'lsg', 'rcb', 'srh', 'pbks', 'kkr', 'csk'];
+      const vals = [1, 5, 10, 20, 50, 100];
+      teams.forEach((teamId, idx) => {
+        chipFlight.throwChip({
+          fromEl: onlinePlayersBtnRef.current,
+          fromFallback: { x: 0.78, y: 0.85 },
+          toEl: zoneRefs.current[teamId],
+          value: vals[idx % vals.length],
+          size: 19,
+          scatter: 0.25,
+          duration: 240,
+          delay: idx * 35,
+          zoneKey: teamId,
+          maxZoneChips: 12,
+          owner: 'online',
+        });
+      });
+    });
     return () => {
       mountedRef.current = false;
+      cancelAnimationFrame(rafId);
+      cancelSpinRef.current?.();
+      cancelSpinRef.current = null;
       if (spinTimeoutRef.current) window.clearTimeout(spinTimeoutRef.current);
+      chipFlight.clearAll();
     };
-  }, []);
+  }, [chipFlight]);
 
   const flashToast = useCallback((msg: string) => {
     setRoomToast(msg);
@@ -293,7 +302,6 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
     const iv = window.setInterval(() => {
       if (phaseRef.current !== 'betting' || timerRef.current <= 1) return;
 
-      const batch: PlacedCricketChip[] = [];
       const deltaPools = EMPTY_TEAM_NUMS();
       let seatsChanged = false;
       let onlineChanged = false;
@@ -337,15 +345,18 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
               seatBetsRef.current[seat.id][teamId] += val;
               deltaPools[teamId] += val;
               const idx = seatsRef.current.findIndex((s) => s.id === seat.id);
-              const rowIdx = seat.side === 'left' ? idx : idx - 3;
-              batch.push({
-                id: `cb-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
-                teamId,
+              chipFlight.throwChip({
+                fromEl: seatRefs.current[seat.id],
+                fromFallback: { x: seat.side === 'left' ? 0.08 : 0.92, y: 0.34 },
+                toEl: zoneRefs.current[teamId],
                 value: val,
-                x: 24 + Math.random() * 52,
-                y: 26 + Math.random() * 44,
-                fromX: seat.side === 'left' ? -130 : 130,
-                fromY: -120 + Math.max(0, rowIdx) * 60,
+                size: 19,
+                scatter: 0.24,
+                delay: k * 65,
+                zoneKey: teamId,
+                maxZoneChips: 12,
+                owner: 'seat',
+                seatIndex: idx,
               });
               continue;
             }
@@ -368,14 +379,17 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
               }
               seatBetsRef.current[op.id][teamId] += val;
               deltaPools[teamId] += val;
-              batch.push({
-                id: `cb-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
-                teamId,
+              chipFlight.throwChip({
+                fromEl: onlinePlayersBtnRef.current,
+                fromFallback: { x: 0.78, y: 0.85 },
+                toEl: zoneRefs.current[teamId],
                 value: val,
-                x: 24 + Math.random() * 52,
-                y: 26 + Math.random() * 44,
-                fromX: 60,
-                fromY: 120,
+                size: 19,
+                scatter: 0.24,
+                delay: k * 65,
+                zoneKey: teamId,
+                maxZoneChips: 12,
+                owner: 'online',
               });
               continue;
             }
@@ -389,14 +403,17 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
         }
         seatBetsRef.current.other[teamId] += val;
         deltaPools[teamId] += val;
-        batch.push({
-          id: `cb-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
-          teamId,
+        chipFlight.throwChip({
+          fromEl: onlinePlayersBtnRef.current,
+          fromFallback: { x: 0.78, y: 0.85 },
+          toEl: zoneRefs.current[teamId],
           value: val,
-          x: 24 + Math.random() * 52,
-          y: 26 + Math.random() * 44,
-          fromX: 60,
-          fromY: 120,
+          size: 19,
+          scatter: 0.24,
+          delay: k * 65,
+          zoneKey: teamId,
+          maxZoneChips: 12,
+          owner: 'online',
         });
       }
 
@@ -423,11 +440,10 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
         kkr: prev.kkr + deltaPools.kkr,
         csk: prev.csk + deltaPools.csk,
       }));
-      setBoardChips((prev) => [...prev.slice(-46), ...batch]);
-    }, 440);
+    }, 520);
 
     return () => window.clearInterval(iv);
-  }, [phase]);
+  }, [phase, chipFlight]);
 
   // Smooth decelerating 24-slot perimeter spin routine
   const runRouletteSpin = useCallback(() => {
@@ -436,33 +452,37 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
     const distanceToTarget = (targetSlot - startSlot + 24) % 24;
     // 2 full laps (48) + exact offset to target slot
     const totalSteps = 48 + (distanceToTarget === 0 ? 24 : distanceToTarget);
-    let step = 0;
     let current = startSlot;
 
-    const advance = () => {
-      if (!mountedRef.current) return;
-      step += 1;
-      current = (current + 1) % 24;
-      setActiveSlot(current);
-      setTrailSlots([
-        current,
-        (current + 23) % 24,
-        (current + 22) % 24,
-        (current + 21) % 24,
-      ]);
-
-      // Subtle tick on deceleration steps
-      if (step % 2 === 0 || step > totalSteps - 10) {
-        soundFX.playClick();
-      }
-
-      if (step < totalSteps) {
-        const remaining = totalSteps - step;
+    cancelSpinRef.current?.();
+    cancelSpinRef.current = runRafStepSequence(
+      totalSteps,
+      (stepIdx) => {
+        if (stepIdx === 0) return 80;
+        const remaining = totalSteps - stepIdx;
         let delay = 52;
         if (remaining <= 16) delay = 70 + (16 - remaining) * 14;
         if (remaining <= 6) delay = 195 + (6 - remaining) * 34;
-        spinTimeoutRef.current = window.setTimeout(advance, delay);
-      } else {
+        return delay;
+      },
+      (stepIdx) => {
+        if (!mountedRef.current) return;
+        current = (current + 1) % 24;
+        setActiveSlot(current);
+        setTrailSlots([
+          current,
+          (current + 23) % 24,
+          (current + 22) % 24,
+          (current + 21) % 24,
+        ]);
+
+        const step = stepIdx + 1;
+        if (step % 2 === 0 || step > totalSteps - 10) {
+          soundFX.playClick();
+        }
+      },
+      () => {
+        if (!mountedRef.current) return;
         // Landed on exact winning slot!
         const winTeamId = BOARD_TRACK_24[targetSlot].teamId;
         const winTeam = CRICKET_TEAM_MAP[winTeamId];
@@ -474,6 +494,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
 
         // Settle all 6 seated players
         const nextSeatWins: Record<string, number> = {};
+        const winningSeatIds: string[] = [];
         let anySeatWon = false;
         seatsRef.current.forEach((seat) => {
           const stake = seatBetsRef.current[seat.id]?.[winTeamId] ?? 0;
@@ -482,6 +503,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
             seat.balance += winPay;
             seatTotalWonRef.current[seat.id] = (seatTotalWonRef.current[seat.id] ?? 0) + winPay;
             nextSeatWins[seat.id] = winPay;
+            winningSeatIds.push(seat.id);
             anySeatWon = true;
           }
         });
@@ -516,15 +538,15 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
         const bets = myBetsRef.current;
         const totalStaked = Object.values(bets).reduce((a, b) => a + b, 0);
         const winBet = bets[winTeamId] || 0;
-        if (winBet > 0) {
-          const payout = winBet * winTeam.multiplier;
+        const playerPayout = winBet > 0 ? winBet * winTeam.multiplier : 0;
+        if (playerPayout > 0) {
           soundFX.playWin();
           onAdjustRef.current(
-            payout,
+            playerPayout,
             `Cricket Battle (${winTeam.shortName} x${winTeam.multiplier})`,
             0
           );
-          flashToast(`YOU WON ₹${payout.toFixed(2)} ON ${winTeam.shortName}!`);
+          flashToast(`YOU WON ₹${playerPayout.toFixed(2)} ON ${winTeam.shortName}!`);
         } else if (totalStaked > 0) {
           soundFX.playLoss();
         }
@@ -532,12 +554,77 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           setLastRoundBets({ ...bets });
         }
 
+        // Smooth GPU chip settlement sweeps
+        chipFlight.sweepChips({
+          excludeZoneKeys: [winTeamId],
+          toEl: stadiumCenterRef.current,
+          toFallback: { x: 0.5, y: 0.34 },
+          duration: 420,
+        });
+
+        window.setTimeout(() => {
+          if (!mountedRef.current) return;
+          if (playerPayout > 0) {
+            chipFlight.sweepChips({
+              zoneKey: winTeamId,
+              toEl: playerBalanceRef.current,
+              toFallback: { x: 0.5, y: 0.86 },
+              duration: 480,
+            });
+            chipFlight.throwBurst(
+              playerPayout,
+              {
+                fromEl: zoneRefs.current[winTeamId],
+                toEl: playerBalanceRef.current,
+                toFallback: { x: 0.5, y: 0.86 },
+                size: 21,
+                persist: false,
+                fadeOutOnLand: true,
+                owner: 'self',
+              },
+              5,
+              55
+            );
+          } else if (winningSeatIds.length > 0) {
+            chipFlight.sweepChips({
+              zoneKey: winTeamId,
+              toEl: seatRefs.current[winningSeatIds[0]],
+              duration: 460,
+            });
+          } else if (totalOtherWin > 0) {
+            chipFlight.sweepChips({
+              zoneKey: winTeamId,
+              toEl: onlinePlayersBtnRef.current,
+              duration: 460,
+            });
+          } else {
+            chipFlight.sweepChips({
+              zoneKey: winTeamId,
+              toEl: stadiumCenterRef.current,
+              duration: 420,
+            });
+          }
+
+          winningSeatIds.slice(0, 3).forEach((sid, idx) => {
+            chipFlight.throwChip({
+              fromEl: zoneRefs.current[winTeamId],
+              toEl: seatRefs.current[sid],
+              value: 100,
+              size: 19,
+              delay: idx * 70,
+              persist: false,
+              fadeOutOnLand: true,
+              owner: 'seat',
+            });
+          });
+        }, 320);
+
         // Hold sunburst victory popup, then launch fresh round & replace busted players
         spinTimeoutRef.current = window.setTimeout(() => {
           if (!mountedRef.current) return;
           setShowVictoryPopup(false);
           setWinnerTeam(null);
-          setBoardChips([]);
+          chipFlight.clearAll();
           setTablePools(EMPTY_TEAM_NUMS());
           setMyBets(EMPTY_TEAM_NUMS());
           seatBetsRef.current = {};
@@ -604,10 +691,8 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           setTimer(14);
         }, 3200);
       }
-    };
-
-    spinTimeoutRef.current = window.setTimeout(advance, 80);
-  }, [flashToast]);
+    );
+  }, [flashToast, chipFlight]);
 
   // Countdown loop for Betting phase -> triggers Roulette Spin at 0
   useEffect(() => {
@@ -641,18 +726,17 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
 
     setMyBets((prev) => ({ ...prev, [teamId]: prev[teamId] + selectedChip }));
     setTablePools((prev) => ({ ...prev, [teamId]: prev[teamId] + selectedChip }));
-    setBoardChips((prev) => [
-      ...prev.slice(-50),
-      {
-        id: `me-${teamId}-${Date.now()}-${Math.random()}`,
-        teamId,
-        value: selectedChip,
-        x: 28 + Math.random() * 44,
-        y: 28 + Math.random() * 40,
-        fromX: 0,
-        fromY: 135,
-      },
-    ]);
+    chipFlight.throwChip({
+      fromEl: playerBalanceRef.current,
+      fromFallback: { x: 0.5, y: 0.86 },
+      toEl: zoneRefs.current[teamId],
+      value: selectedChip,
+      size: 21,
+      scatter: 0.24,
+      zoneKey: teamId,
+      maxZoneChips: 14,
+      owner: 'self',
+    });
   };
 
   const handleRebet = () => {
@@ -689,21 +773,25 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
       return next;
     });
 
-    const tossed: PlacedCricketChip[] = [];
-    (Object.keys(lastRoundBets) as CricketTeamId[]).forEach((k) => {
+    (Object.keys(lastRoundBets) as CricketTeamId[]).forEach((k, zIdx) => {
       if (lastRoundBets[k] > 0) {
-        tossed.push({
-          id: `rb-${k}-${Date.now()}-${Math.random()}`,
-          teamId: k,
-          value: selectedChip,
-          x: 34 + Math.random() * 32,
-          y: 34 + Math.random() * 30,
-          fromX: 80,
-          fromY: 140,
-        });
+        chipFlight.throwBurst(
+          lastRoundBets[k],
+          {
+            fromEl: playerBalanceRef.current,
+            fromFallback: { x: 0.5, y: 0.86 },
+            toEl: zoneRefs.current[k],
+            size: 21,
+            scatter: 0.24,
+            zoneKey: k,
+            maxZoneChips: 14,
+            owner: 'self',
+          },
+          3,
+          55 + zIdx * 10
+        );
       }
     });
-    setBoardChips((prev) => [...prev.slice(-48), ...tossed]);
     flashToast(`Rebet ₹${needed} placed!`);
   };
 
@@ -828,7 +916,10 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
               })}
 
               {/* Center 5x5 Cricket Stadium Arena */}
-              <div className="relative col-start-2 col-end-7 row-start-2 row-end-7 rounded-[10px] overflow-hidden border-2 border-[#073327] shadow-inner">
+              <div
+                ref={stadiumCenterRef}
+                className="relative col-start-2 col-end-7 row-start-2 row-end-7 rounded-[10px] overflow-hidden border-2 border-[#073327] shadow-inner"
+              >
                 <img
                   src="/assets/sprites/cricket/stadium_bg.png"
                   alt="Cricket Stadium"
@@ -961,6 +1052,9 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
               return (
                 <button
                   key={seat.id}
+                  ref={(el) => {
+                    seatRefs.current[seat.id] = el;
+                  }}
                   type="button"
                   onClick={() => {
                     soundFX.playClick();
@@ -1036,12 +1130,14 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
             {CRICKET_TEAMS.map((team) => {
               const poolAmt = tablePools[team.id];
               const myAmt = myBets[team.id];
-              const chipsHere = boardChips.filter((c) => c.teamId === team.id);
               const isWinCard = phase === 'result' && winnerTeam === team.id;
 
               return (
                 <button
                   key={team.id}
+                  ref={(el) => {
+                    zoneRefs.current[team.id] = el;
+                  }}
                   type="button"
                   onClick={() => placeTeamBet(team.id)}
                   className={`relative h-[clamp(54px,9.2dvh,76px)] rounded-[8px] overflow-visible flex flex-col border transition cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.5)] ${
@@ -1057,7 +1153,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                     </span>
                   </div>
 
-                  {/* Middle Golden Card Body: Team Crest + Multiplier + Flying Chips */}
+                  {/* Middle Golden Card Body: Team Crest + Multiplier */}
                   <div className="relative flex-1 w-full bg-gradient-to-b from-[#e0ab1e] via-[#d49a12] to-[#be840a] flex items-center justify-between px-1.5 overflow-visible">
                     <img
                       src={team.logo}
@@ -1068,29 +1164,6 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                     <span className="text-[16px] sm:text-[17px] font-black text-[#5c3002] tracking-tight leading-none pr-0.5">
                       x{team.multiplier}
                     </span>
-
-                    {/* Scattered Real Casino Chips Tossed Onto Card */}
-                    <div className="pointer-events-none absolute inset-0 z-40 overflow-visible">
-                      {chipsHere.slice(-8).map((c) => (
-                        <div
-                          key={c.id}
-                          className="absolute -translate-x-1/2 -translate-y-1/2"
-                          style={{ left: `${c.x}%`, top: `${c.y}%` }}
-                        >
-                          <div
-                            className={c.fromX !== 0 || c.fromY !== 0 ? 'animate-chip-fly' : ''}
-                            style={
-                              {
-                                '--from-x': `${c.fromX}px`,
-                                '--from-y': `${c.fromY}px`,
-                              } as React.CSSProperties
-                            }
-                          >
-                            <CasinoChip value={c.value} size="xs" />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
                   </div>
 
                   {/* Bottom Player Own Bet Strip */}
@@ -1156,7 +1229,10 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           </div>
 
           {/* Curved Slate-Steel Balance Arch Matching Cricket Battle Screenshots */}
-          <div className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#3f4d63] to-[#2e384a] border-t-2 border-x-2 border-[#6e7e99] shadow">
+          <div
+            ref={playerBalanceRef}
+            className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#3f4d63] to-[#2e384a] border-t-2 border-x-2 border-[#6e7e99] shadow"
+          >
             <div className="px-4 py-[2px] rounded-full bg-[#151c29] text-[12px] font-black text-[#ffdf66] tabular-nums">
               ₹{player.balance.toFixed(2)}
             </div>
@@ -1244,6 +1320,9 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
             />
           </button>
         </div>
+
+        {/* GPU-Accelerated Smooth Chip Flight Layer */}
+        <ChipFlightOverlay controller={chipFlight} className="z-[36]" />
 
         {/* ================= GIANT GOLDEN SUNBURST VICTORY POPUP (EXACT TO SCREENSHOTS) ================= */}
         {showVictoryPopup && winnerTeam && (

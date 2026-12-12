@@ -3,6 +3,7 @@ import { List, TrendingUp, X } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
 import { DvtMenuModal } from '../dragonTiger/DvtSubModals';
+import { ChipFlightOverlay, useChipFlightController } from '../shared/ChipFlightLayer';
 
 type CrashPhase = 'preparing' | 'flying' | 'crashed';
 
@@ -139,6 +140,28 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
   const onAdjustRef = useRef(onAdjustBalance);
   onAdjustRef.current = onAdjustBalance;
 
+  // GPU chip-flight controller & anchor refs
+  const chipFlight = useChipFlightController();
+  const balancePillRef = useRef<HTMLDivElement | null>(null);
+  const flightStageRef = useRef<HTMLDivElement | null>(null);
+  const playBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [stageDims, setStageDims] = useState<{ w: number; h: number }>({ w: 380, h: 200 });
+
+  useEffect(() => {
+    const el = flightStageRef.current;
+    if (!el) return;
+    const sync = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        setStageDims({ w: r.width, h: r.height });
+      }
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const flashToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => {
@@ -156,6 +179,22 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
       setUserCashedAt(atMult);
       soundFX.playWin();
       onAdjustRef.current(payout, `CRASH Cash Out (${atMult.toFixed(2)}x)`, 0);
+      chipFlight.throwBurst(
+        payout,
+        {
+          fromEl: flightStageRef.current,
+          fromFallback: { x: 0.55, y: 0.28 },
+          toEl: balancePillRef.current,
+          toFallback: { x: 0.42, y: 0.05 },
+          sprite: '/assets/sprites/teenpatti/gold_coin.png',
+          size: 22,
+          persist: false,
+          fadeOutOnLand: true,
+          owner: 'self',
+        },
+        5,
+        48
+      );
       flashToast(`CASHED OUT AT ${atMult.toFixed(2)}x (+₹${payout.toFixed(2)})!`);
       setBots((prev) =>
         prev.map((b) =>
@@ -173,7 +212,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
         },
       ]);
     },
-    [flashToast]
+    [flashToast, chipFlight]
   );
 
   // Preparing phase countdown (4.5s -> launches flight)
@@ -191,17 +230,38 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
         onAdjustRef.current(-amt, 'CRASH Bet', amt);
         setUserBetActive(amt);
         setUserCashedAt(null);
+        chipFlight.throwBurst(
+          amt,
+          {
+            fromEl: balancePillRef.current,
+            fromFallback: { x: 0.42, y: 0.05 },
+            toEl: playBtnRef.current,
+            toFallback: { x: 0.5, y: 0.54 },
+            size: 22,
+            persist: false,
+            fadeOutOnLand: true,
+            owner: 'self',
+          },
+          3,
+          55
+        );
       }
       setQueuedNextRound(false);
     }
 
     const start = performance.now();
     const duration = 4500;
-    const iv = window.setInterval(() => {
-      const rem = Math.max(0, (duration - (performance.now() - start)) / 1000);
-      setPrepLeft(rem);
+    let rafId = 0;
+    let lastShownTenth = -1;
+
+    const tickPrep = (now: number) => {
+      const rem = Math.max(0, (duration - (now - start)) / 1000);
+      const tenth = Math.ceil(rem * 10);
+      if (tenth !== lastShownTenth) {
+        lastShownTenth = tenth;
+        setPrepLeft(rem);
+      }
       if (rem <= 0) {
-        window.clearInterval(iv);
         crashTargetRef.current = rollCrashPoint();
         flightStartRef.current = performance.now();
         const roundBots = generateRoundBots();
@@ -224,11 +284,14 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
         setBots([...userEntry, ...roundBots]);
         setTotalOnline(76 + Math.floor(Math.random() * 24));
         setPhase('flying');
+        return;
       }
-    }, 60);
+      rafId = requestAnimationFrame(tickPrep);
+    };
 
-    return () => window.clearInterval(iv);
-  }, [phase, player.playerName, player.vipLevel]);
+    rafId = requestAnimationFrame(tickPrep);
+    return () => cancelAnimationFrame(rafId);
+  }, [phase, player.playerName, player.vipLevel, chipFlight]);
 
   // Flying phase 60fps curve & multiplier loop
   useEffect(() => {
@@ -333,6 +396,21 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
       onAdjustBalance(-betAmount, 'CRASH Bet', betAmount);
       setUserBetActive(betAmount);
       setUserCashedAt(null);
+      chipFlight.throwBurst(
+        betAmount,
+        {
+          fromEl: balancePillRef.current,
+          fromFallback: { x: 0.42, y: 0.05 },
+          toEl: playBtnRef.current,
+          toFallback: { x: 0.5, y: 0.54 },
+          size: 22,
+          persist: false,
+          fadeOutOnLand: true,
+          owner: 'self',
+        },
+        3,
+        55
+      );
       flashToast(`Bet ₹${betAmount} placed! Launching soon...`);
       return;
     }
@@ -406,7 +484,10 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
             <List className="w-5 h-5" />
           </button>
 
-          <div className="px-6 py-1 rounded-full bg-black/75 border border-white/10 text-[15px] font-bold text-white tabular-nums tracking-wide">
+          <div
+            ref={balancePillRef}
+            className="px-6 py-1 rounded-full bg-black/75 border border-white/10 text-[15px] font-bold text-white tabular-nums tracking-wide"
+          >
             ₹ {player.balance.toFixed(2)}
           </div>
 
@@ -481,7 +562,10 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
         </div>
 
         {/* ================= SPACE ROCKET FLIGHT CANVAS ================= */}
-        <div className="relative shrink-0 h-[clamp(168px,28dvh,236px)] bg-[#162135] overflow-hidden border-b border-white/10">
+        <div
+          ref={flightStageRef}
+          className="relative shrink-0 h-[clamp(168px,28dvh,236px)] bg-[#162135] overflow-hidden border-b border-white/10"
+        >
           <img
             src="/assets/sprites/crash/space_bg.jpg"
             alt="Space background"
@@ -572,8 +656,8 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
                 </div>
                 <div className="w-full h-[6px] rounded-full bg-black/75 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-[#2be88a] to-[#5ef5a8] transition-all duration-75"
-                    style={{ width: `${Math.max(4, (prepLeft / 4.5) * 100)}%` }}
+                    className="h-full w-full origin-left bg-gradient-to-r from-[#2be88a] to-[#5ef5a8] will-change-transform"
+                    style={{ transform: `scaleX(${Math.max(0.04, Math.min(1, prepLeft / 4.5))})` }}
                   />
                 </div>
                 <div className="mt-1.5 text-[14px] font-black text-white tabular-nums">
@@ -597,17 +681,19 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
                 </span>
               </div>
 
-              {/* Player Cash-Out Avatar Pins Along the Curve */}
+              {/* Player Cash-Out Avatar Pins Along the Curve (GPU translate3d) */}
               {pins.map((pin, idx) => {
                 const pt = evalCurvePoint(Math.min(0.92, Math.max(0.06, pin.t)));
-                const leftPct = (pt.x / 340) * 100;
-                const topPct = (pt.y / 200) * 100;
+                const pinPxX = (pt.x / 340) * stageDims.w;
+                const pinPxY = (pt.y / 200) * stageDims.h;
                 const above = idx % 2 === 0;
                 return (
                   <div
                     key={pin.id}
-                    className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
-                    style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                    className="pointer-events-none absolute top-0 left-0 z-20 flex flex-col items-center will-change-transform"
+                    style={{
+                      transform: `translate3d(${pinPxX.toFixed(1)}px, ${pinPxY.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                    }}
                   >
                     {above && (
                       <div className="mb-0.5 text-center leading-none whitespace-nowrap">
@@ -639,12 +725,11 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
                 );
               })}
 
-              {/* Animated Flying Rocket at Curve Tip */}
+              {/* Animated Flying Rocket at Curve Tip (GPU translate3d) */}
               <div
-                className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
+                className="pointer-events-none absolute top-0 left-0 z-30 will-change-transform"
                 style={{
-                  left: `${(endX / 340) * 100}%`,
-                  top: `${(endY / 200) * 100}%`,
+                  transform: `translate3d(${((endX / 340) * stageDims.w).toFixed(1)}px, ${((endY / 200) * stageDims.h).toFixed(1)}px, 0) translate(-50%, -50%)`,
                 }}
               >
                 {phase === 'crashed' ? (
@@ -656,8 +741,8 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
                     src="/assets/sprites/crash/rocket.png"
                     alt="Rocket"
                     referrerPolicy="no-referrer"
-                    className="w-12 h-12 object-contain drop-shadow-[0_0_12px_rgba(255,140,40,0.85)]"
-                    style={{ transform: `rotate(${rocketAngleDeg}deg)` }}
+                    className="w-12 h-12 object-contain will-change-transform"
+                    style={{ transform: `rotate(${rocketAngleDeg.toFixed(1)}deg) translateZ(0)` }}
                   />
                 )}
               </div>
@@ -738,6 +823,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
 
           {/* Full-Width Play / Cash Out / Waiting Game Button */}
           <button
+            ref={playBtnRef}
             type="button"
             onClick={handleMainButton}
             className={`w-full h-[46px] rounded-[8px] text-[18px] font-extrabold text-white shadow-lg active:scale-[0.98] transition cursor-pointer ${
@@ -837,6 +923,9 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
             })}
           </div>
         </div>
+
+        {/* GPU-Accelerated Smooth Chip & Coin Flight Layer */}
+        <ChipFlightOverlay controller={chipFlight} className="z-[38]" />
 
         {/* Floating Feedback Toast */}
         {toast && (

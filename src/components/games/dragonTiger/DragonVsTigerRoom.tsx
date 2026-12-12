@@ -29,34 +29,16 @@ import {
   drawRandomCard,
 } from './dvtData';
 import {
-  DVT_WIN_SHEETS,
-  WinSpriteAnimation,
-  preloadDvtWinSprites,
+  DragonTigerWinCelebration,
+  preloadDragonTigerWinSprites,
 } from './WinSpriteAnimation';
+import {
+  ChipFlightOverlay,
+  useChipFlightController,
+} from '../shared/ChipFlightLayer';
 
 type RoundPhase = 'betting' | 'stop' | 'showdown' | 'waiting';
 type BetZone = 'Tie' | 'D' | 'T';
-
-interface PlacedChip {
-  id: string;
-  ownerId: string; // 'me' | 'other' | 'payout' | 'seat-1'..'seat-6'
-  zone: BetZone;
-  value: number;
-  x: number; // % inside zone playfield (clamped safely within bounds)
-  y: number; // % inside zone playfield (clamped safely within bounds)
-  stackOffsetY: number; // px vertical stack lift
-  fromX: number; // px origin offset relative to landing point
-  fromY: number; // px origin offset relative to landing point
-  arcX: number; // px perpendicular arc curve midpoint offset
-  arcY: number; // px perpendicular arc curve midpoint offset
-  rotStart: number; // deg
-  rotMid: number; // deg
-  rotEnd: number; // deg
-  delayMs: number;
-  settleDx?: number;
-  settleDy?: number;
-  settleFade?: boolean;
-}
 
 interface DragonVsTigerRoomProps {
   player: PlayerState;
@@ -66,34 +48,6 @@ interface DragonVsTigerRoomProps {
   onToggleSound: () => void;
   onTigerKingUpdate: (entries: TigerKingEntry[]) => void;
 }
-
-// Left & right clusters around center "Tie 1:9" label matching reference screenshot
-const TIE_ANCHORS = [
-  { x: 18, y: 38 },
-  { x: 26, y: 58 },
-  { x: 33, y: 42 },
-  { x: 67, y: 40 },
-  { x: 74, y: 58 },
-  { x: 82, y: 38 },
-  { x: 22, y: 66 },
-  { x: 78, y: 66 },
-];
-
-// Dense natural cluster grid inside Dragon & Tiger boxes
-const SIDE_ANCHORS = [
-  { x: 24, y: 26 },
-  { x: 48, y: 24 },
-  { x: 74, y: 26 },
-  { x: 32, y: 42 },
-  { x: 56, y: 40 },
-  { x: 78, y: 44 },
-  { x: 22, y: 56 },
-  { x: 46, y: 54 },
-  { x: 68, y: 56 },
-  { x: 34, y: 68 },
-  { x: 58, y: 68 },
-  { x: 76, y: 66 },
-];
 
 const CROWD_CHIP_VALUES = [1, 5, 10, 20, 50, 100, 500, 2000] as const;
 
@@ -143,10 +97,6 @@ function createEmptySeatBets(): Record<string, Record<BetZone, number>> {
     map[s.id] = { Tie: 0, D: 0, T: 0 };
   });
   return map;
-}
-
-function clamp(val: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, val));
 }
 
 function getCardFaceContent(card: PlayingCard, isWinner: boolean, isDimmed: boolean) {
@@ -218,13 +168,12 @@ const FlipCardSlot: React.FC<{
                 'radial-gradient(ellipse at 50% 55%, rgba(255,244,156,0.95) 0%, rgba(255,156,28,0.88) 48%, rgba(239,68,68,0.72) 76%, transparent 95%)',
             }}
           />
-          {/* Rising flame tongues along top & sides */}
+          {/* Rising flame tongues along top & sides (GPU-only, no filter blur repaint) */}
           <div
             className="absolute -top-2.5 inset-x-0.5 h-5 rounded-t-full animate-card-fire-lick"
             style={{
               background:
-                'radial-gradient(circle at 22% 80%, rgba(255,220,85,0.95), rgba(255,98,10,0.8) 55%, transparent 80%), radial-gradient(circle at 52% 85%, rgba(255,245,160,0.98), rgba(255,115,0,0.85) 58%, transparent 82%), radial-gradient(circle at 80% 80%, rgba(255,210,70,0.95), rgba(234,88,12,0.8) 55%, transparent 80%)',
-              filter: 'blur(1.5px)',
+                'radial-gradient(circle at 22% 80%, rgba(255,220,85,0.9), rgba(255,98,10,0.65) 55%, transparent 80%), radial-gradient(circle at 52% 85%, rgba(255,245,160,0.95), rgba(255,115,0,0.72) 58%, transparent 82%), radial-gradient(circle at 80% 80%, rgba(255,210,70,0.9), rgba(234,88,12,0.65) 55%, transparent 80%)',
             }}
           />
           <div
@@ -232,8 +181,7 @@ const FlipCardSlot: React.FC<{
             style={{
               animationDelay: '120ms',
               background:
-                'linear-gradient(90deg, transparent, rgba(255,115,0,0.85), rgba(255,235,120,0.95))',
-              filter: 'blur(1.5px)',
+                'linear-gradient(90deg, transparent, rgba(255,115,0,0.72), rgba(255,235,120,0.85))',
             }}
           />
           <div
@@ -241,8 +189,7 @@ const FlipCardSlot: React.FC<{
             style={{
               animationDelay: '210ms',
               background:
-                'linear-gradient(270deg, transparent, rgba(255,115,0,0.85), rgba(255,235,120,0.95))',
-              filter: 'blur(1.5px)',
+                'linear-gradient(270deg, transparent, rgba(255,115,0,0.72), rgba(255,235,120,0.85))',
             }}
           />
           {/* Floating fiery embers */}
@@ -350,7 +297,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     D: 0,
     T: 0,
   });
-  const [boardChips, setBoardChips] = useState<PlacedChip[]>([]);
+  const chipFlight = useChipFlightController();
   const [seats, setSeats] = useState<TableSeat[]>(() => createInitialTableSeats());
   const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayerEntry[]>(() =>
     createInitialOnlinePlayers()
@@ -367,6 +314,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   const [revealDragon, setRevealDragon] = useState<boolean>(false);
   const [revealTiger, setRevealTiger] = useState<boolean>(false);
   const [roundWinner, setRoundWinner] = useState<DvtOutcome | null>(null);
+  const [roundWinPayout, setRoundWinPayout] = useState<number>(0);
   const [balancePulse, setBalancePulse] = useState<boolean>(false);
   const [winFloatAmt, setWinFloatAmt] = useState<number | null>(null);
   const [tableResetting, setTableResetting] = useState<boolean>(false);
@@ -443,8 +391,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   roundWinnerRef.current = roundWinner;
   const onAdjustRef = useRef(onAdjustBalance);
   onAdjustRef.current = onAdjustBalance;
-  const boardChipsRef = useRef(boardChips);
-  boardChipsRef.current = boardChips;
   const settledRef = useRef<boolean>(false);
   const timeoutsRef = useRef<number[]>([]);
 
@@ -460,7 +406,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   }, []);
 
   useEffect(() => {
-    preloadDvtWinSprites();
+    preloadDragonTigerWinSprites();
     return () => {
       clearScheduledTimeouts();
     };
@@ -476,126 +422,13 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     [scheduleTimeout]
   );
 
-  const getZoneRef = (zone: BetZone) =>
-    zone === 'Tie'
-      ? tiePlayfieldRef.current
-      : zone === 'D'
-      ? dragonPlayfieldRef.current
-      : tigerPlayfieldRef.current;
-
-  const computeChipTrajectory = useCallback(
-    (
-      zone: BetZone,
-      chipX: number,
-      chipY: number,
-      originEl: HTMLElement | null,
-      curveSign: number
-    ) => {
-      const zoneEl = getZoneRef(zone);
-      if (!originEl || !zoneEl) {
-        return {
-          fromX: zone === 'D' ? 35 : zone === 'T' ? -35 : 0,
-          fromY: 165,
-          arcX: curveSign * 22,
-          arcY: -22,
-        };
-      }
-      const originRect = originEl.getBoundingClientRect();
-      const zoneRect = zoneEl.getBoundingClientRect();
-
-      const originCx = originRect.left + originRect.width / 2;
-      const originCy = originRect.top + originRect.height / 2;
-      const targetCx = zoneRect.left + (chipX / 100) * zoneRect.width;
-      const targetCy = zoneRect.top + (chipY / 100) * zoneRect.height;
-
-      const fromX = originCx - targetCx;
-      const fromY = originCy - targetCy;
-
-      // Perpendicular vector for curved trajectory
-      const dx = -fromX;
-      const dy = -fromY;
-      const dist = Math.hypot(dx, dy) || 1;
-      const perpX = -dy / dist;
-      const perpY = dx / dist;
-      const curveMag = Math.min(44, Math.max(18, dist * 0.16)) * curveSign;
-
-      return {
-        fromX: Math.round(fromX),
-        fromY: Math.round(fromY),
-        arcX: Math.round(perpX * curveMag),
-        arcY: Math.round(perpY * curveMag - 12),
-      };
-    },
-    []
-  );
-
-  const buildPlacedChip = useCallback(
-    (
-      zone: BetZone,
-      value: number,
-      existingZoneCount: number,
-      originEl: HTMLElement | null,
-      delayMs = 0,
-      ownerId = 'me'
-    ): PlacedChip => {
-      const anchors = zone === 'Tie' ? TIE_ANCHORS : SIDE_ANCHORS;
-      const anchor = anchors[existingZoneCount % anchors.length];
-      const layer = Math.floor(existingZoneCount / anchors.length);
-
-      const jitterX = ((existingZoneCount * 7) % 7) - 3;
-      const jitterY = ((existingZoneCount * 11) % 7) - 3;
-      const chipX = clamp(anchor.x + jitterX, zone === 'Tie' ? 14 : 16, zone === 'Tie' ? 86 : 84);
-      const chipY = clamp(anchor.y + jitterY, zone === 'Tie' ? 28 : 22, zone === 'Tie' ? 72 : 76);
-      const stackOffsetY = -Math.min(layer, 5) * 2.5;
-
-      const curveSign =
-        zone === 'D' ? -1 : zone === 'T' ? 1 : existingZoneCount % 2 === 0 ? -1 : 1;
-      const { fromX, fromY, arcX, arcY } = computeChipTrajectory(
-        zone,
-        chipX,
-        chipY,
-        originEl,
-        curveSign
-      );
-
-      return {
-        id: `${ownerId}-${zone}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        ownerId,
-        zone,
-        value,
-        x: chipX,
-        y: chipY,
-        stackOffsetY,
-        fromX,
-        fromY,
-        arcX,
-        arcY,
-        rotStart: curveSign * -22,
-        rotMid: curveSign * 9,
-        rotEnd: ((existingZoneCount % 3) - 1) * 5,
-        delayMs,
-      };
-    },
-    [computeChipTrajectory]
-  );
-
-  const computeSettleOffset = useCallback(
-    (chip: PlacedChip, targetEl: HTMLElement | null) => {
-      const zoneEl = getZoneRef(chip.zone);
-      if (!zoneEl || !targetEl) {
-        return { dx: 0, dy: -160 };
-      }
-      const zoneRect = zoneEl.getBoundingClientRect();
-      const targetRect = targetEl.getBoundingClientRect();
-      const chipCx = zoneRect.left + (chip.x / 100) * zoneRect.width;
-      const chipCy = zoneRect.top + (chip.y / 100) * zoneRect.height;
-      const targetCx = targetRect.left + targetRect.width / 2;
-      const targetCy = targetRect.top + targetRect.height / 2;
-      return {
-        dx: Math.round(targetCx - chipCx),
-        dy: Math.round(targetCy - chipCy),
-      };
-    },
+  const getZoneRef = useCallback(
+    (zone: BetZone) =>
+      zone === 'Tie'
+        ? tiePlayfieldRef.current
+        : zone === 'D'
+        ? dragonPlayfieldRef.current
+        : tigerPlayfieldRef.current,
     []
   );
 
@@ -630,7 +463,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     return () => window.clearInterval(iv);
   }, []);
 
-  // All 6 Seated Players + Online Players List (2000-10000 balance) continuously betting every round
+  // All 6 Seated Players + Online Players List continuously betting via zero-rerender rAF ChipFlightController
   useEffect(() => {
     const waveIv = window.setInterval(() => {
       if (phaseRef.current !== 'betting' || timerRef.current > 13 || timerRef.current <= 1) {
@@ -638,23 +471,16 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       }
 
       const throwCount = timerRef.current >= 10 ? 4 : 3;
-      const newChips: PlacedChip[] = [];
       const poolDelta: Record<BetZone, number> = { Tie: 0, D: 0, T: 0 };
       let seatsChanged = false;
       let onlineChanged = false;
       let otherThrewChip = false;
-
-      const zoneCounts: Record<BetZone, number> = {
-        Tie: boardChipsRef.current.filter((c) => c.zone === 'Tie').length,
-        D: boardChipsRef.current.filter((c) => c.zone === 'D').length,
-        T: boardChipsRef.current.filter((c) => c.zone === 'T').length,
-      };
+      let threwAny = false;
 
       const activeSeats = seatsRef.current.filter((s) => s.balance >= 1);
       const activeOnline = onlinePlayersRef.current.filter((p) => p.balance >= 1);
 
       for (let i = 0; i < throwCount; i++) {
-        // Ensure all 6 active seats & all active online players bet in every round
         const unbetSeats = activeSeats.filter((s) => {
           const sb = seatBetsRef.current[s.id];
           return !sb || sb.D + sb.T + sb.Tie === 0;
@@ -677,6 +503,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
         const rZone = Math.random();
         const zone: BetZone = rZone < 0.13 ? 'Tie' : rZone < 0.565 ? 'D' : 'T';
+        const targetEl = getZoneRef(zone);
 
         if (targetType === 'seat') {
           const seat =
@@ -690,12 +517,20 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
             seat.balance = Math.max(0, seat.balance - val);
             seatsChanged = true;
+            threwAny = true;
 
-            const originEl = seatRefs.current[seat.id] ?? null;
-            newChips.push(
-              buildPlacedChip(zone, val, zoneCounts[zone], originEl, i * 110, seat.id)
-            );
-            zoneCounts[zone] += 1;
+            chipFlight.throwChip({
+              fromEl: seatRefs.current[seat.id] ?? null,
+              toEl: targetEl,
+              value: val,
+              size: 21,
+              delay: i * 90,
+              zoneKey: zone,
+              maxZoneChips: 24,
+              scatter: zone === 'Tie' ? 0.34 : 0.3,
+              owner: 'seat',
+            });
+
             poolDelta[zone] += val;
             if (!seatBetsRef.current[seat.id]) {
               seatBetsRef.current[seat.id] = { Tie: 0, D: 0, T: 0 };
@@ -718,12 +553,20 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             onlinePlayer.balance = Math.max(0, onlinePlayer.balance - val);
             onlineChanged = true;
             otherThrewChip = true;
+            threwAny = true;
 
-            const originEl = onlinePlayersBtnRef.current;
-            newChips.push(
-              buildPlacedChip(zone, val, zoneCounts[zone], originEl, i * 110, onlinePlayer.id)
-            );
-            zoneCounts[zone] += 1;
+            chipFlight.throwChip({
+              fromEl: onlinePlayersBtnRef.current,
+              toEl: targetEl,
+              value: val,
+              size: 21,
+              delay: i * 90,
+              zoneKey: zone,
+              maxZoneChips: 24,
+              scatter: zone === 'Tie' ? 0.34 : 0.3,
+              owner: 'online',
+            });
+
             poolDelta[zone] += val;
             if (!seatBetsRef.current[onlinePlayer.id]) {
               seatBetsRef.current[onlinePlayer.id] = { Tie: 0, D: 0, T: 0 };
@@ -733,14 +576,20 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           }
         }
 
-        // Fallback ambient crowd if no active players have remaining balance
         const val = pickCrowdChip(zone);
-        const originEl = onlinePlayersBtnRef.current;
         otherThrewChip = true;
-        newChips.push(
-          buildPlacedChip(zone, val, zoneCounts[zone], originEl, i * 110, 'other')
-        );
-        zoneCounts[zone] += 1;
+        threwAny = true;
+        chipFlight.throwChip({
+          fromEl: onlinePlayersBtnRef.current,
+          toEl: targetEl,
+          value: val,
+          size: 21,
+          delay: i * 90,
+          zoneKey: zone,
+          maxZoneChips: 24,
+          scatter: zone === 'Tie' ? 0.34 : 0.3,
+          owner: 'online',
+        });
         poolDelta[zone] += val;
         if (!seatBetsRef.current.other) {
           seatBetsRef.current.other = { Tie: 0, D: 0, T: 0 };
@@ -756,23 +605,19 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       }
       if (otherThrewChip) {
         setOtherThrowPulse(true);
-        window.setTimeout(() => setOtherThrowPulse(false), 260);
+        window.setTimeout(() => setOtherThrowPulse(false), 240);
       }
-      if (newChips.length > 0) {
+      if (threwAny) {
         setTablePools((prev) => ({
           Tie: prev.Tie + poolDelta.Tie,
           D: prev.D + poolDelta.D,
           T: prev.T + poolDelta.T,
         }));
-        setBoardChips((prev) => {
-          const merged = [...prev, ...newChips];
-          return merged.length > 120 ? merged.slice(merged.length - 120) : merged;
-        });
       }
     }, 620);
 
     return () => window.clearInterval(waveIv);
-  }, [buildPlacedChip]);
+  }, [chipFlight, getZoneRef]);
 
   // Master Round State Machine Loop
   useEffect(() => {
@@ -833,8 +678,11 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           setRevealTiger(true);
         }, 1250);
 
-        // Step 3: Compare card values & trigger Slow Winning Celebration
+        // Step 3: Compare card values & trigger Modern Smooth Winning Celebration
         scheduleTimeout(() => {
+          const mult = winner === 'Tie' ? 9 : 2;
+          const expectedPayout = (myBetsRef.current[winner] ?? 0) * mult;
+          setRoundWinPayout(expectedPayout);
           setRoundWinner(winner);
           if (myBetsRef.current[winner] > 0) {
             soundFX.playWin();
@@ -843,23 +691,35 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           }
         }, 1850);
 
-        // Step 4: Move losing chips to dealer & throw dealer payout chips into winning zone
+        // Step 4: Sweep losing chips to dealer & throw dealer payout chips into winning zone
         scheduleTimeout(() => {
           const bets = myBetsRef.current;
           const winBet = bets[winner];
-          const existingWinCount = boardChipsRef.current.filter((c) => c.zone === winner).length;
-          const payoutChips: PlacedChip[] = [];
+          const winZoneEl = getZoneRef(winner);
+
+          // Sweep losing zones smoothly up to dealer
+          chipFlight.sweepChips({
+            excludeZoneKeys: [winner],
+            toEl: dealerRef.current,
+            duration: 460,
+            maxAnimated: 24,
+            staggerMs: 12,
+          });
 
           if (winBet > 0) {
-            payoutChips.push(
-              buildPlacedChip(
-                winner,
-                winBet >= 500 ? 500 : winBet >= 100 ? 100 : winBet >= 20 ? 20 : 10,
-                existingWinCount,
-                dealerRef.current,
-                0,
-                'me'
-              )
+            chipFlight.throwBurst(
+              winBet * (winner === 'Tie' ? 9 : 2),
+              {
+                fromEl: dealerRef.current,
+                toEl: winZoneEl,
+                size: 22,
+                zoneKey: winner,
+                maxZoneChips: 30,
+                scatter: 0.28,
+                owner: 'dealer',
+              },
+              3,
+              45
             );
             soundFX.playChip();
           }
@@ -868,65 +728,70 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           seatsRef.current.forEach((seat, sIdx) => {
             const seatStake = seatBetsRef.current[seat.id]?.[winner] ?? 0;
             if (seatStake > 0) {
-              payoutChips.push(
-                buildPlacedChip(
-                  winner,
-                  seatStake >= 500 ? 500 : seatStake >= 100 ? 100 : 20,
-                  existingWinCount + payoutChips.length,
-                  dealerRef.current,
-                  40 + sIdx * 35,
-                  seat.id
-                )
-              );
+              chipFlight.throwChip({
+                fromEl: dealerRef.current,
+                toEl: winZoneEl,
+                value: seatStake >= 500 ? 500 : seatStake >= 100 ? 100 : 20,
+                size: 21,
+                delay: 40 + sIdx * 35,
+                zoneKey: winner,
+                maxZoneChips: 30,
+                scatter: 0.28,
+                owner: 'dealer',
+              });
             }
-          });
-
-          // Dealer payout chips for winning online players
-          onlinePlayersRef.current.forEach((op, oIdx) => {
-            const opStake = seatBetsRef.current[op.id]?.[winner] ?? 0;
-            if (opStake > 0) {
-              payoutChips.push(
-                buildPlacedChip(
-                  winner,
-                  opStake >= 500 ? 500 : opStake >= 100 ? 100 : 20,
-                  existingWinCount + payoutChips.length,
-                  dealerRef.current,
-                  60 + oIdx * 30,
-                  op.id
-                )
-              );
-            }
-          });
-
-          setBoardChips((prevChips) => {
-            const moved = prevChips.map((chip) => {
-              if (chip.zone !== winner) {
-                const { dx, dy } = computeSettleOffset(chip, dealerRef.current);
-                return { ...chip, settleDx: dx, settleDy: dy, settleFade: true };
-              }
-              return chip;
-            });
-            return [...moved, ...payoutChips];
           });
         }, 2850);
 
-        // Step 5: Move winning zone chips smoothly to each winning owner (avatar / seats / crowd)
+        // Step 5: Glide winning zone chips smoothly back to winning player / seats / crowd
         scheduleTimeout(() => {
-          setBoardChips((prevChips) =>
-            prevChips.map((chip) => {
-              if (chip.zone === winner && !chip.settleFade) {
-                const targetEl =
-                  chip.ownerId === 'me'
-                    ? avatarRef.current
-                    : chip.ownerId === 'other'
-                    ? onlinePlayersBtnRef.current
-                    : seatRefs.current[chip.ownerId] ?? onlinePlayersBtnRef.current;
-                const { dx, dy } = computeSettleOffset(chip, targetEl);
-                return { ...chip, settleDx: dx, settleDy: dy, settleFade: true };
-              }
-              return chip;
-            })
-          );
+          const bets = myBetsRef.current;
+          const winBet = bets[winner];
+          const winZoneEl = getZoneRef(winner);
+
+          chipFlight.sweepChips({
+            zoneKey: winner,
+            toEl: winBet > 0 ? avatarRef.current : onlinePlayersBtnRef.current,
+            duration: 500,
+            maxAnimated: 26,
+            staggerMs: 14,
+          });
+
+          if (winBet > 0) {
+            chipFlight.throwBurst(
+              winBet * (winner === 'Tie' ? 9 : 2),
+              {
+                fromEl: winZoneEl,
+                toEl: avatarRef.current,
+                size: 22,
+                persist: false,
+                fadeOutOnLand: true,
+                duration: 480,
+                scatter: 0.08,
+                owner: 'self',
+              },
+              4,
+              42
+            );
+          }
+
+          seatsRef.current.forEach((seat, sIdx) => {
+            const seatStake = seatBetsRef.current[seat.id]?.[winner] ?? 0;
+            if (seatStake > 0) {
+              chipFlight.throwChip({
+                fromEl: winZoneEl,
+                toEl: seatRefs.current[seat.id] ?? null,
+                value: seatStake >= 500 ? 500 : seatStake >= 100 ? 100 : 20,
+                size: 20,
+                delay: sIdx * 32,
+                persist: false,
+                fadeOutOnLand: true,
+                duration: 470,
+                scatter: 0.08,
+                owner: 'seat',
+              });
+            }
+          });
         }, 3950);
 
         // Step 6: Confirmed settlement -> update balances + show +amount floats on ALL winning profiles
@@ -1042,7 +907,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         }
 
         scheduleTimeout(() => {
-          setBoardChips([]);
+          chipFlight.clearAll();
           setTablePools({ Tie: 0, D: 0, T: 0 });
           setMyBets({ Tie: 0, D: 0, T: 0 });
           seatBetsRef.current = createEmptySeatBets();
@@ -1054,6 +919,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           setRevealDragon(false);
           setRevealTiger(false);
           setRoundWinner(null);
+          setRoundWinPayout(0);
           setTableResetting(false);
 
           // Check for any seated or online player whose balance ran out (< 1) -> remove & replace with new named player
@@ -1146,7 +1012,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     }, 1000);
 
     return () => window.clearInterval(tick);
-  }, [buildPlacedChip, computeSettleOffset, flashRoomToast, scheduleTimeout]);
+  }, [chipFlight, flashRoomToast, getZoneRef, scheduleTimeout]);
 
   const totalStaked = myBets.D + myBets.T + myBets.Tie;
   const availableBalance = Math.max(0, Number(player.balance.toFixed(2)));
@@ -1178,22 +1044,19 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     const zoneLabel = zone === 'D' ? 'Dragon' : zone === 'T' ? 'Tiger' : 'Tie';
     onAdjustBalance(-selectedChip, `Dragon VS Tiger Bet (${zoneLabel})`, selectedChip);
 
-    const existingZoneCount = boardChipsRef.current.filter((c) => c.zone === zone).length;
-    const newChip = buildPlacedChip(
-      zone,
-      selectedChip,
-      existingZoneCount,
-      avatarRef.current,
-      0,
-      'me'
-    );
+    chipFlight.throwChip({
+      fromEl: avatarRef.current,
+      toEl: getZoneRef(zone),
+      value: selectedChip,
+      size: 22,
+      zoneKey: zone,
+      maxZoneChips: 24,
+      scatter: zone === 'Tie' ? 0.34 : 0.3,
+      owner: 'self',
+    });
 
     setMyBets((prev) => ({ ...prev, [zone]: prev[zone] + selectedChip }));
     setTablePools((prev) => ({ ...prev, [zone]: prev[zone] + selectedChip }));
-    setBoardChips((prev) => {
-      const merged = [...prev, newChip];
-      return merged.length > 108 ? merged.slice(merged.length - 108) : merged;
-    });
   };
 
   const handleRebet = () => {
@@ -1225,19 +1088,23 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     soundFX.playCoin();
     onAdjustBalance(-needed, 'Dragon VS Tiger Rebet', needed);
 
-    const newChips: PlacedChip[] = [];
-    let delay = 0;
+    let zoneOffset = 0;
     (['Tie', 'D', 'T'] as BetZone[]).forEach((z) => {
       const amt = lastRoundBets[z];
       if (amt > 0) {
-        const existingCount =
-          boardChipsRef.current.filter((c) => c.zone === z).length +
-          newChips.filter((c) => c.zone === z).length;
         const chipVal = chipSlots.includes(amt) ? amt : selectedChip;
-        newChips.push(
-          buildPlacedChip(z, chipVal, existingCount, avatarRef.current, delay, 'me')
-        );
-        delay += 75;
+        chipFlight.throwChip({
+          fromEl: avatarRef.current,
+          toEl: getZoneRef(z),
+          value: chipVal,
+          size: 22,
+          delay: zoneOffset,
+          zoneKey: z,
+          maxZoneChips: 24,
+          scatter: z === 'Tie' ? 0.34 : 0.3,
+          owner: 'self',
+        });
+        zoneOffset += 65;
       }
     });
 
@@ -1251,18 +1118,11 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       D: prev.D + lastRoundBets.D,
       T: prev.T + lastRoundBets.T,
     }));
-    setBoardChips((prev) => {
-      const merged = [...prev, ...newChips];
-      return merged.length > 108 ? merged.slice(merged.length - 108) : merged;
-    });
 
     flashRoomToast(`Rebet ₹${needed} placed!`);
   };
 
   const recent11 = history.slice(-11);
-  const tieChips = boardChips.filter((c) => c.zone === 'Tie');
-  const dragonChips = boardChips.filter((c) => c.zone === 'D');
-  const tigerChips = boardChips.filter((c) => c.zone === 'T');
   const isWarningCountdown = phase === 'betting' && timer <= 3 && timer > 0;
   const bothRevealed = revealDragon && revealTiger && dragonCard && tigerCard;
 
@@ -1338,8 +1198,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               className="absolute left-[4%] top-[24%] w-[62%] h-[42%] rounded-full animate-card-fire-lick mix-blend-screen"
               style={{
                 background:
-                  'radial-gradient(ellipse at 45% 55%, rgba(125,243,255,0.72) 0%, rgba(56,189,248,0.45) 55%, transparent 82%)',
-                filter: 'blur(3px)',
+                  'radial-gradient(ellipse at 45% 55%, rgba(125,243,255,0.65) 0%, rgba(56,189,248,0.38) 55%, transparent 82%)',
               }}
             />
             {/* Glowing Blue Dragon Eye */}
@@ -1386,8 +1245,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               className="absolute right-[4%] top-[14%] w-[68%] h-[46%] rounded-full animate-card-fire-lick mix-blend-screen"
               style={{
                 background:
-                  'radial-gradient(ellipse at 50% 60%, rgba(255,235,120,0.72) 0%, rgba(251,146,60,0.48) 55%, transparent 82%)',
-                filter: 'blur(3px)',
+                  'radial-gradient(ellipse at 50% 60%, rgba(255,235,120,0.65) 0%, rgba(251,146,60,0.42) 55%, transparent 82%)',
               }}
             />
             {/* Glowing Golden Tiger Eye */}
@@ -1725,18 +1583,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 1:9
               </span>
             </div>
-
-
-
-            {roundWinner === 'Tie' && (
-              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center animate-victory-pop">
-                <div className="px-4 py-1 rounded-full bg-gradient-to-r from-emerald-500/95 via-purple-600/95 to-emerald-500/95 border-2 border-emerald-200 shadow-[0_0_24px_rgba(52,211,153,0.95)]">
-                  <span className="font-arcade text-[18px] text-white tracking-wider drop-shadow">
-                    TIE 1:9 WIN!
-                  </span>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Bottom Player Bet Strip */}
@@ -1792,28 +1638,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               </span>
               <span className="text-[14px] font-extrabold text-[#bdd4ff] mt-0.5">1:2</span>
             </div>
-
-
-
-            {/* Showdown Glowing Blue Dragon Sprite Sheet Celebration */}
-            {roundWinner === 'D' && (
-              <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden flex items-center justify-center">
-                <div
-                  className="absolute w-[82%] max-w-[156px] aspect-square rounded-full animate-vortex-spin"
-                  style={{
-                    background:
-                      'conic-gradient(from 0deg, transparent, rgba(56,189,248,0.55), rgba(147,197,253,0.8), transparent, rgba(56,189,248,0.5), transparent)',
-                    filter: 'blur(5px)',
-                  }}
-                />
-                <WinSpriteAnimation
-                  sheet={DVT_WIN_SHEETS.dragon}
-                  fallbackSrc="/assets/sprites/dvt/board_dragon_wm.png"
-                  className="relative w-[88%] max-w-[160px] h-[94%] max-h-[168px] object-contain"
-                  glowColor="rgba(56,189,248,0.9)"
-                />
-              </div>
-            )}
           </div>
 
           {/* Bottom Player Bet Strip */}
@@ -1869,28 +1693,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               </span>
               <span className="text-[14px] font-extrabold text-[#ffe0a3] mt-0.5">1:2</span>
             </div>
-
-
-
-            {/* Showdown Blazing Fire Tiger Sprite Sheet Celebration */}
-            {roundWinner === 'T' && (
-              <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden flex items-center justify-center">
-                <div
-                  className="absolute w-[82%] max-w-[156px] aspect-square rounded-full animate-vortex-spin"
-                  style={{
-                    background:
-                      'conic-gradient(from 0deg, transparent, rgba(255,115,0,0.6), rgba(255,220,80,0.8), transparent, rgba(234,88,12,0.6), transparent)',
-                    filter: 'blur(5px)',
-                  }}
-                />
-                <WinSpriteAnimation
-                  sheet={DVT_WIN_SHEETS.tiger}
-                  fallbackSrc="/assets/sprites/dvt/board_tiger_wm.png"
-                  className="relative w-[88%] max-w-[160px] h-[94%] max-h-[172px] object-contain"
-                  glowColor="rgba(251,146,60,0.9)"
-                />
-              </div>
-            )}
           </div>
 
           {/* Bottom Player Bet Strip */}
@@ -2235,57 +2037,18 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           </button>
         </div>
 
-        {/* Floating Room Toast */}
-        {/* Shared board-level chip layer: flights cross every zone and remain visible above the board. */}
-        <div className="pointer-events-none absolute inset-0 z-[37] overflow-visible">
-          {[
-            { key: 'Tie', chips: tieChips, box: 'left-[5.5%] right-[5.5%] top-[36.2%] h-[10.8%]', strip: 'top-[18px] bottom-[18px]' },
-            { key: 'D', chips: dragonChips, box: 'left-[5.5%] w-[43.5%] top-[48.1%] h-[26%]', strip: 'top-[22px] bottom-[22px]' },
-            { key: 'T', chips: tigerChips, box: 'left-[51%] w-[43.5%] top-[48.1%] h-[26%]', strip: 'top-[22px] bottom-[22px]' },
-          ].map(({ key, chips, box, strip }) => (
-            <div key={key} className={`absolute ${box} overflow-visible`}>
-              <div className={`absolute inset-x-0 ${strip} overflow-visible`}>
-                {chips.map((c) => (
-                <div
-                  key={c.id}
-                  className="absolute"
-                  style={{
-                    left: `${c.x}%`,
-                    top: `${c.y}%`,
-                    transform:
-                      c.settleDx !== undefined
-                        ? `translate3d(calc(-50% + ${c.settleDx}px), calc(-50% + ${c.settleDy}px), 0) scale(0.82)`
-                        : `translate3d(-50%, calc(-50% + ${c.stackOffsetY}px), 0)`,
-                    opacity: c.settleFade ? 0 : 1,
-                    transition:
-                      c.settleDx !== undefined
-                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms cubic-bezier(0.65, 0, 1, 1)'
-                        : undefined,
-                  }}
-                >
-                  <div
-                    className="animate-chip-arc"
-                    style={
-                      {
-                        '--from-x': `${c.fromX}px`,
-                        '--from-y': `${c.fromY}px`,
-                        '--arc-x': `${c.arcX}px`,
-                        '--arc-y': `${c.arcY}px`,
-                        '--rot-start': `${c.rotStart}deg`,
-                        '--rot-mid': `${c.rotMid}deg`,
-                        '--rot-end': `${c.rotEnd}deg`,
-                        animationDelay: `${c.delayMs}ms`,
-                      } as React.CSSProperties
-                    }
-                  >
-                    <CasinoChip value={c.value} size="board" />
-                  </div>
-                </div>
-              ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        {/* GPU-accelerated requestAnimationFrame Chip Flight & Table Chip Layer */}
+        <ChipFlightOverlay controller={chipFlight} className="z-[37]" />
+
+        {/* Modern High-FPS Winning Celebration Overlay (Dragon / Tiger / Tie) */}
+        {roundWinner && (
+          <DragonTigerWinCelebration
+            winner={
+              roundWinner === 'D' ? 'dragon' : roundWinner === 'T' ? 'tiger' : 'tie'
+            }
+            payout={roundWinPayout}
+          />
+        )}
 
         {roomToast && (
           <div className="pointer-events-none absolute top-[24%] left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-black/85 border border-amber-300 text-xs font-black text-amber-200 shadow-xl whitespace-nowrap">

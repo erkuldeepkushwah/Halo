@@ -18,6 +18,10 @@ import {
   pickSeatChip,
 } from '../dragonTiger/dvtData';
 import { PlayerInfoModal, PlayersListModal } from '../dragonTiger/DvtSubModals';
+import {
+  ChipFlightOverlay,
+  useChipFlightController,
+} from '../shared/ChipFlightLayer';
 
 interface RedVsBlackRoomProps {
   player: PlayerState;
@@ -40,15 +44,6 @@ interface HandEval {
   label: string;
   luckyMult: number;
   score: number;
-}
-
-interface TableChip {
-  id: string;
-  zone: RvbZone;
-  denom: ChipDenom;
-  xPct: number;
-  yPct: number;
-  rot: number;
 }
 
 const SUITS: Suit[] = ['♠', '♥', '♦', '♣'];
@@ -123,33 +118,42 @@ const SEATS_RVB: TableSeat[] = [
   { ...DVT_SEATS[5], name: 'Raza Kha..', fullName: 'Raza Khan', vip: 4, balance: 2490 },
 ];
 
-const PlayingCardView: React.FC<{ card: Card; faceUp: boolean }> = ({ card, faceUp }) => {
-  if (!faceUp) {
-    return (
-      <img
-        src="/assets/sprites/dvt/card_back.png"
-        alt="Card Back"
-        className="w-[42px] h-[58px] rounded-[4px] object-cover shadow-md border border-amber-200/70"
-      />
-    );
-  }
+const PlayingCardView: React.FC<{ card: Card; faceUp: boolean; delayMs?: number }> = ({
+  card,
+  faceUp,
+  delayMs = 0,
+}) => {
   const isRed = card.suit === '♥' || card.suit === '♦';
   return (
-    <div className="w-[42px] h-[58px] rounded-[4px] bg-white border border-slate-300 shadow-md flex flex-col justify-between p-1 select-none">
+    <div className="w-[42px] h-[58px] dvt-card-perspective select-none">
       <div
-        className={`flex flex-col items-start leading-none font-black ${
-          isRed ? 'text-red-600' : 'text-slate-900'
-        }`}
+        className={`dvt-card-flipper ${faceUp ? 'is-flipped' : ''}`}
+        style={{ transitionDelay: faceUp ? `${delayMs}ms` : '0ms' }}
       >
-        <span className="text-[14px] tracking-tighter">{RANK_LABEL(card.rank)}</span>
-        <span className="text-[11px]">{card.suit}</span>
-      </div>
-      <div
-        className={`self-end text-[20px] leading-none -mt-3 ${
-          isRed ? 'text-red-600' : 'text-slate-900'
-        }`}
-      >
-        {card.suit}
+        <div className="dvt-card-face rounded-[4px] overflow-hidden shadow-md border border-amber-200/70">
+          <img
+            src="/assets/sprites/dvt/card_back.png"
+            alt="Card Back"
+            className="w-full h-full object-cover"
+          />
+        </div>
+        <div className="dvt-card-face dvt-card-face-front rounded-[4px] bg-white border border-slate-300 shadow-md flex flex-col justify-between p-1">
+          <div
+            className={`flex flex-col items-start leading-none font-black ${
+              isRed ? 'text-red-600' : 'text-slate-900'
+            }`}
+          >
+            <span className="text-[14px] tracking-tighter">{RANK_LABEL(card.rank)}</span>
+            <span className="text-[11px]">{card.suit}</span>
+          </div>
+          <div
+            className={`self-end text-[20px] leading-none -mt-3 ${
+              isRed ? 'text-red-600' : 'text-slate-900'
+            }`}
+          >
+            {card.suit}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -193,7 +197,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
     black: 0,
     lucky: 0,
   });
-  const [tableChips, setTableChips] = useState<TableChip[]>([]);
+  const chipFlight = useChipFlightController();
 
   const [toast, setToast] = useState<string | null>(null);
   const [winAmt, setWinAmt] = useState<number | null>(null);
@@ -239,6 +243,16 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
   const seatTotalWonRef = useRef<Record<string, number>>({});
   const mountedRef = useRef(true);
 
+  const playerAvatarRef = useRef<HTMLDivElement | null>(null);
+  const onlineBtnRef = useRef<HTMLButtonElement | null>(null);
+  const dealerAnchorRef = useRef<HTMLDivElement | null>(null);
+  const seatRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const zoneRefs = useRef<Record<RvbZone, HTMLButtonElement | null>>({
+    red: null,
+    black: null,
+    lucky: null,
+  });
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -265,17 +279,29 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
     return () => window.clearInterval(t);
   }, []);
 
-  const spawnChip = useCallback((zone: RvbZone, denom: ChipDenom) => {
-    const chip: TableChip = {
-      id: `rvb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      zone,
-      denom,
-      xPct: 16 + Math.random() * 68,
-      yPct: 24 + Math.random() * 56,
-      rot: Math.floor(Math.random() * 44 - 22),
-    };
-    setTableChips((prev) => [...prev.slice(-78), chip]);
-  }, []);
+  const throwTableChip = useCallback(
+    (
+      zone: RvbZone,
+      denom: ChipDenom,
+      fromEl: HTMLElement | null,
+      owner: 'self' | 'seat' | 'online' = 'self',
+      delay = 0
+    ) => {
+      chipFlight.throwChip({
+        fromEl,
+        toEl: zoneRefs.current[zone],
+        sprite: CHIP_META[denom]?.sprite,
+        value: denom,
+        size: 24,
+        delay,
+        zoneKey: zone,
+        maxZoneChips: 22,
+        scatter: 0.3,
+        owner,
+      });
+    },
+    [chipFlight]
+  );
 
   // Round countdown loop
   useEffect(() => {
@@ -307,9 +333,17 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                 return pay;
               };
 
+              const winZones: RvbZone[] = winEval.luckyMult > 0 ? [winSide, 'lucky'] : [winSide];
+              chipFlight.sweepChips({
+                excludeZoneKeys: winZones,
+                toEl: dealerAnchorRef.current,
+                duration: 440,
+                maxAnimated: 22,
+              });
+
               const nextSeatWins: Record<string, number> = {};
               let anySeatWon = false;
-              seatsRef.current.forEach((seat) => {
+              seatsRef.current.forEach((seat, sIdx) => {
                 const winPay = calcRvbPayout(seatBetsRef.current[seat.id]);
                 if (winPay > 0) {
                   seat.balance += winPay;
@@ -317,6 +351,16 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                     (seatTotalWonRef.current[seat.id] ?? 0) + winPay;
                   nextSeatWins[seat.id] = winPay;
                   anySeatWon = true;
+                  chipFlight.throwChip({
+                    fromEl: zoneRefs.current[winSide],
+                    toEl: seatRefs.current[seat.id] ?? null,
+                    value: winPay >= 500 ? 500 : winPay >= 100 ? 100 : 20,
+                    size: 21,
+                    delay: 150 + sIdx * 35,
+                    persist: false,
+                    fadeOutOnLand: true,
+                    duration: 460,
+                  });
                 }
               });
               if (anySeatWon) {
@@ -346,15 +390,41 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
 
               const bets = myBetsRef.current;
               const wagered = bets.red + bets.black + bets.lucky;
+              let playerWon = false;
               if (wagered > 0) {
                 setLastMyBets({ ...bets });
                 const payout = calcRvbPayout(bets);
                 if (payout > 0) {
+                  playerWon = true;
                   setWinAmt(payout);
                   onAdjustBalance(payout, `Red VS Black Win (${winSide.toUpperCase()})`, 0);
+                  chipFlight.throwBurst(
+                    payout,
+                    {
+                      fromEl: zoneRefs.current[bets[winSide] > 0 ? winSide : 'lucky'],
+                      toEl: playerAvatarRef.current,
+                      size: 22,
+                      persist: false,
+                      fadeOutOnLand: true,
+                      duration: 480,
+                      scatter: 0.08,
+                    },
+                    4,
+                    45
+                  );
                   window.setTimeout(() => setWinAmt(null), 2600);
                 }
               }
+
+              window.setTimeout(() => {
+                if (!mountedRef.current) return;
+                chipFlight.sweepChips({
+                  zoneKeys: winZones,
+                  toEl: playerWon ? playerAvatarRef.current : onlineBtnRef.current,
+                  duration: 480,
+                  maxAnimated: 22,
+                });
+              }, 300);
             }, 900);
 
             return 5;
@@ -364,7 +434,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
             setWinner(null);
             setMyBets({ red: 0, black: 0, lucky: 0 });
             setTableBets({ red: 0, black: 0, lucky: 0 });
-            setTableChips([]);
+            chipFlight.clearAll();
             seatBetsRef.current = {};
             setSeatWinFloats({});
             setOtherWinFloat(null);
@@ -434,7 +504,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [phase, onAdjustBalance, showToast]);
+  }, [chipFlight, phase, onAdjustBalance, showToast]);
 
   // All 6 Seated Players + Online Players (2000-5000 balance) continuously betting every round
   useEffect(() => {
@@ -486,7 +556,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
               }
               seatBetsRef.current[seat.id][z] += d;
               addPools[z] += d;
-              spawnChip(z, d);
+              throwTableChip(z, d, seatRefs.current[seat.id] ?? null, 'seat', i * 75);
               continue;
             }
           }
@@ -508,7 +578,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
               }
               seatBetsRef.current[op.id][z] += d;
               addPools[z] += d;
-              spawnChip(z, d);
+              throwTableChip(z, d, onlineBtnRef.current, 'online', i * 75);
               continue;
             }
           }
@@ -521,7 +591,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
         }
         seatBetsRef.current.other[z] += d;
         addPools[z] += d;
-        spawnChip(z, d);
+        throwTableChip(z, d, onlineBtnRef.current, 'online', i * 75);
       }
 
       if (seatsChanged) {
@@ -543,7 +613,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
       }));
     }, 420);
     return () => window.clearInterval(t);
-  }, [phase, spawnChip]);
+  }, [phase, throwTableChip]);
 
   const placeBet = (zone: RvbZone) => {
     if (phase !== 'betting') {
@@ -569,7 +639,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
     onAdjustBalance(-selectedChip, `Red VS Black Bet (${zone.toUpperCase()})`, selectedChip);
     setMyBets((prev) => ({ ...prev, [zone]: prev[zone] + selectedChip }));
     setTableBets((prev) => ({ ...prev, [zone]: prev[zone] + selectedChip }));
-    spawnChip(zone, selectedChip);
+    throwTableChip(zone, selectedChip, playerAvatarRef.current, 'self', 0);
   };
 
   const handleRebet = () => {
@@ -605,32 +675,18 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
       black: prev.black + lastMyBets.black,
       lucky: prev.lucky + lastMyBets.lucky,
     }));
+    let stagger = 0;
     (['red', 'black', 'lucky'] as RvbZone[]).forEach((z) => {
-      if (lastMyBets[z] > 0) spawnChip(z, selectedChip);
+      if (lastMyBets[z] > 0) {
+        throwTableChip(z, selectedChip, playerAvatarRef.current, 'self', stagger);
+        stagger += 60;
+      }
     });
   };
 
   const redEval = evaluateTeenPattiHand(hands.red);
   const blackEval = evaluateTeenPattiHand(hands.black);
   const ticker = TICKER_MESSAGES[tickerIdx];
-
-  const renderZoneChips = (zone: RvbZone) =>
-    tableChips
-      .filter((c) => c.zone === zone)
-      .slice(-24)
-      .map((c) => (
-        <img
-          key={c.id}
-          src={CHIP_META[c.denom].sprite}
-          alt=""
-          className="animate-table-chip-enter pointer-events-none absolute z-40 w-7 h-7 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.7)]"
-          style={{
-            left: `${c.xPct}%`,
-            top: `${c.yPct}%`,
-            transform: `translate(-50%, -50%) rotate(${c.rot}deg)`,
-          }}
-        />
-      ));
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0d0e15]">
@@ -690,7 +746,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
         </div>
 
         {/* Center Golden Alarm Clock */}
-        <div className="shrink-0 flex flex-col items-center my-1.5">
+        <div ref={dealerAnchorRef} className="shrink-0 flex flex-col items-center my-1.5">
           <div className="relative w-11 h-11 rounded-full bg-gradient-to-b from-amber-300 via-amber-500 to-amber-700 p-[3px] shadow-[0_0_14px_rgba(251,191,36,0.5)]">
             <span className="absolute -top-1.5 left-1 w-3 h-2 rounded-t-full bg-amber-400 -rotate-30" />
             <span className="absolute -top-1.5 right-1 w-3 h-2 rounded-t-full bg-amber-400 rotate-30" />
@@ -743,7 +799,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
               {/* RED Hand (Left) */}
               <div className="relative flex items-center justify-center gap-1 pr-1">
                 {hands.red.map((c, i) => (
-                  <PlayingCardView key={i} card={c} faceUp={phase === 'showdown'} />
+                  <PlayingCardView key={i} card={c} faceUp={phase === 'showdown'} delayMs={i * 110} />
                 ))}
                 {phase === 'showdown' && (
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
@@ -753,7 +809,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                   </div>
                 )}
                 {winner === 'red' && (
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center animate-victory-pop">
                     <div className="px-3 py-0.5 -rotate-12 rounded bg-gradient-to-b from-red-500 to-red-700 border-2 border-amber-300 text-[16px] font-black text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.9)]">
                       WIN
                     </div>
@@ -764,7 +820,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
               {/* BLACK Hand (Right) */}
               <div className="relative flex items-center justify-center gap-1 pl-1">
                 {hands.black.map((c, i) => (
-                  <PlayingCardView key={i} card={c} faceUp={phase === 'showdown'} />
+                  <PlayingCardView key={i} card={c} faceUp={phase === 'showdown'} delayMs={260 + i * 110} />
                 ))}
                 {phase === 'showdown' && (
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
@@ -774,7 +830,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                   </div>
                 )}
                 {winner === 'black' && (
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center animate-victory-pop">
                     <div className="px-3 py-0.5 -rotate-12 rounded bg-gradient-to-b from-red-500 to-red-700 border-2 border-amber-300 text-[16px] font-black text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.9)]">
                       WIN
                     </div>
@@ -785,6 +841,9 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
 
             {/* Center LUCKY Hit Zone */}
             <button
+              ref={(el) => {
+                zoneRefs.current.lucky = el;
+              }}
               type="button"
               onClick={() => placeBet('lucky')}
               className={`relative flex-1 flex flex-col items-center justify-center border-b border-sky-300/35 cursor-pointer active:bg-sky-400/15 transition overflow-visible ${
@@ -804,13 +863,15 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
               <span className="text-[9.5px] font-bold text-sky-100/65">
                 Pair x2 · Color x3 · Seq x4 · Trail x10
               </span>
-              {renderZoneChips('lucky')}
             </button>
 
             {/* Bottom Split Zones: RED 1:2 | BLACK 1:2 */}
             <div className="flex-1 grid grid-cols-2 divide-x divide-sky-300/35">
               {/* RED */}
               <button
+                ref={(el) => {
+                  zoneRefs.current.red = el;
+                }}
                 type="button"
                 onClick={() => placeBet('red')}
                 className={`relative flex flex-col items-center justify-center transition overflow-visible ${
@@ -830,11 +891,13 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                 </span>
                 <span className="text-[20px] font-black text-[#c93424] tracking-wide">RED</span>
                 <span className="text-[16px] font-black text-[#a8261a] -mt-1">1:2</span>
-                {renderZoneChips('red')}
               </button>
 
               {/* BLACK */}
               <button
+                ref={(el) => {
+                  zoneRefs.current.black = el;
+                }}
                 type="button"
                 onClick={() => placeBet('black')}
                 className={`relative flex flex-col items-center justify-center transition overflow-visible ${
@@ -854,7 +917,6 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                 </span>
                 <span className="text-[20px] font-black text-[#0f172a] tracking-wide">BLACK</span>
                 <span className="text-[16px] font-black text-[#1e293b] -mt-1">1:2</span>
-                {renderZoneChips('black')}
               </button>
             </div>
 
@@ -902,6 +964,9 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
             return (
               <button
                 key={seat.id}
+                ref={(el) => {
+                  seatRefs.current[seat.id] = el;
+                }}
                 type="button"
                 onClick={() => {
                   soundFX.playClick();
@@ -978,7 +1043,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
             </button>
           </div>
 
-          <div className="flex flex-col items-center -mt-3">
+          <div ref={playerAvatarRef} className="flex flex-col items-center -mt-3">
             <div className="relative w-14 h-14 rounded-full p-[2px] bg-gradient-to-b from-slate-200 to-slate-500 shadow-lg">
               <img
                 src="/assets/sprites/avatar.png"
@@ -996,6 +1061,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
 
           <div className="flex items-center gap-2">
             <button
+              ref={onlineBtnRef}
               type="button"
               onClick={() => {
                 soundFX.playClick();
@@ -1032,6 +1098,9 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
             </button>
           </div>
         </div>
+
+        {/* GPU-accelerated requestAnimationFrame Chip Flight Layer */}
+        <ChipFlightOverlay controller={chipFlight} className="z-[36]" />
 
         {/* Bottom Chip Tray + REBET */}
         <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#2f3242] to-[#1a1c28] border-t border-slate-500/40 px-2.5 py-1.5 flex items-center justify-between gap-1">

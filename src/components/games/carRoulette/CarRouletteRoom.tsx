@@ -22,6 +22,8 @@ import {
   pickCrowdChip,
   pickSeatChip,
 } from '../dragonTiger/dvtData';
+import { ChipFlightOverlay, useChipFlightController } from '../shared/ChipFlightLayer';
+import { runRafStepSequence } from '../shared/rafUtils';
 
 export type CarBrandId =
   | 'ferrari'
@@ -128,36 +130,6 @@ function createInitialCarPools(): Record<CarBrandId, number> {
   };
 }
 
-interface PlacedCarChip {
-  id: string;
-  brandId: CarBrandId;
-  value: number;
-  x: number;
-  y: number;
-  fromX: number;
-  fromY: number;
-}
-
-function createInitialCarChips(): PlacedCarChip[] {
-  const chips: PlacedCarChip[] = [];
-  const vals = [1, 5, 10, 20, 50, 100, 500];
-  CAR_BRANDS.forEach((b, idx) => {
-    const count = idx >= 4 ? 4 : 2;
-    for (let i = 0; i < count; i += 1) {
-      chips.push({
-        id: `init-car-${b.id}-${i}`,
-        brandId: b.id,
-        value: vals[(idx + i * 2) % vals.length],
-        x: 24 + Math.random() * 52,
-        y: 32 + Math.random() * 44,
-        fromX: 0,
-        fromY: 0,
-      });
-    }
-  });
-  return chips;
-}
-
 function pickWeightedCarSlot(): number {
   const total = CAR_BRANDS.reduce((a, b) => a + b.weight, 0);
   let r = Math.random() * total;
@@ -219,7 +191,6 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
   const [myBets, setMyBets] = useState<Record<CarBrandId, number>>(EMPTY_CAR_NUMS);
   const [lastRoundBets, setLastRoundBets] = useState<Record<CarBrandId, number>>(EMPTY_CAR_NUMS);
   const [tablePools, setTablePools] = useState<Record<CarBrandId, number>>(createInitialCarPools);
-  const [boardChips, setBoardChips] = useState<PlacedCarChip[]>(createInitialCarChips);
 
   const [drawingNotice, setDrawingNotice] = useState<string | null>(null);
   const [roomToast, setRoomToast] = useState<string | null>(null);
@@ -262,19 +233,60 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
   const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
   const seatBetsRef = useRef<Record<string, Record<CarBrandId, number>>>({});
   const seatTotalWonRef = useRef<Record<string, number>>({});
+  const chipFlight = useChipFlightController();
   const onlinePlayersBtnRef = useRef<HTMLButtonElement | null>(null);
+  const playerBalanceRef = useRef<HTMLDivElement | null>(null);
+  const arenaCenterRef = useRef<HTMLDivElement | null>(null);
+  const seatRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const zoneRefs = useRef<Record<CarBrandId, HTMLButtonElement | null>>({
+    ferrari: null,
+    lambo: null,
+    maserati: null,
+    porsche: null,
+    mercedes: null,
+    bmw: null,
+    lexus: null,
+    vw: null,
+  });
   const onAdjustRef = useRef(onAdjustBalance);
   onAdjustRef.current = onAdjustBalance;
   const spinTimerRef = useRef<number | null>(null);
+  const cancelSpinRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
+    const rafId = requestAnimationFrame(() => {
+      if (!mountedRef.current) return;
+      const vals = [1, 5, 10, 20, 50, 100];
+      CAR_BRANDS.forEach((b, idx) => {
+        const count = idx >= 4 ? 2 : 1;
+        for (let i = 0; i < count; i += 1) {
+          chipFlight.throwChip({
+            fromEl: onlinePlayersBtnRef.current,
+            fromFallback: { x: 0.78, y: 0.84 },
+            toEl: zoneRefs.current[b.id],
+            value: vals[(idx + i * 2) % vals.length],
+            size: 19,
+            scatter: 0.28,
+            duration: 240,
+            delay: idx * 35 + i * 25,
+            zoneKey: b.id,
+            maxZoneChips: 12,
+            owner: 'online',
+          });
+        }
+      });
+    });
     return () => {
       mountedRef.current = false;
+      cancelAnimationFrame(rafId);
+      cancelSpinRef.current?.();
+      cancelSpinRef.current = null;
       if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
+      chipFlight.clearAll();
     };
-  }, []);
+  }, [chipFlight]);
 
   const flashToast = useCallback((msg: string) => {
     setRoomToast(msg);
@@ -296,7 +308,6 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
     const iv = window.setInterval(() => {
       if (phaseRef.current !== 'betting' || timerRef.current <= 1) return;
 
-      const batch: PlacedCarChip[] = [];
       const addPools = EMPTY_CAR_NUMS();
       let seatsChanged = false;
       let onlineChanged = false;
@@ -340,15 +351,18 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               seatBetsRef.current[seat.id][brandId] += val;
               addPools[brandId] += val;
               const idx = seatsRef.current.findIndex((s) => s.id === seat.id);
-              const rowIdx = seat.side === 'left' ? idx : idx - 3;
-              batch.push({
-                id: `cc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
-                brandId,
+              chipFlight.throwChip({
+                fromEl: seatRefs.current[seat.id],
+                fromFallback: { x: seat.side === 'left' ? 0.08 : 0.92, y: 0.32 },
+                toEl: zoneRefs.current[brandId],
                 value: val,
-                x: 20 + Math.random() * 60,
-                y: 28 + Math.random() * 48,
-                fromX: seat.side === 'left' ? -115 : 115,
-                fromY: -90 + Math.max(0, rowIdx) * 75,
+                size: 19,
+                scatter: 0.28,
+                delay: k * 65,
+                zoneKey: brandId,
+                maxZoneChips: 12,
+                owner: 'seat',
+                seatIndex: idx,
               });
               continue;
             }
@@ -371,14 +385,17 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               }
               seatBetsRef.current[op.id][brandId] += val;
               addPools[brandId] += val;
-              batch.push({
-                id: `cc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
-                brandId,
+              chipFlight.throwChip({
+                fromEl: onlinePlayersBtnRef.current,
+                fromFallback: { x: 0.78, y: 0.84 },
+                toEl: zoneRefs.current[brandId],
                 value: val,
-                x: 20 + Math.random() * 60,
-                y: 28 + Math.random() * 48,
-                fromX: 85,
-                fromY: 145,
+                size: 19,
+                scatter: 0.28,
+                delay: k * 65,
+                zoneKey: brandId,
+                maxZoneChips: 12,
+                owner: 'online',
               });
               continue;
             }
@@ -394,14 +411,17 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
         }
         seatBetsRef.current.other[brandId] += val;
         addPools[brandId] += val;
-        batch.push({
-          id: `cc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
-          brandId,
+        chipFlight.throwChip({
+          fromEl: onlinePlayersBtnRef.current,
+          fromFallback: { x: 0.78, y: 0.84 },
+          toEl: zoneRefs.current[brandId],
           value: val,
-          x: 20 + Math.random() * 60,
-          y: 28 + Math.random() * 48,
-          fromX: 85,
-          fromY: 145,
+          size: 19,
+          scatter: 0.28,
+          delay: k * 65,
+          zoneKey: brandId,
+          maxZoneChips: 12,
+          owner: 'online',
         });
       }
 
@@ -427,36 +447,39 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
         lexus: prev.lexus + addPools.lexus,
         vw: prev.vw + addPools.vw,
       }));
-      setBoardChips((prev) => [...prev.slice(-56), ...batch]);
-    }, 420);
+    }, 520);
 
     return () => window.clearInterval(iv);
-  }, [phase]);
+  }, [phase, chipFlight]);
 
   const runCarSpin = useCallback(() => {
     const targetSlot = pickWeightedCarSlot();
     const startSlot = activeSlotRef.current;
     const dist = (targetSlot - startSlot + 24) % 24;
     const totalSteps = 48 + (dist === 0 ? 24 : dist);
-    let step = 0;
     let cur = startSlot;
 
-    const advance = () => {
-      if (!mountedRef.current) return;
-      step += 1;
-      cur = (cur + 1) % 24;
-      setActiveSlot(cur);
-      setTrailSlots([cur, (cur + 23) % 24, (cur + 22) % 24, (cur + 21) % 24]);
-
-      if (step % 2 === 0 || step > totalSteps - 10) soundFX.playClick();
-
-      if (step < totalSteps) {
-        const rem = totalSteps - step;
+    cancelSpinRef.current?.();
+    cancelSpinRef.current = runRafStepSequence(
+      totalSteps,
+      (stepIdx) => {
+        if (stepIdx === 0) return 80;
+        const rem = totalSteps - stepIdx;
         let delay = 52;
         if (rem <= 15) delay = 72 + (15 - rem) * 14;
         if (rem <= 6) delay = 190 + (6 - rem) * 34;
-        spinTimerRef.current = window.setTimeout(advance, delay);
-      } else {
+        return delay;
+      },
+      (stepIdx) => {
+        if (!mountedRef.current) return;
+        cur = (cur + 1) % 24;
+        setActiveSlot(cur);
+        setTrailSlots([cur, (cur + 23) % 24, (cur + 22) % 24, (cur + 21) % 24]);
+        const step = stepIdx + 1;
+        if (step % 2 === 0 || step > totalSteps - 10) soundFX.playClick();
+      },
+      () => {
+        if (!mountedRef.current) return;
         const winId = CAR_TRACK_24[targetSlot].brandId;
         const winDef = CAR_MAP[winId];
         setTrailSlots([targetSlot]);
@@ -470,6 +493,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
 
         // Settle all 6 seated players
         const nextSeatWins: Record<string, number> = {};
+        const winningSeatIds: string[] = [];
         let anySeatWon = false;
         seatsRef.current.forEach((seat) => {
           const stake = seatBetsRef.current[seat.id]?.[winId] ?? 0;
@@ -478,6 +502,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
             seat.balance += winPay;
             seatTotalWonRef.current[seat.id] = (seatTotalWonRef.current[seat.id] ?? 0) + winPay;
             nextSeatWins[seat.id] = winPay;
+            winningSeatIds.push(seat.id);
             anySeatWon = true;
           }
         });
@@ -511,21 +536,90 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
         const bets = myBetsRef.current;
         const totalStaked = Object.values(bets).reduce((a, b) => a + b, 0);
         const winBet = bets[winId] || 0;
-        if (winBet > 0) {
-          const payout = winBet * winDef.multiplier;
+        const playerPayout = winBet > 0 ? winBet * winDef.multiplier : 0;
+        if (playerPayout > 0) {
           soundFX.playWin();
-          onAdjustRef.current(payout, `Car Roulette (${winDef.name} x${winDef.multiplier})`, 0);
-          flashToast(`YOU WON ₹${payout.toFixed(2)} ON ${winDef.name}!`);
+          onAdjustRef.current(
+            playerPayout,
+            `Car Roulette (${winDef.name} x${winDef.multiplier})`,
+            0
+          );
+          flashToast(`YOU WON ₹${playerPayout.toFixed(2)} ON ${winDef.name}!`);
         } else if (totalStaked > 0) {
           soundFX.playLoss();
         }
         if (totalStaked > 0) setLastRoundBets({ ...bets });
 
+        // Smooth GPU chip settlement sweeps
+        chipFlight.sweepChips({
+          excludeZoneKeys: [winId],
+          toEl: arenaCenterRef.current,
+          toFallback: { x: 0.5, y: 0.34 },
+          duration: 420,
+        });
+
+        window.setTimeout(() => {
+          if (!mountedRef.current) return;
+          if (playerPayout > 0) {
+            chipFlight.sweepChips({
+              zoneKey: winId,
+              toEl: playerBalanceRef.current,
+              toFallback: { x: 0.5, y: 0.86 },
+              duration: 480,
+            });
+            chipFlight.throwBurst(
+              playerPayout,
+              {
+                fromEl: zoneRefs.current[winId],
+                toEl: playerBalanceRef.current,
+                toFallback: { x: 0.5, y: 0.86 },
+                size: 21,
+                persist: false,
+                fadeOutOnLand: true,
+                owner: 'self',
+              },
+              5,
+              55
+            );
+          } else if (winningSeatIds.length > 0) {
+            chipFlight.sweepChips({
+              zoneKey: winId,
+              toEl: seatRefs.current[winningSeatIds[0]],
+              duration: 460,
+            });
+          } else if (totalOtherWin > 0) {
+            chipFlight.sweepChips({
+              zoneKey: winId,
+              toEl: onlinePlayersBtnRef.current,
+              duration: 460,
+            });
+          } else {
+            chipFlight.sweepChips({
+              zoneKey: winId,
+              toEl: arenaCenterRef.current,
+              duration: 420,
+            });
+          }
+
+          winningSeatIds.slice(0, 3).forEach((sid, idx) => {
+            chipFlight.throwChip({
+              fromEl: zoneRefs.current[winId],
+              toEl: seatRefs.current[sid],
+              value: 100,
+              size: 19,
+              delay: idx * 70,
+              persist: false,
+              fadeOutOnLand: true,
+              owner: 'seat',
+            });
+          });
+        }, 320);
+
         spinTimerRef.current = window.setTimeout(() => {
           if (!mountedRef.current) return;
           setShowVictory(false);
           setWinnerBrand(null);
-          setBoardChips([]);
+          chipFlight.clearAll();
           setTablePools(EMPTY_CAR_NUMS());
           setMyBets(EMPTY_CAR_NUMS());
           seatBetsRef.current = {};
@@ -593,10 +687,8 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
           setTimer(14);
         }, 3200);
       }
-    };
-
-    spinTimerRef.current = window.setTimeout(advance, 80);
-  }, [flashToast]);
+    );
+  }, [flashToast, chipFlight]);
 
   useEffect(() => {
     if (phase !== 'betting') return;
@@ -626,18 +718,17 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
     onAdjustBalance(-selectedChip, `Car Roulette (${CAR_MAP[brandId].name})`, selectedChip);
     setMyBets((prev) => ({ ...prev, [brandId]: prev[brandId] + selectedChip }));
     setTablePools((prev) => ({ ...prev, [brandId]: prev[brandId] + selectedChip }));
-    setBoardChips((prev) => [
-      ...prev.slice(-60),
-      {
-        id: `me-car-${Date.now()}-${Math.random()}`,
-        brandId,
-        value: selectedChip,
-        x: 24 + Math.random() * 52,
-        y: 30 + Math.random() * 44,
-        fromX: 0,
-        fromY: 135,
-      },
-    ]);
+    chipFlight.throwChip({
+      fromEl: playerBalanceRef.current,
+      fromFallback: { x: 0.5, y: 0.86 },
+      toEl: zoneRefs.current[brandId],
+      value: selectedChip,
+      size: 21,
+      scatter: 0.26,
+      zoneKey: brandId,
+      maxZoneChips: 14,
+      owner: 'self',
+    });
   };
 
   const handleRepeat = () => {
@@ -671,6 +762,25 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
         next[k] += lastRoundBets[k];
       });
       return next;
+    });
+    (Object.keys(lastRoundBets) as CarBrandId[]).forEach((k, zIdx) => {
+      if (lastRoundBets[k] > 0) {
+        chipFlight.throwBurst(
+          lastRoundBets[k],
+          {
+            fromEl: playerBalanceRef.current,
+            fromFallback: { x: 0.5, y: 0.86 },
+            toEl: zoneRefs.current[k],
+            size: 21,
+            scatter: 0.26,
+            zoneKey: k,
+            maxZoneChips: 14,
+            owner: 'self',
+          },
+          3,
+          55 + zIdx * 10
+        );
+      }
     });
     flashToast(`Repeat ₹${needed} placed!`);
   };
@@ -789,7 +899,10 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               })}
 
               {/* Center 5x5 Futuristic Racing Arena */}
-              <div className="relative col-start-2 col-end-7 row-start-2 row-end-7 rounded-[10px] overflow-hidden bg-[#0a1a36] border-2 border-cyan-400/50 flex flex-col justify-between">
+              <div
+                ref={arenaCenterRef}
+                className="relative col-start-2 col-end-7 row-start-2 row-end-7 rounded-[10px] overflow-hidden bg-[#0a1a36] border-2 border-cyan-400/50 flex flex-col justify-between"
+              >
                 {/* Top Racing Track + Glowing Speedometer Dial */}
                 <div className="relative flex-1 overflow-hidden flex flex-col items-center justify-center">
                   <img
@@ -914,6 +1027,9 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               return (
                 <button
                   key={seat.id}
+                  ref={(el) => {
+                    seatRefs.current[seat.id] = el;
+                  }}
                   type="button"
                   onClick={() => {
                     soundFX.playClick();
@@ -988,12 +1104,14 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
             {CAR_BRANDS.map((brand) => {
               const poolAmt = tablePools[brand.id];
               const myAmt = myBets[brand.id];
-              const chipsHere = boardChips.filter((c) => c.brandId === brand.id);
               const isWin = phase === 'result' && winnerBrand === brand.id;
 
               return (
                 <button
                   key={brand.id}
+                  ref={(el) => {
+                    zoneRefs.current[brand.id] = el;
+                  }}
                   type="button"
                   onClick={() => placeCarBet(brand.id)}
                   className={`relative h-[clamp(54px,9.2dvh,76px)] rounded-[7px] overflow-visible flex flex-col items-center justify-between py-1 px-1 border transition cursor-pointer bg-gradient-to-b from-[#081938] via-[#0b2b63] to-[#0f489e] ${
@@ -1029,29 +1147,6 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                       ₹{myAmt}
                     </span>
                   )}
-
-                  {/* Scattered Real Casino Chips */}
-                  <div className="pointer-events-none absolute inset-0 z-40 overflow-visible">
-                    {chipsHere.slice(-9).map((c) => (
-                      <div
-                        key={c.id}
-                        className="absolute -translate-x-1/2 -translate-y-1/2"
-                        style={{ left: `${c.x}%`, top: `${c.y}%` }}
-                      >
-                        <div
-                          className={c.fromX !== 0 || c.fromY !== 0 ? 'animate-chip-fly' : ''}
-                          style={
-                            {
-                              '--from-x': `${c.fromX}px`,
-                              '--from-y': `${c.fromY}px`,
-                            } as React.CSSProperties
-                          }
-                        >
-                          <CasinoChip value={c.value} size="xs" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
                 </button>
               );
             })}
@@ -1106,7 +1201,10 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
             </button>
           </div>
 
-          <div className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#455166] to-[#2e3747] border-t-2 border-x-2 border-[#7f90ad] shadow">
+          <div
+            ref={playerBalanceRef}
+            className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#455166] to-[#2e3747] border-t-2 border-x-2 border-[#7f90ad] shadow"
+          >
             <div className="px-4 py-[2px] rounded-full bg-[#121824] text-[12px] font-black text-[#ffdf66] tabular-nums">
               ₹{player.balance.toFixed(2)}
             </div>
@@ -1193,6 +1291,9 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
             />
           </button>
         </div>
+
+        {/* GPU-Accelerated Smooth Chip Flight Layer */}
+        <ChipFlightOverlay controller={chipFlight} className="z-[36]" />
 
         {/* ================= SHOWDOWN SPORTS CAR VICTORY BANNER (97cc1311.jpg) ================= */}
         {showVictory && winnerBrand && (

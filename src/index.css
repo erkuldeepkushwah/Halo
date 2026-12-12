@@ -115,23 +115,24 @@
     0 4px 8px rgba(0, 0, 0, 0.4);
 }
 
-/* Ticker horizontal scroll */
+/* Ticker horizontal scroll (GPU composited) */
 @keyframes marquee-slide {
   0% {
-    transform: translateX(0%);
+    transform: translate3d(0%, 0, 0);
   }
   100% {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
 .animate-marquee {
   display: inline-flex;
   white-space: nowrap;
+  will-change: transform;
   animation: marquee-slide 24s linear infinite;
 }
 
-/* Soft floating bokeh circles */
+/* Soft floating bokeh circles (GPU composited, soft radial falloff without blur filter) */
 @keyframes bokeh-drift {
   0%,
   100% {
@@ -146,23 +147,23 @@
 
 .bokeh-orb {
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(162, 255, 224, 0.72) 0%, rgba(114, 245, 200, 0.25) 55%, transparent 72%);
-  filter: blur(2px);
+  background: radial-gradient(circle, rgba(162, 255, 224, 0.65) 0%, rgba(114, 245, 200, 0.22) 52%, transparent 72%);
+  will-change: transform, opacity;
   animation: bokeh-drift 7s ease-in-out infinite;
 }
 
 /* Pulsing notification ring */
 @keyframes ring-pulse {
   0% {
-    transform: scale(0.95);
+    transform: translate3d(0, 0, 0) scale(0.95);
     opacity: 0.9;
   }
   70% {
-    transform: scale(1.55);
+    transform: translate3d(0, 0, 0) scale(1.55);
     opacity: 0;
   }
   100% {
-    transform: scale(1.55);
+    transform: translate3d(0, 0, 0) scale(1.55);
     opacity: 0;
   }
 }
@@ -173,6 +174,7 @@
   inset: -4px;
   border-radius: 9999px;
   border: 1.5px solid rgba(255, 255, 255, 0.85);
+  will-change: transform, opacity;
   animation: ring-pulse 1.8s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
 }
 
@@ -273,13 +275,14 @@
   animation: chip-fly 0.86s cubic-bezier(0.33, 0.05, 0.4, 1) both;
 }
 @keyframes table-chip-enter {
-  0% { opacity: 0; translate: 0 115px; scale: 0.85; }
+  0% { opacity: 0; transform: translate3d(0, 115px, 0) scale(0.85); }
   8% { opacity: 1; }
-  45% { opacity: 1; translate: 14px 45px; scale: 1.05; }
-  78% { translate: 0 -5px; scale: 1.05; }
-  100% { opacity: 1; translate: 0 0; scale: 1; }
+  45% { opacity: 1; transform: translate3d(14px, 45px, 0) scale(1.05); }
+  78% { transform: translate3d(0, -5px, 0) scale(1.05); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 .animate-table-chip-enter {
+  will-change: transform, opacity;
   animation: table-chip-enter 0.86s cubic-bezier(0.33, 0.05, 0.4, 1) both;
 }
 @keyframes pot-coin {
@@ -290,20 +293,83 @@
   100% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.9); }
 }
 .animate-pot-coin {
+  will-change: transform, opacity;
   animation: pot-coin 0.95s cubic-bezier(0.33, 0.05, 0.4, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .animate-pot-coin { display: none; }
 }
 @keyframes dvt-winner-fallback {
-  0% { opacity: 0; transform: scale(0.76); }
-  30% { opacity: 1; transform: scale(1.08); }
-  65% { opacity: 1; transform: scale(1); }
-  100% { opacity: 1; transform: scale(1.06); }
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.76); }
+  30% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.08); }
+  65% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.06); }
 }
 .animate-dvt-winner-fallback {
+  will-change: transform, opacity;
   animation: dvt-winner-fallback 1.4s ease-in-out infinite alternate;
 }
+
+/* Modern Dragon Tiger Win Celebration overlay entrance */
+@keyframes dvt-celebration-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.88);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.animate-dvt-celebration-in {
+  will-change: transform, opacity;
+  animation: dvt-celebration-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Smooth GPU card slide-in for Andar Bahar dealing */
+@keyframes card-slide-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) scale(0.82) rotate(-6deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.03) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+.animate-card-slide-in {
+  will-change: transform, opacity;
+  animation: card-slide-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Smooth GPU card reveal pop for Teen Patti showdown / See */
+@keyframes card-reveal-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.84) rotateY(70deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.04) rotateY(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotateY(0deg);
+  }
+}
+.animate-card-reveal-pop {
+  will-change: transform, opacity;
+  animation: card-reveal-pop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (max-width: 640px) {
   .animate-chip-fly, .animate-table-chip-enter { animation-duration: 0.95s; }
   .animate-chip-arc { animation-duration: 1s; }
@@ -444,21 +510,23 @@
   animation: timer-bounce 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Final 3 seconds warning glow */
+/* Final 3 seconds warning glow (compositor-only pulse with static glow shadow) */
 @keyframes timer-warning-glow {
   0%,
   100% {
-    transform: scale(1);
-    text-shadow: 0 0 8px rgba(255, 82, 50, 0.85), 0 1px 2px rgba(0, 0, 0, 0.9);
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.92;
   }
   50% {
-    transform: scale(1.08);
-    text-shadow: 0 0 18px rgba(255, 59, 48, 1), 0 0 28px rgba(255, 168, 0, 0.9);
+    transform: translate3d(0, 0, 0) scale(1.09);
+    opacity: 1;
   }
 }
 
 .animate-timer-warning {
   display: inline-block;
+  text-shadow: 0 0 14px rgba(255, 68, 42, 0.95), 0 1px 2px rgba(0, 0, 0, 0.9);
+  will-change: transform, opacity;
   animation: timer-warning-glow 0.65s ease-in-out infinite;
 }
 
@@ -484,12 +552,14 @@
 }
 
 .animate-card-deal {
+  will-change: transform, opacity;
   animation: card-deal-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Realistic 3D horizontal card flip */
+/* Realistic GPU-accelerated 3D horizontal card flip */
 .dvt-card-perspective {
   perspective: 900px;
+  transform: translateZ(0);
 }
 
 .dvt-card-flipper {
@@ -497,11 +567,14 @@
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+  transform: translate3d(0, 0, 0) rotateY(0deg);
   transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dvt-card-flipper.is-flipped {
-  transform: rotateY(180deg);
+  transform: translate3d(0, 0, 0) rotateY(180deg);
 }
 
 .dvt-card-face {
@@ -509,10 +582,11 @@
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  transform: translateZ(0);
 }
 
 .dvt-card-face-front {
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(0);
 }
 
 /* Winning zone animated border pulse */
@@ -630,16 +704,17 @@
 @keyframes tiger-fire-flicker {
   0%,
   100% {
-    transform: scale(0.97) rotate(-1deg);
-    filter: brightness(1.05) drop-shadow(0 0 18px rgba(255, 145, 20, 0.95));
+    transform: translate3d(0, 0, 0) scale(0.97) rotate(-1deg);
+    opacity: 0.92;
   }
   50% {
-    transform: scale(1.06) rotate(1.5deg);
-    filter: brightness(1.22) drop-shadow(0 0 30px rgba(255, 215, 70, 1));
+    transform: translate3d(0, 0, 0) scale(1.06) rotate(1.5deg);
+    opacity: 1;
   }
 }
 
 .animate-tiger-fire {
+  will-change: transform, opacity;
   animation: tiger-fire-flicker 0.38s ease-in-out infinite;
 }
 
@@ -764,53 +839,47 @@
   animation: clash-ring-burst 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* New history result octagon glowing drop-in (00:03 / 00:27 / 00:51) */
+/* New history result octagon glowing drop-in (GPU composited) */
 @keyframes road-drop-in {
   0% {
     opacity: 0;
     transform: translate3d(-24px, 34px, 0) scale(1.75);
-    filter: drop-shadow(0 0 14px rgba(102, 255, 110, 0.98));
   }
   55% {
     opacity: 1;
     transform: translate3d(0, -4px, 0) scale(1.22);
-    filter: drop-shadow(0 0 10px rgba(102, 255, 110, 0.9));
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
   }
 }
 
 .animate-road-drop {
+  will-change: transform, opacity;
   animation: road-drop-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Top Winning Card Burning Fire Border & Flame Aura */
+/* Top Winning Card Burning Fire Border & Flame Aura (GPU composited) */
 @keyframes card-fire-aura {
   0%,
   100% {
-    opacity: 0.9;
-    transform: scale(1, 1);
-    filter: drop-shadow(0 0 10px rgba(255, 195, 45, 0.98))
-      drop-shadow(0 0 20px rgba(255, 95, 10, 0.9));
+    opacity: 0.88;
+    transform: translate3d(0, 0, 0) scale(1, 1);
   }
   33% {
     opacity: 1;
-    transform: scale(1.04, 1.07);
-    filter: drop-shadow(0 0 15px rgba(255, 225, 85, 1))
-      drop-shadow(0 0 28px rgba(255, 72, 0, 0.95));
+    transform: translate3d(0, 0, 0) scale(1.04, 1.07);
   }
   66% {
-    opacity: 0.94;
-    transform: scale(1.02, 1.04);
-    filter: drop-shadow(0 0 12px rgba(255, 175, 25, 0.96))
-      drop-shadow(0 0 24px rgba(240, 56, 0, 0.92));
+    opacity: 0.93;
+    transform: translate3d(0, 0, 0) scale(1.02, 1.04);
   }
 }
 
 .animate-card-fire-aura {
+  filter: drop-shadow(0 0 10px rgba(255, 165, 25, 0.9));
+  will-change: transform, opacity;
   animation: card-fire-aura 0.45s ease-in-out infinite;
 }
 
@@ -934,7 +1003,10 @@
   .animate-card-ember,
   .animate-top-dragon-move,
   .animate-top-tiger-move,
-  .animate-beast-eye {
+  .animate-beast-eye,
+  .animate-dvt-celebration-in,
+  .animate-card-slide-in,
+  .animate-card-reveal-pop {
     animation: none !important;
   }
   .dvt-card-flipper {
