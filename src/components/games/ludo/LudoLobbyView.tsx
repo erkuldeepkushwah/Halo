@@ -299,18 +299,12 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
                           ? 'bg-gradient-to-b from-[#34d399] to-[#059669] text-[#022c22] border border-emerald-200 shadow-[0_3px_0_#064e3b] cursor-default'
                           : anotherJoined
                           ? 'bg-slate-600/60 text-slate-300 border border-slate-400/30 opacity-55 cursor-not-allowed'
-                          : contest.entry === 0
-                          ? 'bg-gradient-to-b from-[#6ee7b7] to-[#10b981] text-[#052e16] border border-emerald-200 shadow-[0_3px_0_rgba(120,53,15,0.85)] active:scale-95 cursor-pointer'
                           : canAfford
                           ? 'bg-gradient-to-b from-[#f9c96c] to-[#e09934] text-[#3d1c00] border border-amber-100 shadow-[0_3px_0_rgba(120,53,15,0.85)] active:scale-95 cursor-pointer'
                           : 'bg-gradient-to-b from-[#fbbf24] to-[#d97706] text-[#451a03] border border-amber-200 shadow-[0_3px_0_rgba(120,53,15,0.85)] active:scale-95 cursor-pointer'
                       }`}
                     >
-                      {isJoinedThis
-                        ? 'Joined'
-                        : contest.entry === 0
-                        ? 'FREE'
-                        : `₹${contest.entry}`}
+                      {isJoinedThis ? 'Joined' : `₹${contest.entry}`}
                     </button>
                   </div>
                 </div>
@@ -339,11 +333,7 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
                     <Users className="w-3.5 h-3.5 text-sky-300" />
                     {joined} Joined
                   </span>
-                  <span>
-                    {contest.bonusUse > 0
-                      ? `Use upto ₹${contest.bonusUse.toFixed(2)} Bonus`
-                      : 'Practice & Win Real Coins'}
-                  </span>
+                  <span className="text-emerald-300 font-bold">Real Rupees Only</span>
                 </div>
               </div>
             );

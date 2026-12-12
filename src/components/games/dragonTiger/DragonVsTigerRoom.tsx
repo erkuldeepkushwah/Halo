@@ -1130,6 +1130,16 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       flashRoomToast('Betting is closed for this round!');
       return;
     }
+    if (zone === 'D' && myBets.T > 0) {
+      soundFX.playLoss();
+      flashRoomToast('Only one side allowed! You already bet on Tiger.');
+      return;
+    }
+    if (zone === 'T' && myBets.D > 0) {
+      soundFX.playLoss();
+      flashRoomToast('Only one side allowed! You already bet on Dragon.');
+      return;
+    }
     if (availableBalance < selectedChip) {
       soundFX.playLoss();
       flashRoomToast('Insufficient balance! Tap Add Cash.');
@@ -1159,48 +1169,18 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     });
   };
 
-  // Place bet on Dragon, Tiger & Tie simultaneously in one tap
-  const placeAllThreeBets = () => {
-    if (!isBettingActive) {
-      flashRoomToast('Betting is closed for this round!');
-      return;
-    }
-    const needed = selectedChip * 3;
-    if (availableBalance < needed) {
-      soundFX.playLoss();
-      flashRoomToast(`Need ₹${needed} to bet All 3!`);
-      onOpenLobbyModal('add_cash');
-      return;
-    }
-
-    soundFX.playCoin();
-    onAdjustBalance(-needed, 'Dragon VS Tiger Bet (All 3)', needed);
-
-    const newChips: PlacedChip[] = (['Tie', 'D', 'T'] as BetZone[]).map((z, idx) => {
-      const existingCount = boardChipsRef.current.filter((c) => c.zone === z).length;
-      return buildPlacedChip(z, selectedChip, existingCount, avatarRef.current, idx * 65, 'me');
-    });
-
-    setMyBets((prev) => ({
-      Tie: prev.Tie + selectedChip,
-      D: prev.D + selectedChip,
-      T: prev.T + selectedChip,
-    }));
-    setTablePools((prev) => ({
-      Tie: prev.Tie + selectedChip,
-      D: prev.D + selectedChip,
-      T: prev.T + selectedChip,
-    }));
-    setBoardChips((prev) => {
-      const merged = [...prev, ...newChips];
-      return merged.length > 108 ? merged.slice(merged.length - 108) : merged;
-    });
-    flashRoomToast(`Placed ₹${selectedChip} on Dragon, Tiger & Tie!`);
-  };
-
   const handleRebet = () => {
     if (!isBettingActive) {
       flashRoomToast('Betting is closed for this round!');
+      return;
+    }
+    if (lastRoundBets.D > 0 && lastRoundBets.T > 0) {
+      flashRoomToast('Only one side (Dragon or Tiger) allowed per round.');
+      return;
+    }
+    if ((lastRoundBets.D > 0 && myBets.T > 0) || (lastRoundBets.T > 0 && myBets.D > 0)) {
+      soundFX.playLoss();
+      flashRoomToast('Cannot rebet opposite side in the same round!');
       return;
     }
     const needed = lastRoundBets.D + lastRoundBets.T + lastRoundBets.Tie;
@@ -1780,12 +1760,18 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           disabled={!isBettingActive}
           onClick={() => placeBet('D')}
           className={`absolute left-[5.5%] w-[43.5%] top-[48.1%] h-[26.0%] rounded-[10px] transition-all duration-300 flex flex-col z-10 ${
-            isBettingActive ? 'cursor-pointer active:brightness-110' : 'cursor-default'
+            !isBettingActive
+              ? 'cursor-default'
+              : myBets.T > 0
+              ? 'cursor-not-allowed opacity-60'
+              : 'cursor-pointer active:brightness-110'
           } ${
             roundWinner === 'D'
               ? 'ring-[3px] ring-[#66e5ff] shadow-[0_0_28px_rgba(56,189,248,0.98)]'
               : roundWinner
               ? 'bg-black/45 brightness-75'
+              : myBets.D > 0
+              ? 'ring-2 ring-[#7dd3fc]/85'
               : showStartIntro
               ? 'ring-2 ring-[#7dd3fc]/80 shadow-[0_0_18px_rgba(56,189,248,0.65)]'
               : 'bg-transparent'
@@ -1888,12 +1874,18 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           disabled={!isBettingActive}
           onClick={() => placeBet('T')}
           className={`absolute left-[51.0%] w-[43.5%] top-[48.1%] h-[26.0%] rounded-[10px] transition-all duration-300 flex flex-col z-10 ${
-            isBettingActive ? 'cursor-pointer active:brightness-110' : 'cursor-default'
+            !isBettingActive
+              ? 'cursor-default'
+              : myBets.D > 0
+              ? 'cursor-not-allowed opacity-60'
+              : 'cursor-pointer active:brightness-110'
           } ${
             roundWinner === 'T'
               ? 'ring-[3px] ring-[#ffbe3b] shadow-[0_0_28px_rgba(251,146,60,0.98)]'
               : roundWinner
               ? 'bg-black/45 brightness-75'
+              : myBets.T > 0
+              ? 'ring-2 ring-[#fdba74]/85'
               : showStartIntro
               ? 'ring-2 ring-[#fdba74]/80 shadow-[0_0_18px_rgba(251,146,60,0.68)]'
               : 'bg-transparent'
@@ -2151,27 +2143,14 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           </div>
         )}
 
-        {/* ================= PERIOD PILL + QUICK ALL-3 BET OVER CHERRY-BLOSSOM RIVER ================= */}
-        <div className="absolute inset-x-3 top-[83.4%] z-20 flex items-center justify-center gap-2">
-          <div className="pointer-events-none text-[10.5px] font-bold text-slate-100 drop-shadow-[0_1px_3px_#000] tabular-nums whitespace-nowrap">
+        {/* ================= PERIOD PILL OVER CHERRY-BLOSSOM RIVER ================= */}
+        <div className="pointer-events-none absolute inset-x-3 top-[83.4%] z-20 flex items-center justify-center">
+          <div className="text-[10.5px] font-bold text-slate-100 drop-shadow-[0_1px_3px_#000] tabular-nums whitespace-nowrap">
             Period{' '}
             <span className="px-2 py-0.5 rounded bg-[#181433]/85 text-white font-extrabold tracking-wide border border-white/15">
               {period}
             </span>
           </div>
-          <button
-            type="button"
-            disabled={!isBettingActive}
-            onClick={placeAllThreeBets}
-            title="Bet Dragon + Tiger + Tie together"
-            className={`px-2 py-0.5 rounded-full text-[9.5px] font-black tracking-wide border shadow-[0_2px_8px_rgba(0,0,0,0.75)] transition whitespace-nowrap ${
-              isBettingActive
-                ? 'bg-gradient-to-b from-[#ffe26a] via-[#f59e0b] to-[#b45309] border-amber-200 text-[#451300] active:scale-92 cursor-pointer'
-                : 'bg-slate-800/75 border-white/15 text-slate-400 cursor-not-allowed'
-            }`}
-          >
-            All 3 (₹{selectedChip * 3})
-          </button>
         </div>
 
         {/* ================= LOWER ACTION ICONS + CURVED ARCH BALANCE ================= */}

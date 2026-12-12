@@ -550,6 +550,16 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
       showToast('Betting closed for Showdown!');
       return;
     }
+    if (zone === 'red' && myBets.black > 0) {
+      soundFX.playLoss();
+      showToast('Only one side allowed! You already bet on BLACK.');
+      return;
+    }
+    if (zone === 'black' && myBets.red > 0) {
+      soundFX.playLoss();
+      showToast('Only one side allowed! You already bet on RED.');
+      return;
+    }
     if (player.balance < selectedChip) {
       soundFX.playLoss();
       showToast('Insufficient balance! Tap Add Cash.');
@@ -564,6 +574,15 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
 
   const handleRebet = () => {
     if (phase !== 'betting') return;
+    if (lastMyBets.red > 0 && lastMyBets.black > 0) {
+      showToast('Only one side (RED or BLACK) allowed per round.');
+      return;
+    }
+    if ((lastMyBets.red > 0 && myBets.black > 0) || (lastMyBets.black > 0 && myBets.red > 0)) {
+      soundFX.playLoss();
+      showToast('Cannot rebet opposite side in the same round!');
+      return;
+    }
     const total = lastMyBets.red + lastMyBets.black + lastMyBets.lucky;
     if (total <= 0) {
       showToast('No previous bet to repeat.');
@@ -794,8 +813,16 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
               <button
                 type="button"
                 onClick={() => placeBet('red')}
-                className={`relative flex flex-col items-center justify-center cursor-pointer active:bg-sky-400/15 transition overflow-hidden ${
-                  winner === 'red' ? 'ring-[3px] ring-inset ring-yellow-300 bg-yellow-400/15' : ''
+                className={`relative flex flex-col items-center justify-center transition overflow-hidden ${
+                  myBets.black > 0 && phase === 'betting'
+                    ? 'cursor-not-allowed opacity-50'
+                    : 'cursor-pointer active:bg-sky-400/15'
+                } ${
+                  winner === 'red'
+                    ? 'ring-[3px] ring-inset ring-yellow-300 bg-yellow-400/15'
+                    : myBets.red > 0
+                    ? 'ring-2 ring-inset ring-rose-400/80 bg-rose-500/10'
+                    : ''
                 }`}
               >
                 <span className="absolute top-1.5 text-[11px] font-black text-white tabular-nums drop-shadow">
@@ -810,9 +837,15 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
               <button
                 type="button"
                 onClick={() => placeBet('black')}
-                className={`relative flex flex-col items-center justify-center cursor-pointer active:bg-sky-400/15 transition overflow-hidden ${
+                className={`relative flex flex-col items-center justify-center transition overflow-hidden ${
+                  myBets.red > 0 && phase === 'betting'
+                    ? 'cursor-not-allowed opacity-50'
+                    : 'cursor-pointer active:bg-sky-400/15'
+                } ${
                   winner === 'black'
                     ? 'ring-[3px] ring-inset ring-yellow-300 bg-yellow-400/15'
+                    : myBets.black > 0
+                    ? 'ring-2 ring-inset ring-sky-400/80 bg-slate-800/15'
                     : ''
                 }`}
               >

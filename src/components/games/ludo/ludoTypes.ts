@@ -8,10 +8,9 @@ export interface LudoContest {
   tagColor: 'sky' | 'emerald' | 'blue' | 'amber';
   filterKey: Exclude<ContestFilter, 'all'>;
   playerCount: 2 | 4;
-  entry: number; // 0 = FREE practice
+  entry: number;
   prizePool: number;
   payouts: { rank: string; amount: number }[];
-  bonusUse: number;
   joinedBase: number;
   countdownOffsetSec: number;
 }
@@ -297,15 +296,14 @@ export const BOT_NAMES = [
 
 export const LUDO_CONTESTS: LudoContest[] = [
   {
-    id: 'c-1v1-free',
+    id: 'c-1v1-1',
     tag: '1V1 BATTLE',
     tagColor: 'sky',
     filterKey: '1v1',
     playerCount: 2,
-    entry: 0,
-    prizePool: 1,
-    payouts: [{ rank: '1st', amount: 1 }],
-    bonusUse: 0,
+    entry: 1,
+    prizePool: 1.8,
+    payouts: [{ rank: '1st', amount: 1.8 }],
     joinedBase: 86,
     countdownOffsetSec: 18,
   },
@@ -318,7 +316,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
     entry: 2,
     prizePool: 3.5,
     payouts: [{ rank: '1st', amount: 3.5 }],
-    bonusUse: 0.1,
     joinedBase: 42,
     countdownOffsetSec: 26,
   },
@@ -334,7 +331,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
       { rank: '1st', amount: 11 },
       { rank: '2nd', amount: 6 },
     ],
-    bonusUse: 0.25,
     joinedBase: 29,
     countdownOffsetSec: 12,
   },
@@ -347,7 +343,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
     entry: 10,
     prizePool: 17,
     payouts: [{ rank: '1st', amount: 17 }],
-    bonusUse: 0.25,
     joinedBase: 31,
     countdownOffsetSec: 29,
   },
@@ -363,7 +358,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
       { rank: '1st', amount: 55 },
       { rank: '2nd', amount: 30 },
     ],
-    bonusUse: 0.25,
     joinedBase: 17,
     countdownOffsetSec: 15,
   },
@@ -376,7 +370,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
     entry: 25,
     prizePool: 43,
     payouts: [{ rank: '1st', amount: 43 }],
-    bonusUse: 0.25,
     joinedBase: 14,
     countdownOffsetSec: 22,
   },
@@ -389,7 +382,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
     entry: 10,
     prizePool: 35,
     payouts: [{ rank: '1st', amount: 35 }],
-    bonusUse: 0.25,
     joinedBase: 23,
     countdownOffsetSec: 34,
   },
@@ -406,7 +398,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
       { rank: '2nd', amount: 5.5 },
       { rank: '3rd', amount: 3 },
     ],
-    bonusUse: 0.2,
     joinedBase: 54,
     countdownOffsetSec: 20,
   },

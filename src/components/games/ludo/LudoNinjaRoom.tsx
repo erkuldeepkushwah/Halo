@@ -799,14 +799,12 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     (contest: LudoContest, remainingSec = 15) => {
       if (pendingJoinRef.current) return;
 
-      if (contest.entry > 0 && player.balance < contest.entry) {
+      if (player.balance < contest.entry) {
         onOpenLobbyModal('add_cash');
         return;
       }
 
-      if (contest.entry > 0) {
-        onAdjustBalance(-contest.entry, `Ludo Ninja ${contest.tag} Entry`, contest.entry);
-      }
+      onAdjustBalance(-contest.entry, `Ludo Ninja ${contest.tag} Entry`, contest.entry);
 
       const initialSec = Math.max(1, remainingSec);
       setPendingJoin({ contest, secondsLeft: initialSec });
