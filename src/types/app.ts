@@ -103,6 +103,9 @@ export interface PlayerState {
   luckySpinRecords: LuckySpinRecord[];
   soundEnabled: boolean;
   musicEnabled: boolean;
+  totalMatches: number;
+  totalWins: number;
+  totalLosses: number;
   transactions: TransactionRecord[];
   mails: MailMessage[];
 }

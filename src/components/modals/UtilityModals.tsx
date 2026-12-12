@@ -438,6 +438,34 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
           </div>
         </div>
 
+        {/* Player Match Stats: Total / Win / Lose */}
+        <div className="grid grid-cols-3 gap-2 mb-3">
+          <div className="rounded-lg bg-black/35 border border-emerald-400/25 py-2 px-2 text-center">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-200/80">
+              Total
+            </div>
+            <div className="mt-0.5 text-lg font-black text-white tabular-nums">
+              {player.totalMatches || 0}
+            </div>
+          </div>
+          <div className="rounded-lg bg-emerald-950/70 border border-emerald-400/40 py-2 px-2 text-center">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              Win
+            </div>
+            <div className="mt-0.5 text-lg font-black text-lime-300 tabular-nums">
+              {player.totalWins || 0}
+            </div>
+          </div>
+          <div className="rounded-lg bg-rose-950/60 border border-rose-400/35 py-2 px-2 text-center">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300">
+              Lose
+            </div>
+            <div className="mt-0.5 text-lg font-black text-rose-300 tabular-nums">
+              {player.totalLosses || 0}
+            </div>
+          </div>
+        </div>
+
         <div className="space-y-2 mb-4">
           <button
             type="button"

@@ -371,6 +371,9 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   luckySpinRecords: [],
   soundEnabled: true,
   musicEnabled: true,
+  totalMatches: 0,
+  totalWins: 0,
+  totalLosses: 0,
   transactions: [
     {
       id: 'tx-init-1',

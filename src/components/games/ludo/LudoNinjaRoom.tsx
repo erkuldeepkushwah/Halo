@@ -41,8 +41,17 @@ interface LudoNinjaRoomProps {
   initialMode: 'ludo-2p' | 'ludo-4p' | 'ludo-2v2';
   onExit: () => void;
   onAdjustBalance: (delta: number, label: string, wagered: number) => void;
+  onRecordMatchOutcome?: (won: boolean) => void;
   onOpenLobbyModal: (modal: ModalType) => void;
   onToggleSound: () => void;
+}
+
+const OPPONENT_STATS_KEY = 'ludo_ninja_opponent_stats_v1';
+
+interface MatchRecordStats {
+  total: number;
+  win: number;
+  lose: number;
 }
 
 type RoomView = 'lobby' | 'matchmaking' | 'playing';
@@ -254,6 +263,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   initialMode,
   onExit,
   onAdjustBalance,
+  onRecordMatchOutcome,
   onOpenLobbyModal,
   onToggleSound,
 }) => {
@@ -278,6 +288,16 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const [showViewAll, setShowViewAll] = useState<boolean>(false);
   const [showRules, setShowRules] = useState<boolean>(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
+  const [inspectedSeatColor, setInspectedSeatColor] = useState<LudoColor | null>(null);
+  const [opponentStats, setOpponentStats] = useState<Record<string, MatchRecordStats>>(() => {
+    try {
+      const saved = localStorage.getItem(OPPONENT_STATS_KEY);
+      if (saved) return JSON.parse(saved) as Record<string, MatchRecordStats>;
+    } catch {
+      // ignore storage errors
+    }
+    return {};
+  });
   const [matchResult, setMatchResult] = useState<{
     rankings: LudoSeat[];
     humanRank: number;
@@ -344,6 +364,29 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         soundFX.playLoss();
       }
 
+      const humanWon = humanRank === 1 || prizeWon > 0;
+      onRecordMatchOutcome?.(humanWon);
+
+      setOpponentStats((prev) => {
+        const next = { ...prev };
+        ranked.forEach((seat, idx) => {
+          if (seat.isHuman) return;
+          const won = idx === 0 && !seat.hasLeft;
+          const curr = next[seat.name] || { total: 0, win: 0, lose: 0 };
+          next[seat.name] = {
+            total: curr.total + 1,
+            win: curr.win + (won ? 1 : 0),
+            lose: curr.lose + (won ? 0 : 1),
+          };
+        });
+        try {
+          localStorage.setItem(OPPONENT_STATS_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
+
       setMatchResult({
         rankings: ranked,
         humanRank,
@@ -351,7 +394,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         reason,
       });
     },
-    [onAdjustBalance]
+    [onAdjustBalance, onRecordMatchOutcome]
   );
 
   const findNextEligibleTurnIndex = useCallback(
@@ -744,6 +787,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       setCaptureFlash(null);
       setShowViewAll(false);
       setShowLeaveConfirm(false);
+      setInspectedSeatColor(null);
       setPhase('waiting_roll');
       phaseRef.current = 'waiting_roll';
       setView('matchmaking');
@@ -954,14 +998,24 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
             {topLeftSeat ? (
               <div className="flex flex-col items-start shrink-0">
                 <div className="h-[58px] flex items-center gap-2.5">
-                  <CountdownAvatar
-                    avatarIndex={topLeftSeat.avatarIndex}
-                    isActive={activeSeat.color === topLeftSeat.color}
-                    timeLeft={timeLeft}
-                    hasLeft={topLeftSeat.hasLeft}
-                    color={topLeftSeat.color}
-                    size={58}
-                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      setInspectedSeatColor(topLeftSeat.color);
+                    }}
+                    aria-label={`View ${topLeftSeat.name} profile`}
+                    className="p-0 border-0 bg-transparent rounded-full cursor-pointer active:scale-95 transition-transform shrink-0"
+                  >
+                    <CountdownAvatar
+                      avatarIndex={topLeftSeat.avatarIndex}
+                      isActive={activeSeat.color === topLeftSeat.color}
+                      timeLeft={timeLeft}
+                      hasLeft={topLeftSeat.hasLeft}
+                      color={topLeftSeat.color}
+                      size={58}
+                    />
+                  </button>
                   {activeSeat.color === topLeftSeat.color &&
                     !topLeftSeat.hasLeft &&
                     phase !== 'finished' && (
@@ -984,9 +1038,16 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                       </div>
                     )}
                 </div>
-                <div className="mt-0.5 h-[21px] px-3.5 rounded-full bg-[#16318f] text-[12px] font-bold text-white max-w-[126px] truncate shadow-sm flex items-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setInspectedSeatColor(topLeftSeat.color);
+                  }}
+                  className="mt-0.5 h-[21px] px-3.5 rounded-full bg-[#16318f] hover:bg-[#1e40b5] text-[12px] font-bold text-white max-w-[126px] truncate shadow-sm flex items-center cursor-pointer active:scale-95 transition"
+                >
                   {topLeftSeat.name}
-                </div>
+                </button>
               </div>
             ) : (
               <div />
@@ -1018,18 +1079,35 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                         </div>
                       </div>
                     )}
-                  <CountdownAvatar
-                    avatarIndex={topRightSeat.avatarIndex}
-                    isActive={activeSeat.color === topRightSeat.color}
-                    timeLeft={timeLeft}
-                    hasLeft={topRightSeat.hasLeft}
-                    color={topRightSeat.color}
-                    size={58}
-                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      setInspectedSeatColor(topRightSeat.color);
+                    }}
+                    aria-label={`View ${topRightSeat.name} profile`}
+                    className="p-0 border-0 bg-transparent rounded-full cursor-pointer active:scale-95 transition-transform shrink-0"
+                  >
+                    <CountdownAvatar
+                      avatarIndex={topRightSeat.avatarIndex}
+                      isActive={activeSeat.color === topRightSeat.color}
+                      timeLeft={timeLeft}
+                      hasLeft={topRightSeat.hasLeft}
+                      color={topRightSeat.color}
+                      size={58}
+                    />
+                  </button>
                 </div>
-                <div className="mt-0.5 h-[21px] px-3.5 rounded-full bg-[#16318f] text-[12px] font-bold text-white max-w-[126px] truncate shadow-sm flex items-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setInspectedSeatColor(topRightSeat.color);
+                  }}
+                  className="mt-0.5 h-[21px] px-3.5 rounded-full bg-[#16318f] hover:bg-[#1e40b5] text-[12px] font-bold text-white max-w-[126px] truncate shadow-sm flex items-center cursor-pointer active:scale-95 transition"
+                >
                   {topRightSeat.name}
-                </div>
+                </button>
               </div>
             )}
           </div>
@@ -1065,14 +1143,24 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           <div className="h-[58px] flex items-center justify-between gap-2">
             {/* LEFT: Human Player Avatar + Speech-Bubble Dice Callout (ONLY when it is Human's turn) */}
             <div className="flex items-center gap-2.5">
-              <CountdownAvatar
-                avatarIndex={humanSeat.avatarIndex}
-                isActive={activeSeat.color === humanSeat.color}
-                timeLeft={timeLeft}
-                hasLeft={humanSeat.hasLeft}
-                color={humanSeat.color}
-                size={58}
-              />
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setInspectedSeatColor(humanSeat.color);
+                }}
+                aria-label="View your profile stats"
+                className="p-0 border-0 bg-transparent rounded-full cursor-pointer active:scale-95 transition-transform shrink-0"
+              >
+                <CountdownAvatar
+                  avatarIndex={humanSeat.avatarIndex}
+                  isActive={activeSeat.color === humanSeat.color}
+                  timeLeft={timeLeft}
+                  hasLeft={humanSeat.hasLeft}
+                  color={humanSeat.color}
+                  size={58}
+                />
+              </button>
 
               {activeSeat.color === humanSeat.color &&
                 !humanSeat.hasLeft &&
@@ -1152,14 +1240,24 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                     </div>
                   )}
 
-                <CountdownAvatar
-                  avatarIndex={rightDockSeat.avatarIndex}
-                  isActive={activeSeat.color === rightDockSeat.color}
-                  timeLeft={timeLeft}
-                  hasLeft={rightDockSeat.hasLeft}
-                  color={rightDockSeat.color}
-                  size={58}
-                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setInspectedSeatColor(rightDockSeat.color);
+                  }}
+                  aria-label={`View ${rightDockSeat.name} profile`}
+                  className="p-0 border-0 bg-transparent rounded-full cursor-pointer active:scale-95 transition-transform shrink-0"
+                >
+                  <CountdownAvatar
+                    avatarIndex={rightDockSeat.avatarIndex}
+                    isActive={activeSeat.color === rightDockSeat.color}
+                    timeLeft={timeLeft}
+                    hasLeft={rightDockSeat.hasLeft}
+                    color={rightDockSeat.color}
+                    size={58}
+                  />
+                </button>
               </div>
             )}
           </div>
@@ -1167,9 +1265,16 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           {/* Player Name & (?) Row */}
           <div className="h-[24px] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="h-[21px] px-3.5 rounded-full bg-[#16318f] text-[12px] font-bold text-white max-w-[128px] truncate shadow-sm flex items-center">
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setInspectedSeatColor(humanSeat.color);
+                }}
+                className="h-[21px] px-3.5 rounded-full bg-[#16318f] hover:bg-[#1e40b5] text-[12px] font-bold text-white max-w-[128px] truncate shadow-sm flex items-center cursor-pointer active:scale-95 transition"
+              >
                 {humanSeat.name}
-              </div>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -1184,9 +1289,16 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
             </div>
 
             {rightDockSeat && (
-              <div className="h-[21px] px-3.5 rounded-full bg-[#16318f] text-[12px] font-bold text-white max-w-[128px] truncate shadow-sm flex items-center">
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setInspectedSeatColor(rightDockSeat.color);
+                }}
+                className="h-[21px] px-3.5 rounded-full bg-[#16318f] hover:bg-[#1e40b5] text-[12px] font-bold text-white max-w-[128px] truncate shadow-sm flex items-center cursor-pointer active:scale-95 transition"
+              >
                 {rightDockSeat.name}
-              </div>
+              </button>
             )}
           </div>
         </div>
@@ -1330,6 +1442,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   type="button"
                   onClick={() => {
                     matchGenRef.current += 1;
+                    if (phaseRef.current !== 'finished') {
+                      onRecordMatchOutcome?.(false);
+                    }
                     setShowLeaveConfirm(false);
                     setView('lobby');
                   }}
@@ -1341,6 +1456,124 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
             </div>
           </div>
         )}
+
+        {/* PLAYER PROFILE MODAL (Total / Win / Lose) */}
+        {inspectedSeatColor &&
+          (() => {
+            const seat = seats.find((s) => s.color === inspectedSeatColor);
+            if (!seat) return null;
+            const stats: MatchRecordStats = seat.isHuman
+              ? {
+                  total: player.totalMatches || 0,
+                  win: player.totalWins || 0,
+                  lose: player.totalLosses || 0,
+                }
+              : opponentStats[seat.name] || { total: 0, win: 0, lose: 0 };
+            const winRate =
+              stats.total > 0 ? Math.round((stats.win / stats.total) * 100) : 0;
+
+            return (
+              <div
+                className="absolute inset-0 z-50 bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+                onClick={() => setInspectedSeatColor(null)}
+              >
+                <div
+                  className="w-full max-w-[336px] rounded-2xl bg-gradient-to-b from-[#1e2d8f] via-[#15206b] to-[#0b1240] border-2 border-[#60a5fa]/70 p-4 text-white shadow-[0_20px_60px_rgba(0,0,0,0.9)]"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-sky-200">
+                      Player Profile
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setInspectedSeatColor(null)}
+                      aria-label="Close profile"
+                      className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Avatar & Name */}
+                  <div className="flex items-center gap-3 pb-3 border-b border-indigo-400/25">
+                    <CountdownAvatar
+                      avatarIndex={seat.avatarIndex}
+                      isActive={false}
+                      timeLeft={TURN_SECONDS}
+                      hasLeft={seat.hasLeft}
+                      color={seat.color}
+                      size={66}
+                      showTimerBadge={false}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-base font-black text-white truncate">
+                          {seat.name}
+                        </span>
+                        {seat.isHuman && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[#451a03] text-[9px] font-black uppercase">
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 flex items-center gap-2 text-[11px] text-indigo-200 font-semibold">
+                        <span
+                          className="inline-block w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: COLOR_THEME[seat.color].cellBg }}
+                        />
+                        <span className="capitalize">{seat.color}</span>
+                        <span>·</span>
+                        <span>Score {seat.score}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Total / Win / Lose Cards */}
+                  <div className="mt-3.5 grid grid-cols-3 gap-2">
+                    <div className="rounded-xl bg-black/35 border border-indigo-300/30 py-2.5 px-2 text-center">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-sky-200">
+                        Total
+                      </div>
+                      <div className="mt-0.5 text-xl font-black text-white tabular-nums">
+                        {stats.total}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-emerald-950/75 border border-emerald-400/50 py-2.5 px-2 text-center">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                        Win
+                      </div>
+                      <div className="mt-0.5 text-xl font-black text-lime-300 tabular-nums">
+                        {stats.win}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-rose-950/70 border border-rose-400/45 py-2.5 px-2 text-center">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300">
+                        Lose
+                      </div>
+                      <div className="mt-0.5 text-xl font-black text-rose-300 tabular-nums">
+                        {stats.lose}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Win Rate Bar */}
+                  <div className="mt-3 rounded-xl bg-black/30 border border-indigo-400/20 p-2.5">
+                    <div className="flex items-center justify-between text-[11px] font-bold mb-1">
+                      <span className="text-indigo-200">Win Rate</span>
+                      <span className="text-amber-300 tabular-nums">{winRate}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-indigo-950 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all"
+                        style={{ width: `${winRate}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
         {/* MATCH RESULT / VICTORY MODAL */}
         {matchResult && (

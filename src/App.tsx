@@ -173,6 +173,15 @@ export default function App() {
     });
   };
 
+  const handleRecordMatchOutcome = (won: boolean) => {
+    setPlayer((prev) => ({
+      ...prev,
+      totalMatches: (prev.totalMatches || 0) + 1,
+      totalWins: (prev.totalWins || 0) + (won ? 1 : 0),
+      totalLosses: (prev.totalLosses || 0) + (won ? 0 : 1),
+    }));
+  };
+
   const handleAddCash = (amount: number, bonus: number) => {
     setPlayer((prev) => {
       const totalAdd = amount + bonus;
@@ -922,6 +931,7 @@ export default function App() {
             initialMode={activeGame.id}
             onExit={() => setActiveGame(null)}
             onAdjustBalance={handleAdjustBalance}
+            onRecordMatchOutcome={handleRecordMatchOutcome}
             onOpenLobbyModal={setActiveModal}
             onToggleSound={() =>
               setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
