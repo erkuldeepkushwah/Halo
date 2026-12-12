@@ -140,12 +140,17 @@ export const CategorySwitcher: React.FC<CategorySwitcherProps> = ({
           className="relative flex flex-col items-center cursor-pointer active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-amber-300 rounded-2xl shrink-0"
         >
           <div className="w-[106px] sm:w-[122px] h-[42px] sm:h-[46px] rounded-full p-[3px] bg-gradient-to-b from-[#ffe88c] via-[#d99326] to-[#7d4206] shadow-[0_5px_12px_rgba(0,0,0,0.45)]">
-            <div className="w-full h-full rounded-full bg-gradient-to-b from-[#11693e] via-[#1c8a47] to-[#2ea438] flex items-center justify-center shadow-inner">
+            <div className="w-full h-full rounded-full bg-gradient-to-b from-[#11693e] via-[#1c8a47] to-[#2ea438] flex items-center justify-center pb-1.5 shadow-inner">
               <CategoryIcon category={category} />
             </div>
           </div>
-          <span className="game-label-stroke mt-1 text-[11.5px] sm:text-[13px] leading-none tracking-wide whitespace-nowrap">
-            {CATEGORY_META[category].label}
+          <span className="relative -mt-2.5 z-10 inline-block lobby-game-title-font text-[13px] sm:text-[14.5px] leading-none tracking-wide whitespace-nowrap">
+            <span aria-hidden="true" className="lobby-game-title-stroke select-none">
+              {CATEGORY_META[category].label}
+            </span>
+            <span className="absolute inset-0 lobby-game-title-fill">
+              {CATEGORY_META[category].label}
+            </span>
           </span>
         </button>
 

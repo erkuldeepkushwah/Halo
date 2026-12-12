@@ -45,24 +45,54 @@
 }
 
 .arcade-category-title {
-  font-family: 'Lilita One', 'Fredoka', sans-serif;
-  background: linear-gradient(180deg, #fffdf0 0%, #ffe66b 42%, #ff9900 88%, #d95a00 100%);
+  font-family: 'Fredoka', 'Lilita One', sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.arcade-category-stroke {
+  color: #145e39;
+  -webkit-text-stroke: 6.5px #145e39;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #0a3b22, 0 5px 9px rgba(0, 0, 0, 0.35);
+}
+
+.arcade-category-fill {
+  background: linear-gradient(180deg, #ffffff 0%, #fff7b8 46%, #ffba24 84%, #f58d00 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  -webkit-text-stroke: 1.8px #1b5e3a;
-  filter: drop-shadow(0 3px 0 #0c3d26) drop-shadow(0 5px 8px rgba(0, 0, 0, 0.45));
-  letter-spacing: 0.03em;
+}
+
+/* Exact Cocos2d lobby game name style: chunky cream-gold gradient + thick burnt-brown outline */
+.lobby-game-title-font {
+  font-family: 'Fredoka', 'Lilita One', sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.lobby-game-title-stroke {
+  color: #842e00;
+  -webkit-text-stroke: 5.5px #842e00;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 3px rgba(38, 10, 0, 0.72);
+}
+
+.lobby-game-title-fill {
+  background: linear-gradient(180deg, #ffffff 0%, #fff8d6 45%, #ffd24d 82%, #f5a618 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .game-label-stroke {
   font-family: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
   font-weight: 700;
-  background: linear-gradient(180deg, #fffef4 0%, #ffe97a 52%, #ff9d1c 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #fff4b8 50%, #ffb726 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 1.5px 0 #5b1b00) drop-shadow(0 -1px 0 #5b1b00) drop-shadow(1.5px 0 0 #5b1b00) drop-shadow(-1.5px 0 0 #5b1b00) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.65));
+  filter: drop-shadow(0 1.5px 0 #7a2800) drop-shadow(0 -1.5px 0 #7a2800) drop-shadow(1.5px 0 0 #7a2800) drop-shadow(-1.5px 0 0 #7a2800) drop-shadow(0 2.5px 3px rgba(38, 10, 0, 0.72));
 }
 
 .promo-label-shadow {
