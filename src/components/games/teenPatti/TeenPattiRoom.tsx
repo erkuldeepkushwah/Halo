@@ -10,12 +10,23 @@ import {
   X,
 } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
+import { formatGullakAmount } from '../../../utils/rewardsLogic';
 import { soundFX } from '../../../utils/sound';
 import { TICKER_MESSAGES } from '../dragonTiger/dvtData';
+import { Lucky3PattiModal } from '../dragonTiger/DvtSubModals';
 import {
   ChipFlightOverlay,
   useChipFlightController,
 } from '../shared/ChipFlightLayer';
+import {
+  BotPersonality,
+  buildBotWinEmojiSends,
+  Card,
+  CelebratoryEmojiSend,
+  decideBotAction,
+  getInitialBotChips,
+  Suit,
+} from './botAI';
 
 interface TeenPattiRoomProps {
   player: PlayerState;
@@ -25,23 +36,32 @@ interface TeenPattiRoomProps {
   onToggleSound: () => void;
 }
 
-type Suit = '♠' | '♥' | '♦' | '♣';
-interface Card {
-  rank: number; // 2..14
-  suit: Suit;
-}
-
 interface SeatPlayer {
   id: number;
   name: string;
   avatar: string;
   chips: number;
+  startingHandChips: number;
+  handInvested: number;
+  personality?: BotPersonality;
   cards: Card[];
   seen: boolean;
   packed: boolean;
   isHuman: boolean;
   empty?: boolean;
   lastBet: number;
+  actionTag?: string;
+}
+
+interface FlyingEmojiParticle {
+  id: string;
+  emoji: string;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  delayMs: number;
+  toSeatId: number;
 }
 
 const SUITS: Suit[] = ['♠', '♥', '♦', '♣'];
@@ -207,11 +227,15 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
   const [winPayout, setWinPayout] = useState<number>(0);
   const [roundsPlayed, setRoundsPlayed] = useState(0);
   const [tipAnim, setTipAnim] = useState(false);
+  const [flyingEmojis, setFlyingEmojis] = useState<FlyingEmojiParticle[]>([]);
+  const [receivedEmojis, setReceivedEmojis] = useState<Record<number, string>>({});
+  const [winnerEmoji, setWinnerEmoji] = useState<{ seatId: number; emoji: string } | null>(null);
 
   const [tickerIdx, setTickerIdx] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [jackpotOpen, setJackpotOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const seatsRef = useRef(seats);
@@ -224,8 +248,56 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
   isPracticeRef.current = isPractice;
   const bootRef = useRef(bootAmt);
   bootRef.current = bootAmt;
+  const stageRef = useRef(stage);
+  stageRef.current = stage;
+  const practiceBankRef = useRef(practiceBank);
+  practiceBankRef.current = practiceBank;
+  const playerBalanceRef = useRef(player.balance);
+  playerBalanceRef.current = player.balance;
+  const turnTimerRef = useRef(turnTimer);
+  turnTimerRef.current = turnTimer;
+
+  const nextHandTimerRef = useRef<number | null>(null);
+  const bootCoinsTimerRef = useRef<number | null>(null);
+  const bootPhaseTimerRef = useRef<number | null>(null);
+  const emojiTimerRef = useRef<number | null>(null);
+  const botShowTimerRef = useRef<number | null>(null);
+
+  // Persistent bot session bankrolls so bots smartly preserve stacks across hands
+  const botBankrollsRef = useRef<Record<number, number>>({});
+  const botBootScaleRef = useRef<number | null>(null);
+
+  const clearHandTimers = useCallback(() => {
+    if (nextHandTimerRef.current !== null) {
+      window.clearTimeout(nextHandTimerRef.current);
+      nextHandTimerRef.current = null;
+    }
+    if (bootCoinsTimerRef.current !== null) {
+      window.clearTimeout(bootCoinsTimerRef.current);
+      bootCoinsTimerRef.current = null;
+    }
+    if (bootPhaseTimerRef.current !== null) {
+      window.clearTimeout(bootPhaseTimerRef.current);
+      bootPhaseTimerRef.current = null;
+    }
+    if (emojiTimerRef.current !== null) {
+      window.clearTimeout(emojiTimerRef.current);
+      emojiTimerRef.current = null;
+    }
+    if (botShowTimerRef.current !== null) {
+      window.clearTimeout(botShowTimerRef.current);
+      botShowTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearHandTimers();
+    };
+  }, [clearHandTimers]);
 
   const chipFlight = useChipFlightController();
+  const tableShellRef = useRef<HTMLDivElement | null>(null);
   const humanAvatarRef = useRef<HTMLDivElement | null>(null);
   const potAnchorRef = useRef<HTMLDivElement | null>(null);
   const dealerAnchorRef = useRef<HTMLDivElement | null>(null);
@@ -269,25 +341,77 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
       const deck = dealDeck();
       const jRank = variant === 'joker' ? deck[15].rank : null;
       setJokerRank(jRank);
+      setFlyingEmojis([]);
+      setReceivedEmojis({});
+      setWinnerEmoji(null);
 
-      const initialSeats: SeatPlayer[] = [
+      // Initialize or carry forward realistic bot bankrolls scaled to table boot
+      const botSpecs: Array<{
+        id: number;
+        name: string;
+        avatar: string;
+        personality: BotPersonality;
+        cards: Card[];
+      }> = [
         {
           id: 0,
           name: 'Arjun',
           avatar: '/assets/sprites/dvt/seat_frame_3.png',
-          chips: 79990,
+          personality: 'cautious',
           cards: deck.slice(0, 3),
+        },
+        {
+          id: 1,
+          name: 'Meera',
+          avatar: '/assets/sprites/dvt/seat_frame_2.png',
+          personality: 'balanced',
+          cards: deck.slice(3, 6),
+        },
+        {
+          id: 3,
+          name: 'Rohan',
+          avatar: '/assets/sprites/dvt/seat_frame_4.png',
+          personality: 'bold',
+          cards: deck.slice(6, 9),
+        },
+      ];
+
+      if (botBootScaleRef.current !== bootVal) {
+        botBootScaleRef.current = bootVal;
+        botBankrollsRef.current = {};
+      }
+
+      const resolveBotStack = (id: number, personality: BotPersonality) => {
+        const existing = botBankrollsRef.current[id];
+        const stack =
+          existing !== undefined && existing >= bootVal * 2
+            ? existing
+            : getInitialBotChips(bootVal, personality);
+        const afterBoot = Number(Math.max(0, stack - bootVal).toFixed(2));
+        botBankrollsRef.current[id] = afterBoot;
+        return { starting: stack, afterBoot };
+      };
+
+      const arjunStack = resolveBotStack(0, 'cautious');
+      const meeraStack = resolveBotStack(1, 'balanced');
+      const rohanStack = resolveBotStack(3, 'bold');
+
+      const initialSeats: SeatPlayer[] = [
+        {
+          ...botSpecs[0],
+          chips: arjunStack.afterBoot,
+          startingHandChips: arjunStack.starting,
+          handInvested: bootVal,
           seen: false,
           packed: false,
           isHuman: false,
           lastBet: bootVal,
         },
         {
-          id: 1,
-          name: 'Meera',
-          avatar: '/assets/sprites/dvt/seat_frame_2.png',
-          chips: 79980,
-          cards: deck.slice(3, 6),
+          ...botSpecs[1],
+          chips: meeraStack.afterBoot,
+          startingHandChips: meeraStack.starting,
+          handInvested: bootVal,
           seen: false,
           packed: false,
           isHuman: false,
@@ -298,6 +422,8 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
           name: 'Empty',
           avatar: '',
           chips: 0,
+          startingHandChips: 0,
+          handInvested: 0,
           cards: [],
           seen: false,
           packed: true,
@@ -306,11 +432,10 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
           lastBet: 0,
         },
         {
-          id: 3,
-          name: 'Rohan',
-          avatar: '/assets/sprites/dvt/seat_frame_4.png',
-          chips: 80009,
-          cards: deck.slice(6, 9),
+          ...botSpecs[2],
+          chips: rohanStack.afterBoot,
+          startingHandChips: rohanStack.starting,
+          handInvested: bootVal,
           seen: false,
           packed: false,
           isHuman: false,
@@ -321,6 +446,8 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
           name: player.playerName,
           avatar: '/assets/sprites/avatar.png',
           chips: Number(Math.max(0, currentHumanBal - bootVal).toFixed(2)),
+          startingHandChips: currentHumanBal,
+          handInvested: bootVal,
           cards: deck.slice(9, 12),
           seen: false,
           packed: false,
@@ -347,20 +474,22 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
       soundFX.playCoin();
 
       // Smoothly toss boot coins from every active seat into the center pot
-      window.setTimeout(() => {
+      clearHandTimers();
+      bootCoinsTimerRef.current = window.setTimeout(() => {
         [0, 1, 3].forEach((seatId, idx) => {
           throwPotCoins(opponentRefs.current[seatId] ?? null, 1, idx * 65);
         });
         throwPotCoins(humanAvatarRef.current, 1, 200);
       }, 120);
 
-      window.setTimeout(() => {
+      bootPhaseTimerRef.current = window.setTimeout(() => {
         setTablePhase('playing');
         setTurnIdx(4); // Human starts first for snappy interactive feel!
+        turnTimerRef.current = 10;
         setTurnTimer(10);
-      }, 1500);
+      }, 1450);
     },
-    [onAdjustBalance, player.playerName, throwPotCoins, variant]
+    [clearHandTimers, onAdjustBalance, player.playerName, throwPotCoins, variant]
   );
 
   const joinTable = (boot: number, entry: number, practiceMode: boolean) => {
@@ -370,12 +499,73 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
       return;
     }
     soundFX.playClick();
+    bootRef.current = boot;
+    isPracticeRef.current = practiceMode;
+    stageRef.current = 'table';
     setBootAmt(boot);
     setIsPractice(practiceMode);
     setStage('table');
-    const bal = practiceMode ? practiceBank : player.balance;
+    const bal = practiceMode ? practiceBankRef.current : playerBalanceRef.current;
     startNewHand(boot, practiceMode, bal);
   };
+
+  const launchBotCelebratoryEmojis = useCallback(
+    (winnerSeat: SeatPlayer, activeSeats: SeatPlayer[]) => {
+      const otherSeatIds = activeSeats
+        .filter((s) => !s.empty && s.id !== winnerSeat.id)
+        .map((s) => s.id);
+
+      const sends: CelebratoryEmojiSend[] = buildBotWinEmojiSends({
+        winnerSeatId: winnerSeat.id,
+        winnerName: winnerSeat.name,
+        otherSeatIds,
+      });
+
+      if (sends.length === 0) return;
+
+      const primaryEmoji = sends[0].emoji;
+      setWinnerEmoji({ seatId: winnerSeat.id, emoji: primaryEmoji });
+      showToast(`${winnerSeat.name} won & sent ${sends.map((s) => s.emoji).join(' ')}!`);
+
+      const shellRect = tableShellRef.current?.getBoundingClientRect();
+      const fromEl = opponentRefs.current[winnerSeat.id];
+      const fromRect = fromEl?.getBoundingClientRect();
+
+      if (shellRect && fromRect) {
+        const fromX = fromRect.left - shellRect.left + fromRect.width / 2;
+        const fromY = fromRect.top - shellRect.top + fromRect.height / 2;
+
+        const particles: FlyingEmojiParticle[] = [];
+        sends.forEach((send) => {
+          const targetEl =
+            send.toSeatId === 4
+              ? humanAvatarRef.current
+              : opponentRefs.current[send.toSeatId];
+          const targetRect = targetEl?.getBoundingClientRect();
+          if (!targetRect) return;
+          particles.push({
+            id: `${send.id}-${Date.now()}`,
+            emoji: send.emoji,
+            fromX,
+            fromY,
+            toX: targetRect.left - shellRect.left + targetRect.width / 2,
+            toY: targetRect.top - shellRect.top + targetRect.height / 2,
+            delayMs: send.delayMs,
+            toSeatId: send.toSeatId,
+          });
+        });
+
+        setFlyingEmojis(particles);
+
+        particles.forEach((p) => {
+          window.setTimeout(() => {
+            setReceivedEmojis((prev) => ({ ...prev, [p.toSeatId]: p.emoji }));
+          }, p.delayMs + 580);
+        });
+      }
+    },
+    [showToast]
+  );
 
   const resolveShowdown = useCallback(
     (activeSeats: SeatPlayer[], totalPot: number) => {
@@ -416,38 +606,56 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         });
       }
 
+      const updatedWinnerChips = Number((bestSeat.chips + netPot).toFixed(2));
+      if (!bestSeat.isHuman) {
+        botBankrollsRef.current[bestSeat.id] = updatedWinnerChips;
+        // Winning bot sends celebratory emojis to all other players at the table!
+        if (emojiTimerRef.current !== null) window.clearTimeout(emojiTimerRef.current);
+        emojiTimerRef.current = window.setTimeout(() => {
+          if (stageRef.current !== 'table') return;
+          launchBotCelebratoryEmojis(bestSeat, activeSeats);
+        }, 280);
+      }
+
       setSeats((prev) =>
         prev.map((s) =>
-          s.id === bestSeat.id ? { ...s, chips: Number((s.chips + netPot).toFixed(2)) } : s
+          s.id === bestSeat.id ? { ...s, chips: updatedWinnerChips } : s
         )
       );
 
       if (bestSeat.isHuman) {
         if (isPracticeRef.current) {
-          setPracticeBank((b) => Number((b + netPot).toFixed(2)));
+          const nextPractice = Number((practiceBankRef.current + netPot).toFixed(2));
+          practiceBankRef.current = nextPractice;
+          setPracticeBank(nextPractice);
         } else {
           onAdjustBalance(netPot, `Teen Patti Win (${bestEval.label})`, 0);
         }
       }
 
-      // Auto deal next hand after 4.2s
-      window.setTimeout(() => {
-        setStage((currStage) => {
-          if (currStage !== 'table') return currStage;
-          const nextBal = isPracticeRef.current
-            ? Math.max(5000, practiceBank)
-            : player.balance;
-          if (!isPracticeRef.current && nextBal < bootRef.current) {
-            setIsPractice(true);
-            startNewHand(10, true, 80000);
-          } else {
-            startNewHand(bootRef.current, isPracticeRef.current, nextBal);
-          }
-          return currStage;
-        });
-      }, 4200);
+      // Auto deal next hand after 4.4s (never inside a setState updater!)
+      if (nextHandTimerRef.current !== null) window.clearTimeout(nextHandTimerRef.current);
+      nextHandTimerRef.current = window.setTimeout(() => {
+        if (stageRef.current !== 'table') return;
+        const nextBal = isPracticeRef.current
+          ? Math.max(5000, practiceBankRef.current)
+          : playerBalanceRef.current;
+        if (!isPracticeRef.current && nextBal < bootRef.current) {
+          isPracticeRef.current = true;
+          setIsPractice(true);
+          startNewHand(10, true, 80000);
+        } else {
+          startNewHand(bootRef.current, isPracticeRef.current, nextBal);
+        }
+      }, 4400);
     },
-    [chipFlight, jokerRank, onAdjustBalance, player.balance, practiceBank, startNewHand]
+    [
+      chipFlight,
+      jokerRank,
+      launchBotCelebratoryEmojis,
+      onAdjustBalance,
+      startNewHand,
+    ]
   );
 
   const advanceTurn = useCallback(
@@ -466,12 +674,13 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         next = (next + 1) % updatedSeats.length;
       }
       setTurnIdx(next);
+      turnTimerRef.current = 10;
       setTurnTimer(10);
     },
     [resolveShowdown, turnIdx]
   );
 
-  // Bot turn AI & turn countdown
+  // Smart Bot Turn AI & turn countdown
   useEffect(() => {
     if (stage !== 'table' || tablePhase !== 'playing') return;
     const current = seatsRef.current[turnIdx];
@@ -482,55 +691,123 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         const currSeats = seatsRef.current;
         const bot = currSeats[turnIdx];
         if (!bot || bot.packed) return;
-        const ev = evalHand(bot.cards, jokerRank);
-        const activeCount = currSeats.filter((s) => !s.empty && !s.packed).length;
 
-        // Bot decides: pack weak hand occasionally, or show if 2 left & rounds >= 2, else call
-        if (roundsPlayed >= 2 && activeCount === 2 && Math.random() < 0.45) {
-          resolveShowdown(currSeats, potRef.current);
-          return;
-        }
-        if (ev.category === 1 && ev.strengthPct < 22 && activeCount > 2 && Math.random() < 0.35) {
+        const ev = evalHand(bot.cards, jokerRank);
+        const activeCountNow = currSeats.filter((s) => !s.empty && !s.packed).length;
+
+        const decision = decideBotAction({
+          botId: bot.id,
+          botName: bot.name,
+          chips: bot.chips,
+          startingHandChips: bot.startingHandChips,
+          handInvested: bot.handInvested,
+          seen: bot.seen,
+          personality: bot.personality || 'balanced',
+          handEval: ev,
+          currentStake: stakeRef.current,
+          bootAmt: bootRef.current,
+          activeCount: activeCountNow,
+          roundsPlayed,
+        });
+
+        if (decision.action === 'pack') {
           soundFX.playClick();
-          const nextSeats = currSeats.map((s) => (s.id === bot.id ? { ...s, packed: true } : s));
+          const nextSeats = currSeats.map((s) =>
+            s.id === bot.id ? { ...s, packed: true, actionTag: 'PACK' } : s
+          );
           setSeats(nextSeats);
           advanceTurn(nextSeats, potRef.current);
           return;
         }
 
-        const shouldSee = !bot.seen && Math.random() < 0.4;
-        const isNowSeen = bot.seen || shouldSee;
-        const pay = isNowSeen ? stakeRef.current * 2 : stakeRef.current;
+        if (decision.action === 'show') {
+          const pay = Math.min(bot.chips, decision.payAmount);
+          const remainingChips = Number(Math.max(0, bot.chips - pay).toFixed(2));
+          botBankrollsRef.current[bot.id] = remainingChips;
+          soundFX.playChip();
+          throwPotCoins(opponentRefs.current[bot.id] ?? null, 2, 0);
+          const nextPot = Number((potRef.current + pay).toFixed(2));
+          setPot(nextPot);
+          const nextSeats = currSeats.map((s) =>
+            s.id === bot.id
+              ? {
+                  ...s,
+                  seen: true,
+                  chips: remainingChips,
+                  handInvested: s.handInvested + pay,
+                  lastBet: pay,
+                  actionTag: 'SHOW!',
+                }
+              : s
+          );
+          setSeats(nextSeats);
+          showToast(`${bot.name} requested a Show! (${decision.reason})`);
+          if (botShowTimerRef.current !== null) window.clearTimeout(botShowTimerRef.current);
+          botShowTimerRef.current = window.setTimeout(() => {
+            if (stageRef.current !== 'table') return;
+            resolveShowdown(nextSeats, nextPot);
+          }, 600);
+          return;
+        }
+
+        const isRaise = decision.action === 'raise';
+        if (isRaise) {
+          setCurrentStake((st) => st * 2);
+        }
+        const pay = Math.min(bot.chips, decision.payAmount);
+        const remainingChips = Number(Math.max(0, bot.chips - pay).toFixed(2));
+        botBankrollsRef.current[bot.id] = remainingChips;
+
         soundFX.playChip();
-        throwPotCoins(opponentRefs.current[bot.id] ?? null, isNowSeen ? 2 : 1, 0);
-        const nextPot = potRef.current + pay;
+        throwPotCoins(opponentRefs.current[bot.id] ?? null, isRaise || decision.shouldSee ? 2 : 1, 0);
+        const nextPot = Number((potRef.current + pay).toFixed(2));
         setPot(nextPot);
+
         const nextSeats = currSeats.map((s) =>
           s.id === bot.id
-            ? { ...s, seen: isNowSeen, chips: Math.max(0, s.chips - pay), lastBet: pay }
+            ? {
+                ...s,
+                seen: s.seen || decision.shouldSee,
+                chips: remainingChips,
+                handInvested: s.handInvested + pay,
+                lastBet: pay,
+                actionTag: isRaise ? '2X RAISE' : decision.shouldSee ? 'CHAAL' : 'BLIND',
+              }
             : s
         );
         setSeats(nextSeats);
         advanceTurn(nextSeats, nextPot);
-      }, 1250);
+      }, 1150);
       return () => window.clearTimeout(botThink);
     }
 
-    // Human turn countdown
+    // Human turn countdown (read timer via ref so no side effects run inside setState updater)
     const timerInt = window.setInterval(() => {
-      setTurnTimer((prev) => {
-        if (prev <= 1) {
-          // Auto-pack on timeout
-          const nextSeats = seatsRef.current.map((s) => (s.isHuman ? { ...s, packed: true } : s));
-          setSeats(nextSeats);
-          advanceTurn(nextSeats, potRef.current, true);
-          return 10;
-        }
-        return prev - 1;
-      });
+      if (turnTimerRef.current <= 1) {
+        turnTimerRef.current = 10;
+        setTurnTimer(10);
+        // Auto-pack on timeout
+        const nextSeats = seatsRef.current.map((s) => (s.isHuman ? { ...s, packed: true } : s));
+        setSeats(nextSeats);
+        advanceTurn(nextSeats, potRef.current, true);
+        return;
+      }
+      const nextTick = turnTimerRef.current - 1;
+      turnTimerRef.current = nextTick;
+      setTurnTimer(nextTick);
     }, 1000);
     return () => window.clearInterval(timerInt);
-  }, [advanceTurn, jokerRank, resolveShowdown, roundsPlayed, stage, tablePhase, throwPotCoins, turnIdx]);
+  }, [
+    advanceTurn,
+    jokerRank,
+    resolveShowdown,
+    roundsPlayed,
+    showToast,
+    stage,
+    tablePhase,
+    throwPotCoins,
+    turnIdx,
+  ]);
 
   const humanSeat = seats[4];
   const isMyTurn = tablePhase === 'playing' && turnIdx === 4 && humanSeat && !humanSeat.packed;
@@ -757,9 +1034,14 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
   const ticker = TICKER_MESSAGES[tickerIdx];
   const myEval = humanSeat ? evalHand(humanSeat.cards, jokerRank) : null;
 
+  const totalBonusValue = player.gullakBalance || 0;
+
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0d0e15]">
-      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#1a1b24] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700/70 shadow-2xl">
+      <div
+        ref={tableShellRef}
+        className="anim-game-enter relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#1a1b24] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700/70 shadow-2xl"
+      >
         {/* Top Bar */}
         <div className="relative z-30 flex items-center justify-between px-3 pt-2.5 pb-1">
           <div className="flex items-center gap-2">
@@ -769,6 +1051,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                 soundFX.playClick();
                 setMenuOpen(true);
               }}
+              aria-label="Open Teen Patti menu"
               className="w-9 h-9 rounded-full bg-white/5 border border-white/30 flex items-center justify-center text-white active:scale-90 transition cursor-pointer"
             >
               <List className="w-5 h-5" />
@@ -779,6 +1062,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                 soundFX.playClick();
                 setGuideOpen(true);
               }}
+              aria-label="Hand rankings guide"
               className="w-9 h-9 rounded-full bg-white/5 border border-white/30 flex items-center justify-center text-white active:scale-90 transition cursor-pointer"
             >
               <Lightbulb className="w-5 h-5" />
@@ -792,10 +1076,11 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                 soundFX.playClick();
                 onOpenLobbyModal('bonus_pot');
               }}
+              aria-label="Open Bonus and Gullak"
               className="relative cursor-pointer active:scale-95"
             >
-              <span className="absolute -top-1 -right-1 px-1 rounded bg-red-600 text-[8px] font-black text-white">
-                ₹{player.bonusPotAvailable.toFixed(2)}
+              <span className="absolute -top-1 -right-1 px-1 rounded bg-red-600 text-[8px] font-black text-white tabular-nums">
+                ₹{formatGullakAmount(totalBonusValue)}
               </span>
               <img
                 src="/assets/sprites/promo_bonus.png"
@@ -968,16 +1253,39 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                   <span className="px-1.5 py-0.2 rounded-full bg-black/65 text-[9.5px] font-black text-amber-200 tabular-nums mt-0.5">
                     {seat.chips}
                   </span>
+                  <span className="text-[8.5px] font-bold text-white/80 leading-tight">
+                    {seat.name}
+                  </span>
                   {isWinner && (
                     <span className="absolute -top-5 text-[15px] font-black text-amber-300 drop-shadow-[0_2px_2px_#000] whitespace-nowrap">
                       +{winPayout}
+                    </span>
+                  )}
+                  {/* Winning Bot Celebratory Emoji Bubble */}
+                  {winnerEmoji?.seatId === seat.id && (
+                    <span
+                      data-testid="bot-win-emoji"
+                      className="anim-tp-emoji-pop absolute -top-13 left-1/2 z-40 px-2 py-0.5 rounded-full bg-amber-400/95 border border-white text-base shadow-lg"
+                    >
+                      {winnerEmoji.emoji}
+                    </span>
+                  )}
+                  {/* Received Celebratory Emoji from Winning Bot */}
+                  {receivedEmojis[seat.id] && (
+                    <span className="anim-tp-emoji-pop absolute -top-8 left-1/2 z-40 text-xl drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                      {receivedEmojis[seat.id]}
                     </span>
                   )}
                 </div>
 
                 {/* Opponent 3 Cards */}
                 <div className="relative flex flex-col items-center">
-                  {seat.seen && !seat.packed && tablePhase === 'playing' && (
+                  {seat.actionTag === 'SHOW!' && (
+                    <span className="mb-0.5 px-1.5 py-0.5 rounded-full bg-rose-600 border border-amber-200 text-[8.5px] font-black text-white shadow animate-pulse">
+                      SHOW!
+                    </span>
+                  )}
+                  {seat.actionTag !== 'SHOW!' && seat.seen && !seat.packed && tablePhase === 'playing' && (
                     <span className="mb-0.5 px-1.5 py-0.2 rounded bg-white/80 text-[8px] font-black text-slate-900">
                       SEEN
                     </span>
@@ -997,7 +1305,15 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                         ))}
                   </div>
                   <span className="text-[9px] font-bold text-white/90 mt-0.5">
-                    {seat.packed ? 'PACKED' : seat.seen ? `CHAAL ${seat.lastBet}` : `BLIND ${seat.lastBet}`}
+                    {seat.packed
+                      ? 'PACKED'
+                      : seat.actionTag === 'SHOW!'
+                      ? `SHOW ${seat.lastBet}`
+                      : seat.actionTag === '2X RAISE'
+                      ? `2X ${seat.lastBet}`
+                      : seat.seen
+                      ? `CHAAL ${seat.lastBet}`
+                      : `BLIND ${seat.lastBet}`}
                   </span>
 
                   {/* Winner Badge */}
@@ -1019,11 +1335,19 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
 
         {/* Bottom Human Seat + Cards + Action Bar */}
         <div className="relative z-20 shrink-0 px-3 pt-0.5 pb-2 flex flex-col items-center">
-          {/* Human Avatar + PACKET bubble */}
+          {/* Human Avatar + PACKET bubble + Received Winner Emoji */}
           <div ref={humanAvatarRef} className="relative flex flex-col items-center">
+            {receivedEmojis[4] && (
+              <span
+                data-testid="human-received-emoji"
+                className="anim-tp-emoji-pop absolute -top-9 left-[75%] z-40 px-2 py-0.5 rounded-full bg-black/80 border border-amber-300 text-lg shadow-xl"
+              >
+                {receivedEmojis[4]}
+              </span>
+            )}
             {humanSeat?.packed && (
               <span className="absolute -left-16 top-2 px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-[10px] font-bold text-slate-200">
-                PACKET
+                PACKED
               </span>
             )}
             {winnerId === 4 && (
@@ -1142,11 +1466,21 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
               >
                 <MessageCircle className="w-4 h-4" />
               </button>
-              <img
-                src="/assets/sprites/dvt/jackpot_badge.png"
-                alt="Jackpot"
-                className="w-11 h-11 object-contain"
-              />
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setJackpotOpen(true);
+                }}
+                aria-label="Open Lucky 3Patti Jackpot"
+                className="active:scale-90 transition cursor-pointer"
+              >
+                <img
+                  src="/assets/sprites/dvt/jackpot_badge.png"
+                  alt="Jackpot"
+                  className="w-11 h-11 object-contain"
+                />
+              </button>
             </div>
 
             <button
@@ -1159,12 +1493,33 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
           </div>
         </div>
 
+        {/* Flying Celebratory Emojis from Winning Bot to Other Players */}
+        {flyingEmojis.map((p) => (
+          <div
+            key={p.id}
+            style={
+              {
+                '--from-x': `${p.fromX - 14}px`,
+                '--from-y': `${p.fromY - 14}px`,
+                '--mid-x': `${(p.fromX + p.toX) / 2 - 14}px`,
+                '--mid-y': `${Math.min(p.fromY, p.toY) - 42}px`,
+                '--to-x': `${p.toX - 14}px`,
+                '--to-y': `${p.toY - 14}px`,
+                animationDelay: `${p.delayMs}ms`,
+              } as React.CSSProperties
+            }
+            className="anim-tp-emoji-fly pointer-events-none absolute left-0 top-0 z-[48] text-2xl drop-shadow-[0_3px_8px_rgba(0,0,0,0.85)]"
+          >
+            {p.emoji}
+          </div>
+        ))}
+
         {/* GPU-accelerated requestAnimationFrame Chip/Coin Flight Layer */}
         <ChipFlightOverlay controller={chipFlight} className="z-[36]" />
 
         {/* Toast */}
         {toast && (
-          <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-black/85 border border-amber-300/70 text-[11px] font-bold text-amber-200 whitespace-nowrap">
+          <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-black/85 border border-amber-300/70 text-[11px] font-bold text-amber-200 whitespace-nowrap max-w-[92%] truncate">
             {toast}
           </div>
         )}
@@ -1203,6 +1558,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                 <button
                   type="button"
                   onClick={() => setGuideOpen(false)}
+                  aria-label="Close guide"
                   className="text-white/70 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
@@ -1240,6 +1596,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                 <button
                   type="button"
                   onClick={() => setMenuOpen(false)}
+                  aria-label="Close menu"
                   className="text-white/70 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -1263,6 +1620,8 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  clearHandTimers();
+                  stageRef.current = 'selector';
                   setMenuOpen(false);
                   setStage('selector');
                 }}
@@ -1273,6 +1632,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  clearHandTimers();
                   soundFX.playClick();
                   onExit();
                 }}
@@ -1282,6 +1642,19 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
               </button>
             </div>
           </div>
+        )}
+
+        {/* Lucky 3Patti Jackpot Mini-Game */}
+        {jackpotOpen && (
+          <Lucky3PattiModal
+            balance={player.balance}
+            onAdjustBalance={onAdjustBalance}
+            onClose={() => setJackpotOpen(false)}
+            onOpenAddCash={() => {
+              setJackpotOpen(false);
+              onOpenLobbyModal('add_cash');
+            }}
+          />
         )}
       </div>
     </div>

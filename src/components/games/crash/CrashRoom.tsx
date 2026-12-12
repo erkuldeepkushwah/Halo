@@ -507,7 +507,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
                 className="w-9 h-9 rounded-full object-cover"
               />
               <span className="absolute -top-1 -right-2 px-1 py-[0.5px] rounded-full bg-gradient-to-b from-[#ff7a18] to-[#d93d00] border border-amber-200/70 text-[8px] font-black text-white tabular-nums">
-                ₹{player.bonusPotAvailable.toFixed(2)}
+                ₹{(player.gullakBalance || 0).toFixed(2)}
               </span>
               <span className="-mt-1 text-[9px] font-black text-amber-200 drop-shadow">Bonus</span>
             </button>

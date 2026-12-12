@@ -3,6 +3,7 @@ import { BottomNav } from './components/BottomNav';
 import { CategorySwitcher } from './components/CategorySwitcher';
 import { LobbyStage } from './components/LobbyStage';
 import { PromoStrip } from './components/PromoStrip';
+import { PresenceOverlay } from './components/SmoothTransition';
 import { TopBar } from './components/TopBar';
 import { MiniGameModal } from './components/games/MiniGameModal';
 import { AndarBaharRoom } from './components/games/andarBahar/AndarBaharRoom';
@@ -43,6 +44,13 @@ import {
   TransactionRecord,
   TigerKingEntry,
 } from './types/app';
+import {
+  accumulateGullakBalance,
+  applyDailyScratchClaim,
+  collectGullakToWallet,
+  validateGiftPackPurchase,
+} from './utils/rewardsLogic';
+import { startAppImagePreloader } from './utils/imagePreloader';
 import { soundFX } from './utils/sound';
 
 const STORAGE_KEY = 'royal_ludo_multiplay_state_v1';
@@ -97,6 +105,7 @@ function extractGameName(label: string): string {
 export default function App() {
   const [tigerKingEntries, setTigerKingEntries] = useState<TigerKingEntry[]>([]);
   const [category, setCategory] = useState<LobbyCategory>('multipayer');
+  const [categoryDir, setCategoryDir] = useState<number>(1);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [activeGame, setActiveGame] = useState<GameItem | null>(null);
   const [unavailableGame, setUnavailableGame] = useState<GameItem | null>(null);
@@ -104,6 +113,16 @@ export default function App() {
   const [vipToast, setVipToast] = useState<{ name: string; vip: number; text: string } | null>(
     null
   );
+
+  const handleCategoryChange = (nextCategory: LobbyCategory) => {
+    const prevIdx = LOBBY_ORDER.indexOf(category);
+    const nextIdx = LOBBY_ORDER.indexOf(nextCategory);
+    if (prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
+      const forwardDist = (nextIdx - prevIdx + LOBBY_ORDER.length) % LOBBY_ORDER.length;
+      setCategoryDir(forwardDist <= LOBBY_ORDER.length / 2 ? 1 : -1);
+    }
+    setCategory(nextCategory);
+  };
 
   const [player, setPlayer] = useState<PlayerState>(() => {
     try {
@@ -171,6 +190,10 @@ export default function App() {
     }
   }, [eventState]);
 
+  useEffect(() => {
+    startAppImagePreloader();
+  }, []);
+
   // Occasional authentic VIP entry greeting toast (just like reference screenshot 6)
   useEffect(() => {
     const greetings = [
@@ -213,8 +236,8 @@ export default function App() {
   const handleAdjustBalance = (delta: number, label: string, wagered: number) => {
     setPlayer((prev) => {
       const nextBalance = Math.max(0, Number((prev.balance + delta).toFixed(2)));
-      const nextPotProgress = Math.min(prev.bonusPotGoal, prev.bonusPotProgress + wagered * 0.5);
-      const potIncrease = wagered > 0 ? Number((wagered * 0.05).toFixed(2)) : 0;
+      const safeWagered = Number.isFinite(wagered) && wagered > 0 ? wagered : 0;
+      const gullakUpdate = accumulateGullakBalance(prev.gullakBalance || 0, safeWagered);
       const nextCashback =
         delta < 0 && prev.vipLevel >= 4
           ? Number((prev.vipCashbackAvailable + Math.abs(delta) * 0.05).toFixed(2))
@@ -228,7 +251,7 @@ export default function App() {
               id: `gp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               gameName: extractGameName(label),
               detail: label,
-              betAmount: wagered > 0 ? wagered : delta < 0 ? Math.abs(delta) : 0,
+              betAmount: safeWagered > 0 ? safeWagered : delta < 0 ? Math.abs(delta) : 0,
               netAmount: delta,
               result: (delta >= 0 ? 'win' : 'loss') as 'win' | 'loss',
               timestamp: `Today ${nowTimeLabel()}`,
@@ -240,14 +263,10 @@ export default function App() {
       return {
         ...prev,
         balance: nextBalance,
-        bonusPotProgress: nextPotProgress,
-        bonusPotAvailable: Number((prev.bonusPotAvailable + potIncrease).toFixed(2)),
+        gullakBalance: gullakUpdate.nextGullakBalance,
+        gullakTotalWagered: Number(((prev.gullakTotalWagered || 0) + safeWagered).toFixed(2)),
         vipCashbackAvailable: nextCashback,
-        luckySpinWagerTotal: Number((prev.luckySpinWagerTotal + wagered).toFixed(2)),
-        totalWinningAmount:
-          !isRefund && delta > 0
-            ? Number(((prev.totalWinningAmount || 0) + delta).toFixed(2))
-            : prev.totalWinningAmount || 0,
+        luckySpinWagerTotal: Number((prev.luckySpinWagerTotal + safeWagered).toFixed(2)),
         gameHistory: nextGameHistory,
         transactions: addTx(prev, delta >= 0 ? 'win' : 'bet', label, delta),
       };
@@ -279,7 +298,6 @@ export default function App() {
         vipLevel: nextVip,
         scratchReloadProgress: Math.min(100, nextScratchProgress),
         scratchCardsUnlocked: prev.scratchCardsUnlocked + newlyUnlocked,
-        bonusPotAvailable: Number((prev.bonusPotAvailable + 0.5).toFixed(2)),
         transactions: addTx(prev, 'recharge', `Add Cash +₹${bonus} Bonus`, totalAdd),
       };
     });
@@ -297,18 +315,24 @@ export default function App() {
     return true;
   };
 
-  const handleCollectBonusPot = () => {
-    if (player.bonusPotAvailable <= 0) return;
-    const amt = player.bonusPotAvailable;
-    setPlayer((prev) => ({
-      ...prev,
-      balance: Number((prev.balance + amt).toFixed(2)),
-      bonusPotCollected: Number((prev.bonusPotCollected + amt).toFixed(2)),
-      bonusPotAvailable: 0,
-      bonusPotProgress: 0,
-      transactions: addTx(prev, 'bonus', 'Bonus Pot Collected', amt),
-    }));
-    flashToast(`Collected ₹${amt.toFixed(2)} from Bonus Pot!`);
+  const handleCollectGullak = () => {
+    const check = collectGullakToWallet(player.balance, player.gullakBalance || 0);
+    if (!check.ok) {
+      flashToast('Gullak needs at least ₹0.01 to collect!');
+      return;
+    }
+    setPlayer((prev) => {
+      const res = collectGullakToWallet(prev.balance, prev.gullakBalance || 0);
+      if (!res.ok) return prev;
+      return {
+        ...prev,
+        balance: res.nextWalletBalance,
+        gullakBalance: res.remainingGullak,
+        gullakTotalCollected: Number(((prev.gullakTotalCollected || 0) + res.collected).toFixed(2)),
+        transactions: addTx(prev, 'bonus', 'Gullak 0.5% Cashback Collected', res.collected),
+      };
+    });
+    flashToast(`Collected ₹${check.collected.toFixed(2)} from Gullak Piggy Bank!`);
   };
 
   const handleClaimVipDay = (day: number, reward: number) => {
@@ -479,49 +503,76 @@ export default function App() {
     );
   };
 
-  const handleBuyGiftPack = (packId: string, price: number, cash: number, vip: number) => {
+  const handleBuyGiftPack = (
+    packId: string,
+    price: number,
+    cash: number,
+    vip: number
+  ): { ok: boolean; message: string } => {
+    const check = validateGiftPackPurchase({
+      walletBalance: player.balance,
+      packId,
+      price,
+      alreadyBoughtIds: player.freeGiftPacksBought,
+    });
+
+    if (!check.ok) {
+      if (check.code === 'INSUFFICIENT_BALANCE') {
+        flashToast('Insufficient Balance!');
+      }
+      return { ok: false, message: check.message };
+    }
+
     setPlayer((prev) => {
-      const already = prev.freeGiftPacksBought.includes(packId);
-      const nextBought = already ? prev.freeGiftPacksBought : [...prev.freeGiftPacksBought, packId];
-      const all5Done = !already && nextBought.length === 5;
-      const grandBonus = all5Done ? 2399 : 0;
+      const liveCheck = validateGiftPackPurchase({
+        walletBalance: prev.balance,
+        packId,
+        price,
+        alreadyBoughtIds: prev.freeGiftPacksBought,
+      });
+      if (!liveCheck.ok) return prev;
+
+      const nextBought = [...prev.freeGiftPacksBought, packId];
+      const all5Done = nextBought.length === 5;
       const nextRecharged = prev.totalRecharged + price;
+
       return {
         ...prev,
-        balance: Number((prev.balance + cash + grandBonus).toFixed(2)),
+        balance: liveCheck.nextWalletBalance,
         totalRecharged: nextRecharged,
         vipPoints: prev.vipPoints + vip,
         vipLevel: computeVipLevel(nextRecharged),
         freeGiftPacksBought: nextBought,
         transactions: addTx(
           prev,
-          'recharge',
-          all5Done ? `Gift Pack + ₹2399 Grand Chest!` : `Free Gift Pack ₹${price}`,
-          cash + grandBonus
+          'purchase',
+          all5Done ? `Gift Card Pack ₹${price} (+₹2399 Chest Bonus)` : `Gift Card Pack ₹${price}`,
+          -price
         ),
       };
     });
-    flashToast(`Gift Pack unlocked! +₹${cash} cash & +${vip} VIP!`);
+
+    const msg = `Purchased Gift Card Pack! ₹${price.toLocaleString('en-IN')} deducted from wallet (+₹${cash} Bonus & +${vip} VIP).`;
+    flashToast(msg);
+    return { ok: true, message: msg };
   };
 
-  const handleScratchWin = (amount: number, prizeType: 'CASH' | 'BONUS') => {
-    setPlayer((prev) => ({
-      ...prev,
-      balance:
-        prizeType === 'CASH'
-          ? Number((prev.balance + amount).toFixed(2))
-          : prev.balance,
-      bonusPotAvailable:
-        prizeType === 'BONUS'
-          ? Number((prev.bonusPotAvailable + amount).toFixed(2))
-          : prev.bonusPotAvailable,
-      scratchCardsUsed:
-        prev.scratchCardsUnlocked > prev.scratchCardsUsed
-          ? prev.scratchCardsUsed + 1
-          : prev.scratchCardsUsed,
-      transactions: addTx(prev, 'bonus', `Scratch Card (${prizeType})`, amount),
-    }));
-    flashToast(`Scratch Card Win: +₹${amount} ${prizeType}!`);
+  const handleScratchComplete = (amount: number, dateKey: string) => {
+    setPlayer((prev) => {
+      const res = applyDailyScratchClaim(prev, amount, dateKey);
+      if (!res.ok) return prev;
+      return {
+        ...prev,
+        balance: res.nextBalance,
+        scratchValidityStartDate: res.validityStartDate,
+        scratchLastClaimedDate: res.scratchLastClaimedDate,
+        scratchDaysClaimed: res.scratchDaysClaimed,
+        scratchCardsUsed: res.scratchCardsUsed,
+        scratchTodayReward: { date: dateKey, amount: res.creditedAmount },
+        transactions: addTx(prev, 'bonus', `Daily Scratch Card (Day ${res.scratchDaysClaimed}/30)`, res.creditedAmount),
+      };
+    });
+    flashToast(`Scratch Card Win: +₹${amount.toFixed(2)} credited to wallet!`);
   };
 
   const handleCompleteLuckySpin = (result: {
@@ -650,6 +701,7 @@ export default function App() {
     const idx = LOBBY_ORDER.indexOf(category);
     const dir = dx < 0 ? 1 : -1;
     soundFX.playClick();
+    setCategoryDir(dir);
     setCategory(LOBBY_ORDER[(idx + dir + LOBBY_ORDER.length) % LOBBY_ORDER.length]);
   };
 
@@ -701,6 +753,7 @@ export default function App() {
         {/* Dynamic Center Lobby Grid (LUDO / MULTIPAYER / COMPETITION / SLOTS / LOTTERY) */}
         <LobbyStage
           category={category}
+          direction={categoryDir}
           onSelectGame={(game) => {
             if (DISABLED_GAME_IDS.has(game.id)) {
               setUnavailableGame(game);
@@ -714,7 +767,7 @@ export default function App() {
         {/* Bottom Category Switcher (<<<< [Badge] >>>>) + Docked Lucky Spin Shortcut */}
         <CategorySwitcher
           category={category}
-          onChangeCategory={setCategory}
+          onChangeCategory={handleCategoryChange}
           onOpenLuckySpin={!activeGame && !activeModal ? () => setActiveModal('lucky_spin') : undefined}
           hasFreeLuckySpin={hasFreeLuckySpin}
         />
@@ -723,428 +776,448 @@ export default function App() {
         <BottomNav unreadMailCount={unreadMailCount} onOpenModal={setActiveModal} />
 
         {/* Floating Feedback Toast */}
-        {toastMsg && (
-          <div className="pointer-events-none fixed sm:absolute bottom-24 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-black/85 border border-amber-300/70 text-xs font-extrabold text-amber-200 shadow-xl whitespace-nowrap">
+        <PresenceOverlay
+          show={Boolean(toastMsg)}
+          contentKey={toastMsg}
+          enterClass="anim-toast-enter"
+          exitClass="anim-toast-exit"
+          exitMs={150}
+          className="pointer-events-none fixed bottom-24 inset-x-0 z-[100] flex justify-center px-3"
+        >
+          <div className="px-4 py-2 rounded-full bg-black/90 border border-amber-300/75 text-xs font-extrabold text-amber-200 shadow-xl text-center max-w-[92vw] leading-snug">
             {toastMsg}
           </div>
-        )}
+        </PresenceOverlay>
       </div>
 
-      {/* Disabled Game Alert Popup */}
-      {unavailableGame && (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="unavailable-title"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-[2px] p-4"
-          onClick={() => setUnavailableGame(null)}
-        >
+      {/* Smooth Page Transition Layer for Full-Screen Game Rooms */}
+      <PresenceOverlay
+        show={Boolean(activeGame)}
+        contentKey={activeGame?.id}
+        enterClass="anim-game-enter"
+        exitClass="anim-game-exit"
+        exitMs={180}
+        className="fixed inset-0 z-[70]"
+      >
+        {activeGame && (
+          <>
+            {activeGame.id === 'dragon-tiger' && (
+              <DragonVsTigerRoom
+                player={player}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenLobbyModal={setActiveModal}
+                onTigerKingUpdate={setTigerKingEntries}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {activeGame.id === 'cricket-battle' && (
+              <CricketBattleRoom
+                player={player}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {activeGame.id === 'crash' && (
+              <CrashRoom
+                player={player}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {activeGame.id === 'car-roulette' && (
+              <CarRouletteRoom
+                player={player}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {activeGame.id === 'zoo-roulette' && (
+              <ZooRouletteRoom
+                player={player}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {activeGame.id === 'andar-bahar' && (
+              <AndarBaharRoom
+                player={player}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {activeGame.id === 'red-vs-black' && (
+              <RedVsBlackRoom
+                player={player}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {activeGame.id === 'ganesha-gold' && (
+              <GaneshaGoldRoom
+                player={player}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {activeGame.id === 'mine-sweeper' && (
+              <MineSweeperRoom
+                player={player}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {activeGame.id === 'teenpatti' && (
+              <TeenPattiRoom
+                player={player}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {(activeGame.id === 'ludo-2p' ||
+              activeGame.id === 'ludo-4p' ||
+              activeGame.id === 'ludo-2v2') && (
+              <LudoNinjaRoom
+                player={player}
+                initialMode={activeGame.id}
+                onExit={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onRecordMatchOutcome={handleRecordMatchOutcome}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
+            {![
+              'dragon-tiger',
+              'cricket-battle',
+              'crash',
+              'car-roulette',
+              'zoo-roulette',
+              'andar-bahar',
+              'red-vs-black',
+              'ganesha-gold',
+              'mine-sweeper',
+              'teenpatti',
+              'ludo-2p',
+              'ludo-4p',
+              'ludo-2v2',
+            ].includes(activeGame.id) && (
+              <MiniGameModal
+                game={activeGame}
+                balance={player.balance}
+                onClose={() => setActiveGame(null)}
+                onAdjustBalance={handleAdjustBalance}
+                onOpenAddCash={() => setActiveModal('add_cash')}
+              />
+            )}
+          </>
+        )}
+      </PresenceOverlay>
+
+      {/* Smooth Page Transition Layer for Modals & Full-Screen Pages (above game rooms) */}
+      <PresenceOverlay
+        show={Boolean(activeModal)}
+        contentKey={activeModal}
+        enterClass="anim-modal-enter"
+        exitClass="anim-modal-exit"
+        exitMs={170}
+        className="fixed inset-0 z-[85]"
+      >
+        {activeModal && (
+          <>
+            {activeModal === 'bonus_pot' && (
+              <BonusPotModal
+                player={player}
+                onClose={() => setActiveModal(null)}
+                onCollectGullak={handleCollectGullak}
+              />
+            )}
+
+            {activeModal === 'vip' && (
+              <VipModal
+                player={player}
+                onClose={() => setActiveModal(null)}
+                onOpenAddCash={() => setActiveModal('add_cash')}
+                onClaimVipDay={handleClaimVipDay}
+                onClaimCashback={handleClaimVipCashback}
+              />
+            )}
+
+            {activeModal === 'daily_bonus' && (
+              <DailyBonusCardModal
+                player={player}
+                onClose={() => setActiveModal(null)}
+                onBuyCard={handleBuyDailyCard}
+                onBuyAllCards={handleBuyAllDailyCards}
+                onClaimDailyCard={handleClaimDailyCard}
+              />
+            )}
+
+            {activeModal === 'free_gift' && (
+              <FreeGiftPackModal
+                player={player}
+                onClose={() => setActiveModal(null)}
+                onShareInvite={handleShareInvite}
+                onBuyPack={handleBuyGiftPack}
+              />
+            )}
+
+            {activeModal === 'scratch_card' && (
+              <ScratchCardModal
+                player={player}
+                onClose={() => setActiveModal(null)}
+                onScratchComplete={handleScratchComplete}
+              />
+            )}
+
+            {activeModal === 'refer' && (
+              <ReferEarnPage
+                player={player}
+                onClose={() => setActiveModal(null)}
+                onOpenModal={setActiveModal}
+                onConvertToWallet={(amount) => {
+                  setPlayer((prev) => ({
+                    ...prev,
+                    balance: Number((prev.balance + amount).toFixed(2)),
+                    transactions: addTx(prev, 'bonus', 'Refer & Earn Convert to Wallet', amount),
+                  }));
+                  flashToast(`Converted ₹${amount} from Refer & Earn to wallet!`);
+                }}
+              />
+            )}
+
+            {activeModal === 'withdraw' && (
+              <WithdrawKycModal
+                player={player}
+                onClose={() => setActiveModal(null)}
+                onWithdraw={handleWithdraw}
+              />
+            )}
+
+            {(activeModal === 'ranking' || activeModal === 'tiger_king') && (
+              <EventRankingModal
+                variant={activeModal}
+                player={player}
+                playerTotalBet={player.luckySpinWagerTotal || 0}
+                tigerKingEntries={tigerKingEntries}
+                onClose={() => setActiveModal(null)}
+              />
+            )}
+
+            {activeModal === 'gift_code' && (
+              <GiftCodeModal
+                redeemedCodes={eventState.redeemedCodes}
+                onRedeemCode={(code, reward) => {
+                  setEventState((prev) => ({
+                    ...prev,
+                    redeemedCodes: [...prev.redeemedCodes, code],
+                  }));
+                  setPlayer((prev) => ({
+                    ...prev,
+                    balance: Number((prev.balance + reward).toFixed(2)),
+                    transactions: addTx(prev, 'bonus', `Gift Code (${code})`, reward),
+                  }));
+                  flashToast(`Gift Code ${code} redeemed: +₹${reward}!`);
+                }}
+                onClose={() => setActiveModal(null)}
+              />
+            )}
+
+            {activeModal === 'free_cash' && (
+              <FreeCashModal
+                invitesCount={eventState.freeCashInvites}
+                claimed={eventState.freeCashClaimed}
+                onShareInvite={() => {
+                  setEventState((prev) => ({
+                    ...prev,
+                    freeCashInvites: Math.min(2, prev.freeCashInvites + 1),
+                  }));
+                }}
+                onClaimReward={() => {
+                  if (eventState.freeCashClaimed) return;
+                  setEventState((prev) => ({ ...prev, freeCashClaimed: true }));
+                  setPlayer((prev) => ({
+                    ...prev,
+                    balance: Number((prev.balance + 200).toFixed(2)),
+                    transactions: addTx(prev, 'bonus', 'FREE CASH ₹200 Reward', 200),
+                  }));
+                  flashToast('₹200.00 FREE CASH credited to your wallet!');
+                }}
+                onOpenBindPhone={() => setActiveModal('withdraw')}
+                onClose={() => setActiveModal(null)}
+              />
+            )}
+
+            {activeModal === 'lucky_spin' && (
+              <LuckySpinPage
+                player={player}
+                onClose={() => setActiveModal(null)}
+                onOpenSupport={() => setActiveModal('support')}
+                onOpenAddCash={() => setActiveModal('add_cash')}
+                onAdjustBalance={handleAdjustBalance}
+              />
+            )}
+
+            {![
+              'bonus_pot',
+              'vip',
+              'daily_bonus',
+              'free_gift',
+              'scratch_card',
+              'lucky_spin',
+              'ranking',
+              'tiger_king',
+              'gift_code',
+              'free_cash',
+              'refer',
+              'withdraw',
+            ].includes(activeModal) && (
+              <UtilityModals
+                modal={activeModal}
+                player={player}
+                onClose={() => setActiveModal(null)}
+                onAddCash={handleAddCash}
+                onWithdraw={handleWithdraw}
+                onClaimMail={(mailId) => {
+                  const target = player.mails.find((m) => m.id === mailId);
+                  if (!target || target.claimed || !target.reward) return;
+                  setPlayer((prev) => ({
+                    ...prev,
+                    balance: Number((prev.balance + (target.reward || 0)).toFixed(2)),
+                    mails: prev.mails.map((m) =>
+                      m.id === mailId ? { ...m, read: true, claimed: true } : m
+                    ),
+                    transactions: addTx(prev, 'bonus', `Mail Reward: ${target.title}`, target.reward!),
+                  }));
+                  flashToast(`Claimed ₹${target.reward.toFixed(2)} mail reward!`);
+                }}
+                onMarkMailRead={(mailId) => {
+                  setPlayer((prev) => ({
+                    ...prev,
+                    mails: prev.mails.map((m) => (m.id === mailId ? { ...m, read: true } : m)),
+                  }));
+                }}
+                onToggleSound={() => {
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+                }}
+                onUpdateName={(name) => {
+                  setPlayer((prev) => ({ ...prev, playerName: name }));
+                  flashToast('Player name updated!');
+                }}
+                onOpenModal={setActiveModal}
+                onReferBonus={() => {
+                  setPlayer((prev) => ({
+                    ...prev,
+                    balance: Number((prev.balance + 25).toFixed(2)),
+                    transactions: addTx(prev, 'bonus', 'Refer & Earn Share Bonus', 25),
+                  }));
+                  flashToast('Referral shared! +₹25.00 bonus credited!');
+                }}
+              />
+            )}
+          </>
+        )}
+      </PresenceOverlay>
+
+      {/* Disabled Game Alert Popup with Smooth Transition */}
+      <PresenceOverlay
+        show={Boolean(unavailableGame)}
+        contentKey={unavailableGame?.id}
+        enterClass="anim-modal-enter"
+        exitClass="anim-modal-exit"
+        exitMs={170}
+        className="fixed inset-0 z-[95]"
+      >
+        {unavailableGame && (
           <div
-            className="w-full max-w-[310px] rounded-2xl border-2 border-[#e5b34b] bg-gradient-to-b from-[#115e42] via-[#0b422f] to-[#06261b] p-5 text-center shadow-[0_20px_44px_rgba(0,0,0,0.85)] select-none"
-            onClick={(e) => e.stopPropagation()}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="unavailable-title"
+            className="fixed inset-0 flex items-center justify-center bg-black/80 p-4"
+            onClick={() => setUnavailableGame(null)}
           >
-            <div className="mx-auto mb-2.5 w-11 h-11 rounded-full bg-amber-500/20 border border-amber-300/60 flex items-center justify-center text-amber-300 text-xl font-black">
-              !
+            <div
+              className="w-full max-w-[310px] rounded-2xl border-2 border-[#e5b34b] bg-gradient-to-b from-[#115e42] via-[#0b422f] to-[#06261b] p-5 text-center shadow-[0_20px_44px_rgba(0,0,0,0.85)] select-none"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mx-auto mb-2.5 w-11 h-11 rounded-full bg-amber-500/20 border border-amber-300/60 flex items-center justify-center text-amber-300 text-xl font-black">
+                !
+              </div>
+              <h2
+                id="unavailable-title"
+                className="font-arcade text-[20px] tracking-wide text-[#ffe87a] mb-1"
+              >
+                Currently Not Available
+              </h2>
+              <p className="text-xs font-semibold text-emerald-100/90 leading-relaxed mb-4">
+                {unavailableGame.title} is currently not available. Please try another game from the
+                lobby.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setUnavailableGame(null);
+                }}
+                className="btn-gold-pill-3d w-full py-2.5 rounded-xl text-sm font-black text-amber-950 active:scale-95 transition cursor-pointer"
+              >
+                OK
+              </button>
             </div>
-            <h2
-              id="unavailable-title"
-              className="font-arcade text-[20px] tracking-wide text-[#ffe87a] mb-1"
-            >
-              Currently Not Available
-            </h2>
-            <p className="text-xs font-semibold text-emerald-100/90 leading-relaxed mb-4">
-              {unavailableGame.title} is currently not available. Please try another game from the
-              lobby.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                setUnavailableGame(null);
-              }}
-              className="btn-gold-pill-3d w-full py-2.5 rounded-xl text-sm font-black text-amber-950 active:scale-95 transition cursor-pointer"
-            >
-              OK
-            </button>
           </div>
-        </div>
-      )}
-
-      {/* Exact Replica Reward Modals */}
-      {activeModal === 'bonus_pot' && (
-        <BonusPotModal
-          player={player}
-          onClose={() => setActiveModal(null)}
-          onCollect={handleCollectBonusPot}
-        />
-      )}
-
-      {activeModal === 'vip' && (
-        <VipModal
-          player={player}
-          onClose={() => setActiveModal(null)}
-          onOpenAddCash={() => setActiveModal('add_cash')}
-          onClaimVipDay={handleClaimVipDay}
-          onClaimCashback={handleClaimVipCashback}
-        />
-      )}
-
-      {activeModal === 'daily_bonus' && (
-        <DailyBonusCardModal
-          player={player}
-          onClose={() => setActiveModal(null)}
-          onBuyCard={handleBuyDailyCard}
-          onBuyAllCards={handleBuyAllDailyCards}
-          onClaimDailyCard={handleClaimDailyCard}
-        />
-      )}
-
-      {activeModal === 'free_gift' && (
-        <FreeGiftPackModal
-          player={player}
-          onClose={() => setActiveModal(null)}
-          onShareInvite={handleShareInvite}
-          onBuyPack={handleBuyGiftPack}
-        />
-      )}
-
-      {activeModal === 'scratch_card' && (
-        <ScratchCardModal
-          player={player}
-          onClose={() => setActiveModal(null)}
-          onOpenAddCash={() => setActiveModal('add_cash')}
-          onScratchWin={handleScratchWin}
-        />
-      )}
-
-      {/* Exact Full-Screen Refer & Earn Page */}
-      {activeModal === 'refer' && (
-        <ReferEarnPage
-          player={player}
-          onClose={() => setActiveModal(null)}
-          onOpenModal={setActiveModal}
-          onConvertToWallet={(amount) => {
-            setPlayer((prev) => ({
-              ...prev,
-              balance: Number((prev.balance + amount).toFixed(2)),
-              transactions: addTx(prev, 'bonus', 'Refer & Earn Convert to Wallet', amount),
-            }));
-            flashToast(`Converted ₹${amount} from Refer & Earn to wallet!`);
-          }}
-        />
-      )}
-
-      {/* Exact Withdraw Prompt + Full-Screen KYC Flow */}
-      {activeModal === 'withdraw' && (
-        <WithdrawKycModal
-          player={player}
-          onClose={() => setActiveModal(null)}
-          onWithdraw={handleWithdraw}
-        />
-      )}
-
-      {/* Exact Ranking (₹5000) & Tiger King (₹10,000) Modals */}
-      {(activeModal === 'ranking' || activeModal === 'tiger_king') && (
-        <EventRankingModal
-          variant={activeModal}
-          player={player}
-          playerTotalBet={player.luckySpinWagerTotal || 0}
-          tigerKingEntries={tigerKingEntries}
-          onClose={() => setActiveModal(null)}
-        />
-      )}
-
-      {/* Exact Gift Code Modal */}
-      {activeModal === 'gift_code' && (
-        <GiftCodeModal
-          redeemedCodes={eventState.redeemedCodes}
-          onRedeemCode={(code, reward) => {
-            setEventState((prev) => ({
-              ...prev,
-              redeemedCodes: [...prev.redeemedCodes, code],
-            }));
-            setPlayer((prev) => ({
-              ...prev,
-              balance: Number((prev.balance + reward).toFixed(2)),
-              transactions: addTx(prev, 'bonus', `Gift Code (${code})`, reward),
-            }));
-            flashToast(`Gift Code ${code} redeemed: +₹${reward}!`);
-          }}
-          onClose={() => setActiveModal(null)}
-        />
-      )}
-
-      {/* Exact FREE CASH ₹200.00 Modal */}
-      {activeModal === 'free_cash' && (
-        <FreeCashModal
-          invitesCount={eventState.freeCashInvites}
-          claimed={eventState.freeCashClaimed}
-          onShareInvite={() => {
-            setEventState((prev) => ({
-              ...prev,
-              freeCashInvites: Math.min(2, prev.freeCashInvites + 1),
-            }));
-          }}
-          onClaimReward={() => {
-            if (eventState.freeCashClaimed) return;
-            setEventState((prev) => ({ ...prev, freeCashClaimed: true }));
-            setPlayer((prev) => ({
-              ...prev,
-              balance: Number((prev.balance + 200).toFixed(2)),
-              transactions: addTx(prev, 'bonus', 'FREE CASH ₹200 Reward', 200),
-            }));
-            flashToast('₹200.00 FREE CASH credited to your wallet!');
-          }}
-          onOpenBindPhone={() => setActiveModal('withdraw')}
-          onClose={() => setActiveModal(null)}
-        />
-      )}
-
-      {/* Exact Full-Screen Lucky Spin Experience */}
-      {activeModal === 'lucky_spin' && (
-        <LuckySpinPage
-          player={player}
-          onClose={() => setActiveModal(null)}
-          onOpenSupport={() => setActiveModal('support')}
-          onOpenAddCash={() => setActiveModal('add_cash')}
-          onAdjustBalance={handleAdjustBalance}
-        />
-      )}
-
-      {/* Utility & Wallet Modals */}
-      {activeModal &&
-        ![
-          'bonus_pot',
-          'vip',
-          'daily_bonus',
-          'free_gift',
-          'scratch_card',
-          'lucky_spin',
-          'ranking',
-          'tiger_king',
-          'gift_code',
-          'free_cash',
-          'refer',
-          'withdraw',
-        ].includes(activeModal) && (
-          <UtilityModals
-            modal={activeModal}
-            player={player}
-            onClose={() => setActiveModal(null)}
-            onAddCash={handleAddCash}
-            onWithdraw={handleWithdraw}
-            onClaimMail={(mailId) => {
-              const target = player.mails.find((m) => m.id === mailId);
-              if (!target || target.claimed || !target.reward) return;
-              setPlayer((prev) => ({
-                ...prev,
-                balance: Number((prev.balance + (target.reward || 0)).toFixed(2)),
-                mails: prev.mails.map((m) =>
-                  m.id === mailId ? { ...m, read: true, claimed: true } : m
-                ),
-                transactions: addTx(prev, 'bonus', `Mail Reward: ${target.title}`, target.reward!),
-              }));
-              flashToast(`Claimed ₹${target.reward.toFixed(2)} mail reward!`);
-            }}
-            onMarkMailRead={(mailId) => {
-              setPlayer((prev) => ({
-                ...prev,
-                mails: prev.mails.map((m) => (m.id === mailId ? { ...m, read: true } : m)),
-              }));
-            }}
-            onToggleSound={() => {
-              setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
-            }}
-            onUpdateName={(name) => {
-              setPlayer((prev) => ({ ...prev, playerName: name }));
-              flashToast('Player name updated!');
-            }}
-            onOpenModal={setActiveModal}
-            onReferBonus={() => {
-              setPlayer((prev) => ({
-                ...prev,
-                balance: Number((prev.balance + 25).toFixed(2)),
-                transactions: addTx(prev, 'bonus', 'Refer & Earn Share Bonus', 25),
-              }));
-              flashToast('Referral shared! +₹25.00 bonus credited!');
-            }}
-          />
         )}
-
-      {/* Full-Screen Dragon VS Tiger Room */}
-      {activeGame && activeGame.id === 'dragon-tiger' && (
-        <DragonVsTigerRoom
-          player={player}
-          onExit={() => setActiveGame(null)}
-          onAdjustBalance={handleAdjustBalance}
-          onOpenLobbyModal={setActiveModal}
-          onTigerKingUpdate={setTigerKingEntries}
-          onToggleSound={() =>
-            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-        />
-      )}
-
-      {/* Full-Screen Cricket Battle Room */}
-      {activeGame && activeGame.id === 'cricket-battle' && (
-        <CricketBattleRoom
-          player={player}
-          onExit={() => setActiveGame(null)}
-          onAdjustBalance={handleAdjustBalance}
-          onOpenLobbyModal={setActiveModal}
-          onToggleSound={() =>
-            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-        />
-      )}
-
-      {/* Full-Screen CRASH Room */}
-      {activeGame && activeGame.id === 'crash' && (
-        <CrashRoom
-          player={player}
-          onExit={() => setActiveGame(null)}
-          onAdjustBalance={handleAdjustBalance}
-          onOpenLobbyModal={setActiveModal}
-          onToggleSound={() =>
-            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-        />
-      )}
-
-      {/* Full-Screen Car Roulette Room */}
-      {activeGame && activeGame.id === 'car-roulette' && (
-        <CarRouletteRoom
-          player={player}
-          onExit={() => setActiveGame(null)}
-          onAdjustBalance={handleAdjustBalance}
-          onOpenLobbyModal={setActiveModal}
-          onToggleSound={() =>
-            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-        />
-      )}
-
-      {/* Full-Screen Zoo Roulette Room */}
-      {activeGame && activeGame.id === 'zoo-roulette' && (
-        <ZooRouletteRoom
-          player={player}
-          onExit={() => setActiveGame(null)}
-          onAdjustBalance={handleAdjustBalance}
-          onOpenLobbyModal={setActiveModal}
-          onToggleSound={() =>
-            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-        />
-      )}
-
-      {/* Full-Screen Andar & Bahar Room */}
-      {activeGame && activeGame.id === 'andar-bahar' && (
-        <AndarBaharRoom
-          player={player}
-          onExit={() => setActiveGame(null)}
-          onAdjustBalance={handleAdjustBalance}
-          onOpenLobbyModal={setActiveModal}
-          onToggleSound={() =>
-            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-        />
-      )}
-
-      {/* Full-Screen Red VS Black Room */}
-      {activeGame && activeGame.id === 'red-vs-black' && (
-        <RedVsBlackRoom
-          player={player}
-          onExit={() => setActiveGame(null)}
-          onAdjustBalance={handleAdjustBalance}
-          onOpenLobbyModal={setActiveModal}
-          onToggleSound={() =>
-            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-        />
-      )}
-
-      {/* Full-Screen Ganesha Gold Slots Room */}
-      {activeGame && activeGame.id === 'ganesha-gold' && (
-        <GaneshaGoldRoom
-          player={player}
-          onExit={() => setActiveGame(null)}
-          onAdjustBalance={handleAdjustBalance}
-          onOpenLobbyModal={setActiveModal}
-          onToggleSound={() =>
-            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-        />
-      )}
-
-      {/* Full-Screen MineSweeper Room */}
-      {activeGame && activeGame.id === 'mine-sweeper' && (
-        <MineSweeperRoom
-          player={player}
-          onExit={() => setActiveGame(null)}
-          onAdjustBalance={handleAdjustBalance}
-          onOpenLobbyModal={setActiveModal}
-          onToggleSound={() =>
-            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-        />
-      )}
-
-      {/* Full-Screen Teen Patti Room + Cash/Practice Table Selector */}
-      {activeGame && activeGame.id === 'teenpatti' && (
-        <TeenPattiRoom
-          player={player}
-          onExit={() => setActiveGame(null)}
-          onAdjustBalance={handleAdjustBalance}
-          onOpenLobbyModal={setActiveModal}
-          onToggleSound={() =>
-            setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-        />
-      )}
-
-      {/* Full-Screen Ludo Ninja Room (2P & 4P with 24 Shared Moves, 30s Countdown, Bonus Spin) */}
-      {activeGame &&
-        (activeGame.id === 'ludo-2p' ||
-          activeGame.id === 'ludo-4p' ||
-          activeGame.id === 'ludo-2v2') && (
-          <LudoNinjaRoom
-            player={player}
-            initialMode={activeGame.id}
-            onExit={() => setActiveGame(null)}
-            onAdjustBalance={handleAdjustBalance}
-            onRecordMatchOutcome={handleRecordMatchOutcome}
-            onOpenLobbyModal={setActiveModal}
-            onToggleSound={() =>
-              setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-            }
-          />
-        )}
-
-      {/* Playable Mini-Game Modal for all other games */}
-      {activeGame &&
-        ![
-          'dragon-tiger',
-          'cricket-battle',
-          'crash',
-          'car-roulette',
-          'zoo-roulette',
-          'andar-bahar',
-          'red-vs-black',
-          'ganesha-gold',
-          'mine-sweeper',
-          'teenpatti',
-          'ludo-2p',
-          'ludo-4p',
-          'ludo-2v2',
-        ].includes(activeGame.id) && (
-          <MiniGameModal
-            game={activeGame}
-            balance={player.balance}
-            onClose={() => setActiveGame(null)}
-            onAdjustBalance={handleAdjustBalance}
-            onOpenAddCash={() => setActiveModal('add_cash')}
-          />
-        )}
+      </PresenceOverlay>
     </div>
   );
 }

@@ -441,6 +441,55 @@ function evaluate3Patti(cards: PlayingCard[]): PattiHand {
   return 'HIGH';
 }
 
+const JACKPOT_BURST_PARTICLES: Array<{
+  icon: string;
+  x: string;
+  y: string;
+  delay: string;
+}> = [
+  { icon: '🪙', x: '-72px', y: '-34px', delay: '0ms' },
+  { icon: '✨', x: '74px', y: '-32px', delay: '60ms' },
+  { icon: '🪙', x: '-56px', y: '26px', delay: '110ms' },
+  { icon: '🎉', x: '58px', y: '24px', delay: '90ms' },
+  { icon: '⭐', x: '0px', y: '-48px', delay: '40ms' },
+  { icon: '🪙', x: '-28px', y: '-42px', delay: '140ms' },
+  { icon: '✨', x: '30px', y: '-40px', delay: '160ms' },
+  { icon: '🏆', x: '0px', y: '34px', delay: '120ms' },
+];
+
+const HAND_WIN_LABELS: Record<PattiHand, { title: string; subtitle: string; gradient: string }> = {
+  SET: {
+    title: 'SET JACKPOT!',
+    subtitle: '25X MEGA HIT',
+    gradient: 'from-[#fff275] via-[#ffb703] to-[#fb5607]',
+  },
+  'PURE SEQ': {
+    title: 'PURE SEQ WINS!',
+    subtitle: '10X SUPER WIN',
+    gradient: 'from-[#fde047] via-[#f97316] to-[#dc2626]',
+  },
+  SEQ: {
+    title: 'SEQUENCE WINS!',
+    subtitle: '6X BIG WIN',
+    gradient: 'from-[#fef08a] via-[#fb923c] to-[#ea580c]',
+  },
+  COLOR: {
+    title: 'COLOR WINS!',
+    subtitle: '5X FLUSH WIN',
+    gradient: 'from-[#a7f3d0] via-[#34d399] to-[#059669]',
+  },
+  PAIR: {
+    title: 'PAIR WINS!',
+    subtitle: '4X LUCKY WIN',
+    gradient: 'from-[#a5f3fc] via-[#38bdf8] to-[#2563eb]',
+  },
+  HIGH: {
+    title: 'HIGH CARD WINS!',
+    subtitle: '3X WINNER',
+    gradient: 'from-[#e0e7ff] via-[#a78bfa] to-[#7c3aed]',
+  },
+};
+
 export const Lucky3PattiModal: React.FC<{
   balance: number;
   onAdjustBalance: (delta: number, label: string, wagered: number) => void;
@@ -448,7 +497,7 @@ export const Lucky3PattiModal: React.FC<{
   onClose: () => void;
 }> = ({ balance, onAdjustBalance, onOpenAddCash, onClose }) => {
   const [jackpotPool, setJackpotPool] = useState(123870);
-  const [countdown, setCountdown] = useState(9);
+  const [countdown, setCountdown] = useState(7);
   const [phase, setPhase] = useState<'betting' | 'reveal'>('betting');
   const [selectedChip, setSelectedChip] = useState(10);
   const [bets, setBets] = useState<Record<PattiHand, number>>({
@@ -461,6 +510,8 @@ export const Lucky3PattiModal: React.FC<{
   });
   const [cards, setCards] = useState<PlayingCard[] | null>(null);
   const [winningHand, setWinningHand] = useState<PattiHand | null>(null);
+  const [lastWinPayout, setLastWinPayout] = useState<number>(0);
+  const [revealKey, setRevealKey] = useState(0);
   const [history, setHistory] = useState<PattiHand[]>([
     'HIGH',
     'SEQ',
@@ -472,46 +523,67 @@ export const Lucky3PattiModal: React.FC<{
 
   const betsRef = React.useRef(bets);
   betsRef.current = bets;
+  const countdownRef = React.useRef(countdown);
+  countdownRef.current = countdown;
+  const phaseRef = React.useRef(phase);
+  phaseRef.current = phase;
+  const onAdjustRef = React.useRef(onAdjustBalance);
+  onAdjustRef.current = onAdjustBalance;
 
   useEffect(() => {
-    const timer = setInterval(() => {
+    const timer = window.setInterval(() => {
       setJackpotPool((p) => p + Math.floor(Math.random() * 18) + 4);
-      setCountdown((prev) => {
-        if (prev > 1) return prev - 1;
-        if (phase === 'betting') {
-          const dealt = [drawRandomCard(), drawRandomCard(), drawRandomCard()];
-          const hand = evaluate3Patti(dealt);
-          setCards(dealt);
-          setWinningHand(hand);
-          setHistory((h) => [...h.slice(-5), hand]);
-          setPhase('reveal');
 
-          const multMap: Record<PattiHand, number> = {
-            SET: 25,
-            'PURE SEQ': 10,
-            SEQ: 6,
-            COLOR: 5,
-            PAIR: 4,
-            HIGH: 3,
-          };
-          const wonBet = betsRef.current[hand] || 0;
-          if (wonBet > 0) {
-            const win = Number((wonBet * multMap[hand]).toFixed(2));
-            soundFX.playWin();
-            onAdjustBalance(win, `Lucky 3Patti (${hand})`, 0);
-          }
-          return 4;
+      if (countdownRef.current > 1) {
+        const nextTick = countdownRef.current - 1;
+        countdownRef.current = nextTick;
+        setCountdown(nextTick);
+        return;
+      }
+
+      if (phaseRef.current === 'betting') {
+        const dealt = [drawRandomCard(), drawRandomCard(), drawRandomCard()];
+        const hand = evaluate3Patti(dealt);
+        const multMap: Record<PattiHand, number> = {
+          SET: 25,
+          'PURE SEQ': 10,
+          SEQ: 6,
+          COLOR: 5,
+          PAIR: 4,
+          HIGH: 3,
+        };
+        const wonBet = betsRef.current[hand] || 0;
+        const winAmt = wonBet > 0 ? Number((wonBet * multMap[hand]).toFixed(2)) : 0;
+
+        phaseRef.current = 'reveal';
+        countdownRef.current = 5;
+        setCards(dealt);
+        setWinningHand(hand);
+        setLastWinPayout(winAmt);
+        setRevealKey((k) => k + 1);
+        setHistory((h) => [...h.slice(-5), hand]);
+        setPhase('reveal');
+        setCountdown(5);
+
+        if (winAmt > 0) {
+          soundFX.playWin();
+          onAdjustRef.current(winAmt, `Lucky 3Patti (${hand})`, 0);
         } else {
-          setPhase('betting');
-          setCards(null);
-          setWinningHand(null);
-          setBets({ SET: 0, 'PURE SEQ': 0, SEQ: 0, COLOR: 0, PAIR: 0, HIGH: 0 });
-          return 10;
+          soundFX.playCoin();
         }
-      });
+      } else {
+        phaseRef.current = 'betting';
+        countdownRef.current = 8;
+        setPhase('betting');
+        setCountdown(8);
+        setCards(null);
+        setWinningHand(null);
+        setLastWinPayout(0);
+        setBets({ SET: 0, 'PURE SEQ': 0, SEQ: 0, COLOR: 0, PAIR: 0, HIGH: 0 });
+      }
     }, 1000);
-    return () => clearInterval(timer);
-  }, [phase, onAdjustBalance]);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const placeHandBet = (hand: PattiHand) => {
     if (phase !== 'betting') return;
@@ -542,9 +614,11 @@ export const Lucky3PattiModal: React.FC<{
     return 'bg-indigo-200 text-slate-950';
   };
 
+  const winMeta = winningHand ? HAND_WIN_LABELS[winningHand] : null;
+
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-[2px] p-3"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-3"
       onClick={onClose}
     >
       <div
@@ -586,6 +660,7 @@ export const Lucky3PattiModal: React.FC<{
                 <img
                   src="/assets/sprites/dvt/jackpot_winner.png"
                   alt="Light Yagami"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="w-full h-full rounded-full object-cover"
                 />
@@ -601,19 +676,42 @@ export const Lucky3PattiModal: React.FC<{
           </div>
         </div>
 
-        {/* Center Betting Panel & 3 Cards */}
-        <div className="mx-auto max-w-[230px] rounded-xl bg-[#241f57] border border-indigo-300/40 overflow-hidden mb-2">
-          <div className="bg-[#7b75eb] py-1 text-center text-[13px] font-extrabold text-white tabular-nums">
+        {/* Center Betting Panel & 3 Cards + Win Celebration Animation */}
+        <div className="relative mx-auto max-w-[260px] rounded-xl bg-[#241f57] border border-indigo-300/40 overflow-hidden mb-2">
+          <div
+            className={`py-1 text-center text-[13px] font-extrabold tabular-nums transition-colors ${
+              phase === 'reveal'
+                ? 'bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-amber-950'
+                : 'bg-[#7b75eb] text-white'
+            }`}
+          >
             {phase === 'betting'
               ? `Betting ${countdown.toString().padStart(2, '0')}s`
-              : `Result: ${winningHand}`}
+              : `Winner: ${winningHand === 'HIGH' ? 'HIGH CARD' : winningHand}`}
           </div>
-          <div className="relative flex items-center justify-center gap-1.5 py-2.5 px-2">
+          <div className="relative flex items-center justify-center gap-1.5 py-2.5 px-2 min-h-[96px]">
+            {/* Rotating Sunburst Aura on EVERY winning reveal */}
+            {phase === 'reveal' && winningHand && (
+              <div
+                key={`sun-${revealKey}`}
+                className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
+              >
+                <div
+                  className="w-44 h-44 rounded-full opacity-45 animate-sunburst"
+                  style={{
+                    background:
+                      'repeating-conic-gradient(from 0deg, rgba(255,224,71,0.55) 0deg 15deg, transparent 15deg 30deg)',
+                  }}
+                />
+              </div>
+            )}
+
             {(cards || [null, null, null]).map((c, idx) =>
               c ? (
                 <div
-                  key={idx}
-                  className="w-[54px] h-[72px] rounded-md bg-white border border-slate-300 shadow flex flex-col items-center justify-center"
+                  key={`${revealKey}-${idx}`}
+                  style={{ animationDelay: `${idx * 95}ms` }}
+                  className="animate-card-reveal-pop relative z-10 w-[56px] h-[74px] rounded-md bg-white border-2 border-amber-300 shadow-[0_0_16px_rgba(255,215,64,0.65)] flex flex-col items-center justify-center"
                 >
                   <span
                     className={`text-[18px] font-black leading-none ${
@@ -631,14 +729,65 @@ export const Lucky3PattiModal: React.FC<{
                   key={idx}
                   src="/assets/sprites/dvt/card_back.png"
                   alt="Card back"
+                  decoding="async"
                   referrerPolicy="no-referrer"
-                  className="w-[54px] h-[72px] rounded-md object-cover shadow"
+                  className="w-[56px] h-[74px] rounded-md object-cover shadow"
                 />
               )
             )}
+
             {phase === 'betting' && (
               <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center font-arcade text-[23px] text-[#ffd43b] drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)]">
                 Bet Begins
+              </div>
+            )}
+
+            {/* Celebratory Win Overlay & Coin/Sparkle Burst for ANY winning outcome */}
+            {phase === 'reveal' && winningHand && winMeta && (
+              <div
+                key={`win-${revealKey}`}
+                data-testid="jackpot-win-animation"
+                className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center"
+              >
+                {/* Radial Coin & Sparkle Burst */}
+                {JACKPOT_BURST_PARTICLES.map((p, i) => (
+                  <span
+                    key={i}
+                    className="anim-jp-coin-burst absolute text-[15px] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]"
+                    style={
+                      {
+                        '--burst-x': p.x,
+                        '--burst-y': p.y,
+                        animationDelay: p.delay,
+                      } as React.CSSProperties
+                    }
+                  >
+                    {p.icon}
+                  </span>
+                ))}
+
+                {/* Animated Win Ribbon Banner */}
+                <div
+                  className={`anim-jp-win-banner px-3 py-1 rounded-full bg-gradient-to-r ${winMeta.gradient} border-2 border-white shadow-[0_6px_18px_rgba(0,0,0,0.8)] text-center`}
+                >
+                  <div className="font-arcade text-[15px] leading-none text-slate-950 drop-shadow-[0_1px_0_rgba(255,255,255,0.75)] whitespace-nowrap">
+                    {winMeta.title}
+                  </div>
+                  <div className="text-[9px] font-black tracking-wider text-slate-950/90 leading-tight">
+                    {lastWinPayout > 0
+                      ? `YOU WON +₹${lastWinPayout.toFixed(2)}!`
+                      : winMeta.subtitle}
+                  </div>
+                </div>
+
+                {lastWinPayout > 0 && (
+                  <div
+                    data-testid="jackpot-payout-win"
+                    className="anim-jp-win-banner mt-1 px-2.5 py-0.5 rounded-full bg-emerald-500 border border-white text-[11px] font-black text-white shadow-lg tabular-nums"
+                  >
+                    +₹{lastWinPayout.toFixed(2)} Credited!
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -654,7 +803,9 @@ export const Lucky3PattiModal: React.FC<{
                 </span>
               )}
               <div
-                className={`py-0.5 rounded text-center text-[10px] font-black ${pillColor(h)}`}
+                className={`py-0.5 rounded text-center text-[10px] font-black ${pillColor(h)} ${
+                  idx === history.length - 1 && phase === 'reveal' ? 'animate-road-drop' : ''
+                }`}
               >
                 {h === 'PURE SEQ' ? 'PURE' : h}
               </div>
@@ -670,20 +821,37 @@ export const Lucky3PattiModal: React.FC<{
               <button
                 key={b.key}
                 type="button"
+                data-testid={isWin ? 'jackpot-win-box' : `jackpot-box-${b.key}`}
                 onClick={() => placeHandBet(b.key)}
-                className={`rounded-xl bg-[#272357] border p-1.5 flex flex-col items-center justify-between transition active:scale-95 cursor-pointer ${
+                className={`relative overflow-hidden rounded-xl bg-[#272357] border p-1.5 flex flex-col items-center justify-between transition active:scale-95 cursor-pointer ${
                   isWin
-                    ? 'border-amber-300 ring-2 ring-amber-300 bg-indigo-900'
+                    ? 'anim-jp-win-box border-amber-200 bg-gradient-to-b from-amber-500/35 via-indigo-800 to-indigo-950 z-10'
                     : 'border-indigo-400/35 hover:border-amber-300/70'
                 }`}
               >
-                <div className="text-[11px] font-extrabold text-indigo-200">{b.title}</div>
-                <div className="my-1 text-center leading-tight tabular-nums">
+                {isWin && (
+                  <>
+                    <span className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-transparent via-amber-200/45 to-transparent anim-jp-shimmer" />
+                    <span className="absolute -top-0.5 right-0.5 px-1.5 py-[1px] rounded-bl-md rounded-tr-lg bg-gradient-to-r from-amber-400 to-yellow-300 text-[8px] font-black text-amber-950 shadow">
+                      WIN!
+                    </span>
+                  </>
+                )}
+                <div className="relative z-10 text-[11px] font-extrabold text-indigo-200">
+                  {b.title}
+                </div>
+                <div className="relative z-10 my-1 text-center leading-tight tabular-nums">
                   <div className="text-[12px] font-bold text-white/90">
                     {bets[b.key] > 0 ? `₹${bets[b.key]}` : '0'}
                   </div>
                 </div>
-                <div className="w-full py-1 rounded-md bg-gradient-to-b from-[#ffe269] to-[#df9f24] text-[#4f2600] text-[12px] font-black leading-tight text-center shadow">
+                <div
+                  className={`relative z-10 w-full py-1 rounded-md text-[12px] font-black leading-tight text-center shadow ${
+                    isWin
+                      ? 'bg-gradient-to-b from-[#fff59d] to-[#f59e0b] text-[#4f2600]'
+                      : 'bg-gradient-to-b from-[#ffe269] to-[#df9f24] text-[#4f2600]'
+                  }`}
+                >
                   {b.payout}
                 </div>
               </button>

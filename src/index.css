@@ -228,44 +228,6 @@
     0 2px 4px rgba(0, 0, 0, 0.85);
 }
 
-/* Crisp color-blocked betting zone labels matching reference Dragon vs Tiger UI */
-.dvt-tie-label {
-  color: #274c1d;
-  text-shadow:
-    0 1px 0 rgba(215, 255, 200, 0.55),
-    0 -1px 0 rgba(215, 255, 200, 0.35),
-    1px 0 0 rgba(215, 255, 200, 0.45),
-    -1px 0 0 rgba(215, 255, 200, 0.45);
-}
-
-.dvt-dragon-label {
-  color: #27327d;
-  text-shadow:
-    0 1px 0 rgba(230, 238, 255, 0.65),
-    0 -1px 0 rgba(230, 238, 255, 0.45),
-    1px 0 0 rgba(230, 238, 255, 0.5),
-    -1px 0 0 rgba(230, 238, 255, 0.5);
-}
-
-.dvt-tiger-label {
-  color: #6b300c;
-  text-shadow:
-    0 1px 0 rgba(255, 234, 194, 0.65),
-    0 -1px 0 rgba(255, 234, 194, 0.45),
-    1px 0 0 rgba(255, 234, 194, 0.5),
-    -1px 0 0 rgba(255, 234, 194, 0.5);
-}
-
-.dvt-seat-win-num {
-  color: #ffe45e;
-  text-shadow:
-    0 2px 0 #592000,
-    0 -1.5px 0 #592000,
-    2px 0 0 #592000,
-    -2px 0 0 #592000,
-    0 3px 6px rgba(0, 0, 0, 0.9);
-}
-
 /* Smooth curved flying chip toss onto board with rotation & landing bounce */
 @keyframes chip-arc-fly {
   0% {
@@ -1044,10 +1006,300 @@
   .animate-beast-eye,
   .animate-dvt-celebration-in,
   .animate-card-slide-in,
-  .animate-card-reveal-pop {
+  .animate-card-reveal-pop,
+  .anim-game-enter,
+  .anim-game-exit,
+  .anim-modal-enter,
+  .anim-modal-exit,
+  .anim-stage-next,
+  .anim-stage-prev,
+  .anim-drawer-enter,
+  .anim-drawer-exit,
+  .anim-toast-enter,
+  .anim-toast-exit,
+  .anim-tp-emoji-fly,
+  .anim-tp-emoji-pop {
     animation: none !important;
   }
   .dvt-card-flipper {
     transition: none !important;
   }
 }
+
+/* Smooth GPU-composited application-wide page & game transitions */
+@keyframes app-game-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes app-game-exit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+}
+.anim-game-enter {
+  animation: app-game-enter 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.anim-game-exit {
+  animation: app-game-exit 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes app-modal-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes app-modal-exit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+}
+.anim-modal-enter {
+  animation: app-modal-enter 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.anim-modal-exit {
+  animation: app-modal-exit 0.17s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes app-stage-next {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes app-stage-prev {
+  0% {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.anim-stage-next {
+  animation: app-stage-next 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.anim-stage-prev {
+  animation: app-stage-prev 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes app-drawer-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes app-drawer-exit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.94);
+  }
+}
+.anim-drawer-enter {
+  animation: app-drawer-enter 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.anim-drawer-exit {
+  animation: app-drawer-exit 0.14s ease-in forwards;
+}
+
+@keyframes app-toast-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes app-toast-exit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.95);
+  }
+}
+.anim-toast-enter {
+  animation: app-toast-enter 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.anim-toast-exit {
+  animation: app-toast-exit 0.15s ease-in forwards;
+}
+
+/* Teen Patti winning bot celebratory emoji arc flight & pop */
+@keyframes tp-emoji-fly {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--from-x, 0px), var(--from-y, 0px), 0) scale(0.65);
+  }
+  15% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(var(--mid-x, 0px), var(--mid-y, 0px), 0) scale(1.45);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(var(--to-x, 0px), var(--to-y, 0px), 0) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--to-x, 0px), var(--to-y, 0px), 0) scale(0.9);
+  }
+}
+.anim-tp-emoji-fly {
+  will-change: transform, opacity;
+  animation: tp-emoji-fly 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tp-emoji-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 8px, 0) scale(0.35);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(-50%, -6px, 0) scale(1.22);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, -2px, 0) scale(1);
+  }
+}
+.anim-tp-emoji-pop {
+  will-change: transform, opacity;
+  animation: tp-emoji-pop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Right-side More drawer entrance & exit */
+@keyframes app-drawer-right-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(16px, -6px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes app-drawer-right-exit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(14px, -6px, 0) scale(0.94);
+  }
+}
+.anim-drawer-right-enter {
+  animation: app-drawer-right-enter 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.anim-drawer-right-exit {
+  animation: app-drawer-right-exit 0.14s ease-in forwards;
+}
+
+/* Jackpot (Lucky 3Patti) win animations for EVERY winning hand */
+@keyframes jp-win-box-pulse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.95), 0 0 18px rgba(250, 204, 21, 0.75);
+  }
+  50% {
+    transform: translate3d(0, -2px, 0) scale(1.05);
+    box-shadow: 0 0 0 3px rgba(254, 240, 138, 1), 0 0 28px rgba(251, 191, 36, 0.95);
+  }
+}
+.anim-jp-win-box {
+  animation: jp-win-box-pulse 0.7s ease-in-out infinite;
+}
+
+@keyframes jp-win-banner-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.55);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.anim-jp-win-banner {
+  animation: jp-win-banner-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes jp-coin-burst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(var(--burst-x, 36px), var(--burst-y, -28px), 0) scale(1.05) rotate(140deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--burst-x, 36px) * 1.2), calc(var(--burst-y, -28px) * 1.2 + 12px), 0) scale(0.75) rotate(220deg);
+  }
+}
+.anim-jp-coin-burst {
+  animation: jp-coin-burst 1.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes jp-shimmer-sweep {
+  0% {
+    transform: translate3d(-130%, 0, 0) skewX(-20deg);
+  }
+  100% {
+    transform: translate3d(230%, 0, 0) skewX(-20deg);
+  }
+}
+.anim-jp-shimmer {
+  animation: jp-shimmer-sweep 1.2s ease-in-out infinite;
+}
+

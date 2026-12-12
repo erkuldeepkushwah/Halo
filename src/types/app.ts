@@ -102,9 +102,16 @@ export interface PlayerState {
   bonusPotGoal: number;
   bonusPotCollected: number;
   bonusPotWelcomeTotal: number;
+  gullakBalance: number;
+  gullakTotalWagered: number;
+  gullakTotalCollected: number;
   scratchReloadProgress: number;
   scratchCardsUnlocked: number;
   scratchCardsUsed: number;
+  scratchValidityStartDate: string | null;
+  scratchLastClaimedDate: string | null;
+  scratchDaysClaimed: number;
+  scratchTodayReward: { date: string; amount: number } | null;
   activeDailyCard: DailyCardId | null;
   dailyCardDaysLeft: number;
   dailyCardClaimedToday: boolean;
@@ -126,7 +133,6 @@ export interface PlayerState {
   totalMatches: number;
   totalWins: number;
   totalLosses: number;
-  totalWinningAmount?: number;
   gameHistory: GamePlayRecord[];
   transactions: TransactionRecord[];
   mails: MailMessage[];

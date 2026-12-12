@@ -17,7 +17,7 @@ import {
   pickCrowdChip,
   pickSeatChip,
 } from '../dragonTiger/dvtData';
-import { PlayerInfoModal, PlayersListModal } from '../dragonTiger/DvtSubModals';
+import { Lucky3PattiModal, PlayerInfoModal, PlayersListModal } from '../dragonTiger/DvtSubModals';
 import {
   ChipFlightOverlay,
   useChipFlightController,
@@ -214,6 +214,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
   const [playersOpen, setPlayersOpen] = useState(false);
   const [chipSettingsOpen, setChipSettingsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [jackpotOpen, setJackpotOpen] = useState(false);
   const [seats, setSeats] = useState<TableSeat[]>(() => createInitialSeatsFrom(SEATS_AB));
   const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayerEntry[]>(() =>
     createInitialOnlinePlayers()
@@ -840,7 +841,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
               className="relative flex flex-col items-center cursor-pointer active:scale-95"
             >
               <span className="absolute -top-1.5 -right-1 px-1 py-0.2 rounded bg-red-600 text-[8px] font-black text-white">
-                ₹{player.bonusPotAvailable.toFixed(2)}
+                ₹{(player.gullakBalance || 0).toFixed(2)}
               </span>
               <img
                 src="/assets/sprites/promo_bonus.png"
@@ -1195,11 +1196,21 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
         {/* Bottom Player Info Row */}
         <div className="relative z-20 flex items-end justify-between px-3 pb-1.5 pt-1">
           <div className="flex items-center gap-2">
-            <img
-              src="/assets/sprites/dvt/jackpot_badge.png"
-              alt="Jackpot"
-              className="w-11 h-11 object-contain"
-            />
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setJackpotOpen(true);
+              }}
+              aria-label="Open Lucky 3Patti Jackpot"
+              className="active:scale-90 transition cursor-pointer"
+            >
+              <img
+                src="/assets/sprites/dvt/jackpot_badge.png"
+                alt="Jackpot"
+                className="w-11 h-11 object-contain"
+              />
+            </button>
             <button
               type="button"
               onClick={() => setChatOpen((o) => !o)}
@@ -1472,6 +1483,19 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
               window.setTimeout(() => setMagicFx(null), 2200);
             }}
             onClose={() => setSelectedPlayerInfo(null)}
+          />
+        )}
+
+        {/* Lucky 3Patti Jackpot Mini-Game */}
+        {jackpotOpen && (
+          <Lucky3PattiModal
+            balance={player.balance}
+            onAdjustBalance={onAdjustBalance}
+            onClose={() => setJackpotOpen(false)}
+            onOpenAddCash={() => {
+              setJackpotOpen(false);
+              onOpenLobbyModal('add_cash');
+            }}
           />
         )}
 

@@ -295,7 +295,7 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
               className="relative cursor-pointer active:scale-95"
             >
               <span className="absolute -top-1 -right-1 px-1 rounded bg-red-600 text-[8px] font-black text-white">
-                ₹{player.bonusPotAvailable.toFixed(2)}
+                ₹{(player.gullakBalance || 0).toFixed(2)}
               </span>
               <img
                 src="/assets/sprites/promo_bonus.png"

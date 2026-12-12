@@ -1073,7 +1073,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   className="w-9 h-9 rounded-full object-cover"
                 />
                 <span className="absolute -top-1 -right-2 px-1 py-[0.5px] rounded-full bg-gradient-to-b from-[#ff7a18] to-[#d93d00] border border-amber-200/80 text-[8px] font-black text-white tabular-nums">
-                  ₹{player.bonusPotAvailable.toFixed(2)}
+                  ₹{(player.gullakBalance || 0).toFixed(2)}
                 </span>
                 <span className="-mt-1 text-[9px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000]">
                   Bonus
@@ -1121,10 +1121,83 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
           </div>
         </div>
 
-        {/* ================= MAIN 28-SLOT (9x7) JUNGLE BOARD ================= */}
-        <div className="relative shrink-0 px-1.5">
-          <div className="relative w-full h-[clamp(215px,36dvh,308px)] rounded-[12px] bg-[#1e7a52] p-[4px] border-2 border-[#3fd18b]/60 shadow-[0_6px_18px_rgba(0,0,0,0.55)]">
-            <div className="w-full h-full grid grid-cols-9 grid-rows-7 gap-[2.5px]">
+        {/* ================= MAIN 28-SLOT (9x7) JUNGLE BOARD + SIDE VIP SEATS ================= */}
+        <div className="relative shrink-0 px-1 flex items-center justify-between gap-1">
+          {/* Left 3 VIP Seats — positioned cleanly OUTSIDE the left zoo track */}
+          <div className="w-[44px] sm:w-[48px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+            {seats
+              .filter((s) => s.side === 'left')
+              .map((seat) => {
+                const hasMagic = magicFx && magicFx.seatId === seat.id;
+                const seatWin = seatWinFloats[seat.id];
+                const isJustJoined = justJoinedSeats[seat.id];
+                return (
+                  <button
+                    key={seat.id}
+                    ref={(el) => {
+                      seatRefs.current[seat.id] = el;
+                    }}
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      setSelectedPlayerInfo({
+                        id: seat.id,
+                        name: seat.fullName,
+                        region: seat.region,
+                        vip: seat.vip,
+                        balance: seat.balance,
+                        sprite: seat.sprite,
+                        ringClass: seat.ringClass,
+                        badgeBg: seat.badgeBg,
+                      });
+                    }}
+                    aria-label={`View ${seat.name}`}
+                    className={`relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
+                      phase === 'betting' || phase === 'result'
+                        ? 'translate-x-0 opacity-100'
+                        : '-translate-x-10 opacity-0 pointer-events-none'
+                    }`}
+                  >
+                    {seatWin && (
+                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                        +₹{seatWin}
+                      </span>
+                    )}
+                    {isJustJoined && !seatWin && (
+                      <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 px-1 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[6.5px] font-black text-white shadow animate-bounce">
+                        NEW
+                      </span>
+                    )}
+                    {hasMagic && (
+                      <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[24px] animate-bounce">
+                        {magicFx.icon}
+                      </span>
+                    )}
+                    <img
+                      src={seat.frameSprite}
+                      alt={seat.name}
+                      referrerPolicy="no-referrer"
+                      className={`w-[36px] h-[36px] sm:w-[40px] sm:h-[40px] rounded-full object-cover transition ${
+                        seatWin
+                          ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
+                          : isJustJoined
+                          ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
+                          : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
+                      }`}
+                    />
+                    <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[7px] font-bold text-[#ffdc9c] truncate max-w-[44px] sm:max-w-[48px]">
+                      {seat.name}
+                    </span>
+                    <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[6.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
+                      ₹{seat.balance.toLocaleString('en-IN')}
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+
+          <div className="relative flex-1 min-w-0 h-[clamp(205px,33.5dvh,276px)] rounded-[12px] bg-[#1e7a52] p-[3.5px] border-2 border-[#3fd18b]/60 shadow-[0_6px_18px_rgba(0,0,0,0.55)]">
+            <div className="w-full h-full grid grid-cols-9 grid-rows-7 gap-[2px]">
               {/* 28 Perimeter Animal / Special Tiles */}
               {ZOO_TRACK_28.map((slot) => {
                 const def = ZOO_OUTCOMES[slot.outcome];
@@ -1138,7 +1211,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   <div
                     key={slot.index}
                     style={{ gridRow: slot.row, gridColumn: slot.col }}
-                    className={`relative rounded-[5px] flex items-center justify-center p-[1.5px] transition-all duration-75 ${
+                    className={`relative rounded-[4px] flex items-center justify-center p-[1px] transition-all duration-75 ${
                       isHead
                         ? 'bg-[#fff285]/80 border-2 border-white shadow-[0_0_16px_#ffe64d] scale-[1.08] z-20'
                         : isTrail1
@@ -1157,7 +1230,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       className="w-full h-full object-contain drop-shadow"
                     />
                     {def.tag && (
-                      <span className="absolute bottom-0 inset-x-0 text-center text-[8px] font-black text-[#ffe64d] leading-none drop-shadow-[0_1px_1px_#000]">
+                      <span className="absolute bottom-0 inset-x-0 text-center text-[7px] font-black text-[#ffe64d] leading-none drop-shadow-[0_1px_1px_#000]">
                         {def.tag}
                       </span>
                     )}
@@ -1168,7 +1241,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               {/* Center 7x5 Jungle Arena */}
               <div
                 ref={arenaCenterRef}
-                className="relative col-start-2 col-end-9 row-start-2 row-end-7 rounded-[8px] overflow-hidden bg-[#062922] border-2 border-[#08382c] flex flex-col justify-between"
+                className="relative col-start-2 col-end-9 row-start-2 row-end-7 rounded-[7px] overflow-hidden bg-[#062922] border-2 border-[#08382c] flex flex-col justify-between"
               >
                 {/* Top Lion vs Eagle Banner + Countdown Ring */}
                 <div className="relative h-[46%] overflow-hidden flex flex-col items-center justify-center">
@@ -1180,13 +1253,13 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   />
 
                   {/* Golden Countdown Circle */}
-                  <div className="relative z-10 w-[52px] h-[52px] rounded-full bg-gradient-to-b from-[#ffeb6b] via-[#e69a12] to-[#9c5100] border-[3px] border-[#381800] ring-2 ring-[#48f551] flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.75)]">
-                    <span className="text-[22px] font-black text-[#2b0f00] tabular-nums leading-none">
+                  <div className="relative z-10 w-[44px] h-[44px] rounded-full bg-gradient-to-b from-[#ffeb6b] via-[#e69a12] to-[#9c5100] border-[2.5px] border-[#381800] ring-2 ring-[#48f551] flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.75)]">
+                    <span className="text-[19px] font-black text-[#2b0f00] tabular-nums leading-none">
                       {phase === 'betting' ? timer : 0}
                     </span>
                   </div>
                   <span
-                    className="relative z-10 text-[12px] font-black text-[#ffe875] leading-tight"
+                    className="relative z-10 text-[10.5px] font-black text-[#ffe875] leading-tight"
                     style={{ textShadow: '0 1.5px 0 #3d1800, 0 2px 4px #000' }}
                   >
                     {phase === 'betting' ? 'Bet Time ...' : 'Showdown ...'}
@@ -1194,28 +1267,28 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 </div>
 
                 {/* Middle Special Hit Times (Win more | Gold Shark | Blue Shark) */}
-                <div className="flex-1 bg-[#062922] px-3 py-0.5 grid grid-cols-3 items-center text-center">
+                <div className="flex-1 bg-[#062922] px-1.5 py-0.5 grid grid-cols-3 items-center text-center">
                   <div className="flex flex-col items-center">
-                    <img src="/assets/sprites/zoo/icon_winmore.png" alt="Win more" referrerPolicy="no-referrer" className="w-9 h-9 object-contain" />
-                    <span className="text-[8.5px] font-bold text-teal-200/80 tabular-nums">{specialTimes.winmore}</span>
+                    <img src="/assets/sprites/zoo/icon_winmore.png" alt="Win more" referrerPolicy="no-referrer" className="w-7 h-7 object-contain" />
+                    <span className="text-[7px] font-bold text-teal-200/80 tabular-nums">{specialTimes.winmore}</span>
                   </div>
                   <div className="flex flex-col items-center">
-                    <img src="/assets/sprites/zoo/animal_goldshark.png" alt="Gold Shark" referrerPolicy="no-referrer" className="w-9 h-9 object-contain" />
-                    <span className="text-[8.5px] font-bold text-teal-200/80 tabular-nums">{specialTimes.goldshark}</span>
+                    <img src="/assets/sprites/zoo/animal_goldshark.png" alt="Gold Shark" referrerPolicy="no-referrer" className="w-7 h-7 object-contain" />
+                    <span className="text-[7px] font-bold text-teal-200/80 tabular-nums">{specialTimes.goldshark}</span>
                   </div>
                   <div className="flex flex-col items-center">
-                    <img src="/assets/sprites/zoo/animal_shark.png" alt="Blue Shark" referrerPolicy="no-referrer" className="w-9 h-9 object-contain" />
-                    <span className="text-[8.5px] font-bold text-teal-200/80 tabular-nums">{specialTimes.shark}</span>
+                    <img src="/assets/sprites/zoo/animal_shark.png" alt="Blue Shark" referrerPolicy="no-referrer" className="w-7 h-7 object-contain" />
+                    <span className="text-[7px] font-bold text-teal-200/80 tabular-nums">{specialTimes.shark}</span>
                   </div>
                 </div>
 
                 {/* Bottom 7-Animal Road + Purple Trend Button */}
-                <div className="bg-[#051f1a] px-1.5 py-1 flex items-center justify-between gap-1 border-t border-teal-400/20">
-                  <div className="flex items-center justify-between flex-1">
+                <div className="bg-[#051f1a] px-1 py-0.5 flex items-center justify-between gap-0.5 border-t border-teal-400/20">
+                  <div className="flex items-center justify-between flex-1 min-w-0">
                     {recent7.map((oid, idx) => (
-                      <div key={idx} className="relative w-6 h-6 flex items-center justify-center">
+                      <div key={idx} className="relative w-4 h-4 flex items-center justify-center">
                         {idx === recent7.length - 1 && (
-                          <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-1 py-[0.5px] rounded-[2px] bg-red-600 text-[6.5px] font-black text-amber-200 leading-none">
+                          <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-0.5 py-[0.5px] rounded-[2px] bg-red-600 text-[5px] font-black text-amber-200 leading-none">
                             NEW
                           </span>
                         )}
@@ -1223,7 +1296,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                           src={ZOO_OUTCOMES[oid].sprite}
                           alt={ZOO_OUTCOMES[oid].name}
                           referrerPolicy="no-referrer"
-                          className="w-5 h-5 object-contain"
+                          className="w-3.5 h-3.5 object-contain"
                         />
                       </div>
                     ))}
@@ -1235,9 +1308,9 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       setSubModal('trend');
                     }}
                     aria-label="Open Zoo Trend"
-                    className="w-7 h-5 rounded bg-gradient-to-b from-[#8b8df0] to-[#4f52b8] border border-indigo-200/70 text-white flex items-center justify-center active:scale-90 transition cursor-pointer shrink-0"
+                    className="w-6 h-4 rounded bg-gradient-to-b from-[#8b8df0] to-[#4f52b8] border border-indigo-200/70 text-white flex items-center justify-center active:scale-90 transition cursor-pointer shrink-0"
                   >
-                    <TrendingUp className="w-3.5 h-3.5 stroke-[2.8]" />
+                    <TrendingUp className="w-3 h-3 stroke-[2.8]" />
                   </button>
                 </div>
 
@@ -1245,7 +1318,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 {phase === 'betting' && timer <= 3 && timer > 0 && (
                   <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
                     <span
-                      className="font-arcade text-[82px] text-[#ffe047] animate-bounce leading-none"
+                      className="font-arcade text-[72px] text-[#ffe047] animate-bounce leading-none"
                       style={{
                         textShadow: '0 4px 0 #7a2e00, 0 0 26px rgba(255,215,50,0.95)',
                       }}
@@ -1256,81 +1329,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 )}
               </div>
             </div>
-
-            {/* 6 Sliding Winged VIP Seats */}
-            {seats.map((seat, idx) => {
-              const isLeft = seat.side === 'left';
-              const rowIdx = isLeft ? idx : idx - 3;
-              const topPos =
-                rowIdx === 0 ? 'top-[4%]' : rowIdx === 1 ? 'top-[36%]' : 'top-[68%]';
-              const hasMagic = magicFx && magicFx.seatId === seat.id;
-              const seatWin = seatWinFloats[seat.id];
-              const isJustJoined = justJoinedSeats[seat.id];
-              return (
-                <button
-                  key={seat.id}
-                  ref={(el) => {
-                    seatRefs.current[seat.id] = el;
-                  }}
-                  type="button"
-                  onClick={() => {
-                    soundFX.playClick();
-                    setSelectedPlayerInfo({
-                      id: seat.id,
-                      name: seat.fullName,
-                      region: seat.region,
-                      vip: seat.vip,
-                      balance: seat.balance,
-                      sprite: seat.sprite,
-                      ringClass: seat.ringClass,
-                      badgeBg: seat.badgeBg,
-                    });
-                  }}
-                  aria-label={`View ${seat.name}`}
-                  className={`absolute z-30 ${isLeft ? 'left-0' : 'right-0'} ${topPos} flex flex-col items-center w-[56px] transition-all duration-300 cursor-pointer ${
-                    phase === 'betting' || phase === 'result'
-                      ? 'translate-x-0 opacity-100'
-                      : isLeft
-                      ? '-translate-x-16 opacity-0 pointer-events-none'
-                      : 'translate-x-16 opacity-0 pointer-events-none'
-                  }`}
-                >
-                  {seatWin && (
-                    <span className="pointer-events-none absolute -top-5 left-1/2 z-40 px-1.5 py-[1px] rounded-full bg-black/80 border border-[#a8ff47]/80 text-[10.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
-                      +₹{seatWin}
-                    </span>
-                  )}
-                  {isJustJoined && !seatWin && (
-                    <span className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[7px] font-black text-white shadow animate-bounce">
-                      NEW
-                    </span>
-                  )}
-                  {hasMagic && (
-                    <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[30px] animate-bounce">
-                      {magicFx.icon}
-                    </span>
-                  )}
-                  <img
-                    src={seat.frameSprite}
-                    alt={seat.name}
-                    referrerPolicy="no-referrer"
-                    className={`w-[46px] h-[46px] rounded-full object-cover transition ${
-                      seatWin
-                        ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_12px_rgba(168,255,71,0.95)]'
-                        : isJustJoined
-                        ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_10px_rgba(52,211,153,0.9)]'
-                        : 'drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]'
-                    }`}
-                  />
-                  <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/80 text-[8px] font-bold text-[#ffdc9c] truncate max-w-[54px]">
-                    {seat.name}
-                  </span>
-                  <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[7.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
-                    ₹{seat.balance.toLocaleString('en-IN')}
-                  </span>
-                </button>
-              );
-            })}
 
             {/* Roaring Lion START BETTING! Banner (matching 77904e29.jpg) */}
             {showStartBanner && phase === 'betting' && (
@@ -1351,6 +1349,79 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Right 3 VIP Seats — positioned cleanly OUTSIDE the right zoo track */}
+          <div className="w-[44px] sm:w-[48px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+            {seats
+              .filter((s) => s.side === 'right')
+              .map((seat) => {
+                const hasMagic = magicFx && magicFx.seatId === seat.id;
+                const seatWin = seatWinFloats[seat.id];
+                const isJustJoined = justJoinedSeats[seat.id];
+                return (
+                  <button
+                    key={seat.id}
+                    ref={(el) => {
+                      seatRefs.current[seat.id] = el;
+                    }}
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      setSelectedPlayerInfo({
+                        id: seat.id,
+                        name: seat.fullName,
+                        region: seat.region,
+                        vip: seat.vip,
+                        balance: seat.balance,
+                        sprite: seat.sprite,
+                        ringClass: seat.ringClass,
+                        badgeBg: seat.badgeBg,
+                      });
+                    }}
+                    aria-label={`View ${seat.name}`}
+                    className={`relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
+                      phase === 'betting' || phase === 'result'
+                        ? 'translate-x-0 opacity-100'
+                        : 'translate-x-10 opacity-0 pointer-events-none'
+                    }`}
+                  >
+                    {seatWin && (
+                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                        +₹{seatWin}
+                      </span>
+                    )}
+                    {isJustJoined && !seatWin && (
+                      <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 px-1 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[6.5px] font-black text-white shadow animate-bounce">
+                        NEW
+                      </span>
+                    )}
+                    {hasMagic && (
+                      <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[24px] animate-bounce">
+                        {magicFx.icon}
+                      </span>
+                    )}
+                    <img
+                      src={seat.frameSprite}
+                      alt={seat.name}
+                      referrerPolicy="no-referrer"
+                      className={`w-[36px] h-[36px] sm:w-[40px] sm:h-[40px] rounded-full object-cover transition ${
+                        seatWin
+                          ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
+                          : isJustJoined
+                          ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
+                          : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
+                      }`}
+                    />
+                    <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[7px] font-bold text-[#ffdc9c] truncate max-w-[44px] sm:max-w-[48px]">
+                      {seat.name}
+                    </span>
+                    <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[6.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
+                      ₹{seat.balance.toLocaleString('en-IN')}
+                    </span>
+                  </button>
+                );
+              })}
           </div>
         </div>
 

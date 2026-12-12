@@ -29,6 +29,9 @@ export const TopBar: React.FC<TopBarProps> = ({ player, onOpenModal, vipToast })
             <img
               src="/assets/sprites/avatar.png"
               alt={player.playerName}
+              loading="eager"
+              decoding="async"
+              fetchPriority="high"
               referrerPolicy="no-referrer"
               className="w-full h-full rounded-full object-cover object-center bg-emerald-950 block"
             />
@@ -102,6 +105,8 @@ export const TopBar: React.FC<TopBarProps> = ({ player, onOpenModal, vipToast })
             <img
               src="/assets/sprites/avatar.png"
               alt="VIP player"
+              loading="eager"
+              decoding="async"
               referrerPolicy="no-referrer"
               className="w-full h-full rounded-full object-cover object-center block"
             />

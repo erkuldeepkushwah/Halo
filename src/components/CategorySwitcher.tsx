@@ -101,7 +101,7 @@ export const CategorySwitcher: React.FC<CategorySwitcherProps> = ({
   };
 
   return (
-    <div className="relative z-20 shrink-0 flex items-center justify-between px-2.5 sm:px-5 pb-3 pt-1.5 select-none">
+    <div className="relative z-20 shrink-0 flex items-center justify-between px-2.5 sm:px-5 pb-5 pt-1.5 select-none">
       {/* Left symmetrical spacer balancing the Lucky Spin dock */}
       <div className="w-[48px] sm:w-[56px] shrink-0" aria-hidden="true" />
 

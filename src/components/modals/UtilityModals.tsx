@@ -34,7 +34,7 @@ const Shell: React.FC<{
   children: React.ReactNode;
 }> = ({ title, onClose, children }) => (
   <div
-    className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 backdrop-blur-[2px] p-3"
+    className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-3"
     onClick={onClose}
   >
     <div
