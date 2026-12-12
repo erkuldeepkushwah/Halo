@@ -109,22 +109,12 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
             >
               {game.badge && <FlagBadge type={game.badge} />}
               <div className="relative w-[114px] h-[114px] rounded-full p-[3.5px] bg-gradient-to-b from-[#fff2a6] via-[#e29f2c] to-[#8a4d09] shadow-[0_8px_18px_rgba(0,0,0,0.45)]">
-                <div
-                  className={`w-full h-full rounded-full overflow-hidden ${
-                    game.id === 'mine-sweeper'
-                      ? 'bg-gradient-to-b from-[#fff8eb] via-[#fef3c7] to-[#fde68a]'
-                      : 'bg-emerald-950'
-                  }`}
-                >
+                <div className="w-full h-full rounded-full overflow-hidden bg-emerald-950">
                   <img
                     src={game.sprite}
                     alt={game.title}
                     referrerPolicy="no-referrer"
-                    className={
-                      game.id === 'mine-sweeper'
-                        ? 'w-full h-full object-contain p-2.5 mix-blend-multiply -translate-y-0.5'
-                        : 'w-full h-full object-cover scale-[1.06] object-top'
-                    }
+                    className="w-full h-full object-cover scale-[1.06] object-top"
                   />
                 </div>
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 rounded-b-full bg-gradient-to-t from-black/65 via-black/25 to-transparent" />

@@ -61,7 +61,109 @@ const PAYOUT_TABLE: Record<number, number[]> = {
 };
 
 const OPEN_ROWS = Array.from({ length: 15 }, (_, i) => i + 1);
-const BOMB_ASSET_PATH = '/assets/aistudio/image_a3e494cc.png';
+
+/** Transparent 3D Glossy Bomb with metallic cap, twisted fuse & glowing spark matching reference photo */
+export const GlossySparkBombSvg: React.FC<{ className?: string }> = ({
+  className = 'w-11 h-11',
+}) => (
+  <svg viewBox="0 0 120 120" className={className} aria-hidden="true">
+    <defs>
+      <radialGradient id="bombBodyGrad" cx="34%" cy="32%" r="68%">
+        <stop offset="0%" stopColor="#6b7280" />
+        <stop offset="28%" stopColor="#2b2f36" />
+        <stop offset="70%" stopColor="#111318" />
+        <stop offset="100%" stopColor="#030406" />
+      </radialGradient>
+      <radialGradient id="bombWarmSpot" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#fff7cc" stopOpacity="0.95" />
+        <stop offset="35%" stopColor="#f59e0b" stopOpacity="0.55" />
+        <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id="bombCapGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stopColor="#94a3b8" />
+        <stop offset="25%" stopColor="#f3c677" />
+        <stop offset="55%" stopColor="#475569" />
+        <stop offset="85%" stopColor="#111827" />
+        <stop offset="100%" stopColor="#64748b" />
+      </linearGradient>
+      <radialGradient id="sparkGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#ffffff" />
+        <stop offset="28%" stopColor="#fef08a" />
+        <stop offset="60%" stopColor="#f97316" stopOpacity="0.9" />
+        <stop offset="100%" stopColor="#dc2626" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+
+    {/* Ground shadow */}
+    <ellipse cx="52" cy="109" rx="28" ry="4.5" fill="rgba(0,0,0,0.28)" />
+
+    {/* Main glossy bomb sphere */}
+    <circle cx="52" cy="72" r="35" fill="url(#bombBodyGrad)" stroke="#090b0f" strokeWidth="1.5" />
+
+    {/* Subtle silver outer rim reflection */}
+    <path
+      d="M23 58 A32 32 0 0 0 42 101"
+      fill="none"
+      stroke="rgba(255,255,255,0.28)"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+    />
+    <path
+      d="M78 52 A31 31 0 0 1 70 97"
+      fill="none"
+      stroke="rgba(203,213,225,0.34)"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    />
+
+    {/* Warm amber specular spot */}
+    <ellipse cx="38" cy="56" rx="11" ry="9" fill="url(#bombWarmSpot)" />
+
+    {/* Metallic neck collar (tilted toward upper-right) */}
+    <g transform="translate(61 39) rotate(18)">
+      <path
+        d="M-12 0 L-12 12 C-12 15 12 15 12 12 L12 0 Z"
+        fill="url(#bombCapGrad)"
+        stroke="#0f172a"
+        strokeWidth="1.1"
+      />
+      <ellipse cx="0" cy="0" rx="12" ry="4.2" fill="#9ca3af" stroke="#1e293b" strokeWidth="1" />
+      <ellipse cx="0" cy="0" rx="6.5" ry="2.2" fill="#18181b" />
+    </g>
+
+    {/* Twisted rope fuse */}
+    <path
+      d="M61 38 C64 25 76 17 91 21"
+      fill="none"
+      stroke="#573b26"
+      strokeWidth="4.6"
+      strokeLinecap="round"
+    />
+    <path
+      d="M61 38 C64 25 76 17 91 21"
+      fill="none"
+      stroke="#d6b48a"
+      strokeWidth="2.6"
+      strokeDasharray="2.5 3"
+      strokeLinecap="round"
+    />
+
+    {/* Fiery starburst spark at fuse tip */}
+    <g transform="translate(93 21)">
+      <circle cx="0" cy="0" r="17" fill="url(#sparkGlow)" />
+      <path
+        d="M0,-19 L2.5,-4 L16,-12 L4.5,0 L19,4 L3.5,4.5 L9,18 L0,5.5 L-11,16 L-4,3.5 L-16,1 L-4,-3 L-11,-15 L-2,-4.5 Z"
+        fill="#fbbf24"
+        opacity="0.92"
+      />
+      <path
+        d="M0,-12 L1.8,-2.5 L10,-8 L3,0 L12,2.5 L2.5,3 L6,12 L0,3.5 L-7,10 L-2.5,2 L-10,0.5 L-2.5,-2 L-7,-10 L-1.5,-3 Z"
+        fill="#fffbeb"
+      />
+      <circle cx="0" cy="0" r="3.4" fill="#ffffff" />
+    </g>
+  </svg>
+);
 
 function multiplierForPass(bet: number, pass: number): number {
   if (pass <= 0) return 1;
@@ -277,11 +379,11 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                   onClick={() => handleTileTap(idx)}
                   className={`relative rounded-[6px] flex flex-col items-center justify-center overflow-hidden transition cursor-pointer ${
                     isExploded
-                      ? 'bg-gradient-to-b from-white via-amber-100 to-orange-200 border-2 border-red-600 shadow-[0_0_14px_rgba(239,68,68,0.65),inset_0_0_10px_rgba(249,115,22,0.35)] z-10 scale-[1.03]'
+                      ? 'bg-gradient-to-b from-amber-200 via-orange-200 to-rose-300 border-2 border-red-600 shadow-[0_0_14px_rgba(239,68,68,0.65),inset_0_0_10px_rgba(249,115,22,0.35)] z-10 scale-[1.03]'
                       : isSafe
                       ? 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-inner'
                       : showAll && isMine
-                      ? 'bg-gradient-to-b from-white to-rose-100 border border-rose-400'
+                      ? 'bg-rose-100 border border-rose-400'
                       : 'bg-[#a3a3a3] hover:bg-[#969696] active:scale-96 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
                   }`}
                 >
@@ -297,12 +399,10 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                   {(isExploded || (showAll && isMine)) && (
                     <div className="relative w-full h-full flex items-center justify-center p-0.5">
                       {isExploded && (
-                        <span className="pointer-events-none absolute inset-1 rounded-full bg-amber-400/35 animate-ping" />
+                        <span className="pointer-events-none absolute inset-1 rounded-full bg-amber-400/40 animate-ping" />
                       )}
-                      <img
-                        src={BOMB_ASSET_PATH}
-                        alt="Bomb"
-                        className={`relative z-10 w-[88%] h-[88%] object-contain mix-blend-multiply ${
+                      <GlossySparkBombSvg
+                        className={`relative z-10 w-[86%] h-[86%] drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)] ${
                           isExploded ? 'scale-110' : 'opacity-95'
                         }`}
                       />

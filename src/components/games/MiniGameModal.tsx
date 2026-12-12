@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Coins, Dices, Gem, Rocket, RotateCw, Trophy, X } from 'lucide-react';
 import { GameItem } from '../../types/app';
 import { soundFX } from '../../utils/sound';
+import { GlossySparkBombSvg } from './mineSweeper/MineSweeperRoom';
 
 interface MiniGameModalProps {
   game: GameItem;
@@ -677,18 +678,12 @@ const MinesMiniGame: React.FC<{
                 isOpen
                   ? 'bg-emerald-700/80 border-lime-300 text-amber-300'
                   : showBomb
-                  ? 'bg-amber-100 border-rose-500'
+                  ? 'bg-rose-900/90 border-rose-300'
                   : 'bg-[#0e4a35] border-emerald-400/35 hover:border-amber-300 active:scale-95'
               }`}
             >
               {isOpen && <Gem className="w-5 h-5" />}
-              {showBomb && (
-                <img
-                  src="/assets/aistudio/image_a3e494cc.png"
-                  alt="Bomb"
-                  className="w-9 h-9 object-contain mix-blend-multiply"
-                />
-              )}
+              {showBomb && <GlossySparkBombSvg className="w-10 h-10" />}
             </button>
           );
         })}

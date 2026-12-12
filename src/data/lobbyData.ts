@@ -233,7 +233,7 @@ export const GAMES_BY_CATEGORY: Record<LobbyCategory, GameItem[]> = {
       id: 'mine-sweeper',
       title: 'Mine Sweeper',
       category: 'lottery',
-      sprite: '/assets/aistudio/image_a3e494cc.png',
+      sprite: '/assets/sprites/game_minesweeper.png',
       badge: 'NEW',
       engine: 'mines',
       accentColor: '#ef4444',
