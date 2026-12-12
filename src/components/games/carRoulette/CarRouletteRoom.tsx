@@ -447,7 +447,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 bg-[#080b14] flex items-center justify-center sm:py-3">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-cyan-400/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-gradient-to-b from-[#130e1c] via-[#0e1629] to-[#121926] overflow-hidden flex flex-col select-none">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-cyan-400/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-gradient-to-b from-[#130e1c] via-[#0e1629] to-[#121926] overflow-hidden flex flex-col select-none">
         {/* ================= TOP BAR ================= */}
         <div className="relative z-20 shrink-0 flex items-start justify-between px-3 pt-2.5">
           <button
@@ -517,7 +517,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
 
         {/* ================= MAIN 24-SLOT BLUE CAR ROULETTE BOARD ================= */}
         <div className="relative shrink-0 px-3">
-          <div className="relative w-full aspect-square max-h-[372px] mx-auto rounded-[14px] bg-gradient-to-b from-[#1e60d4] via-[#134299] to-[#1a52bd] p-[5px] border-2 border-cyan-300/65 shadow-[0_0_24px_rgba(30,130,255,0.4)]">
+          <div className="relative w-full max-w-[min(92vw,364px,43dvh)] aspect-square mx-auto rounded-[14px] bg-gradient-to-b from-[#1e60d4] via-[#134299] to-[#1a52bd] p-[5px] border-2 border-cyan-300/65 shadow-[0_0_24px_rgba(30,130,255,0.4)]">
             <div className="w-full h-full grid grid-cols-7 grid-rows-7 gap-[3px]">
               {/* 24 Perimeter Circular Car Brand Medallions */}
               {CAR_TRACK_24.map((slot) => {
@@ -728,7 +728,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
         </div>
 
         {/* ================= 4x2 FUTURISTIC HEX-BLUE CAR BETTING CARDS ================= */}
-        <div className="relative z-10 flex-1 px-2.5 pt-2 flex flex-col justify-center">
+        <div className="relative z-10 flex-1 min-h-0 px-2.5 pt-1 flex flex-col justify-center">
           <div className="grid grid-cols-4 gap-1.5">
             {CAR_BRANDS.map((brand) => {
               const poolAmt = tablePools[brand.id];
@@ -741,7 +741,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                   key={brand.id}
                   type="button"
                   onClick={() => placeCarBet(brand.id)}
-                  className={`relative h-[74px] sm:h-[78px] rounded-[7px] overflow-hidden flex flex-col items-center justify-between py-1 px-1 border transition cursor-pointer bg-gradient-to-b from-[#081938] via-[#0b2b63] to-[#0f489e] ${
+                  className={`relative h-[clamp(54px,9.2dvh,76px)] rounded-[7px] overflow-hidden flex flex-col items-center justify-between py-1 px-1 border transition cursor-pointer bg-gradient-to-b from-[#081938] via-[#0b2b63] to-[#0f489e] ${
                     isWin
                       ? 'border-white ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(0,238,255,0.95)] brightness-125'
                       : 'border-cyan-400/55 active:scale-[0.97] active:brightness-115'
@@ -889,7 +889,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
         </div>
 
         {/* ================= BOTTOM 4 CHIPS + EXACT ORANGE REPEAT BUTTON ================= */}
-        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#333c4d] via-[#222936] to-[#151a24] border-t-2 border-[#7f90ad] px-2.5 py-2 flex items-center justify-between gap-1.5">
+        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#333c4d] via-[#222936] to-[#151a24] border-t-2 border-[#7f90ad] px-2.5 py-1.5 flex items-center justify-between gap-1.5">
           {chipSlots.map((val) => (
             <button
               key={val}
@@ -913,7 +913,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
             type="button"
             onClick={handleRepeat}
             aria-label="Repeat previous bet"
-            className="w-[62px] h-[62px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
+            className="w-[52px] h-[52px] min-[380px]:w-[60px] min-[380px]:h-[60px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
           >
             <img
               src="/assets/sprites/car/btn_repeat.png"

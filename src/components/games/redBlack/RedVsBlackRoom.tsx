@@ -377,7 +377,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0d0e15]">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[95vh] bg-[#191a23] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700/70 shadow-2xl">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#191a23] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700/70 shadow-2xl">
         {/* Top Header */}
         <div className="relative z-20 flex items-center justify-between px-3 pt-2.5 pb-1">
           <button
@@ -433,22 +433,22 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
         </div>
 
         {/* Center Golden Alarm Clock */}
-        <div className="flex flex-col items-center my-2">
-          <div className="relative w-12 h-12 rounded-full bg-gradient-to-b from-amber-300 via-amber-500 to-amber-700 p-[3px] shadow-[0_0_14px_rgba(251,191,36,0.5)]">
+        <div className="shrink-0 flex flex-col items-center my-1.5">
+          <div className="relative w-11 h-11 rounded-full bg-gradient-to-b from-amber-300 via-amber-500 to-amber-700 p-[3px] shadow-[0_0_14px_rgba(251,191,36,0.5)]">
             <span className="absolute -top-1.5 left-1 w-3 h-2 rounded-t-full bg-amber-400 -rotate-30" />
             <span className="absolute -top-1.5 right-1 w-3 h-2 rounded-t-full bg-amber-400 rotate-30" />
             <div className="w-full h-full rounded-full bg-gradient-to-b from-[#2563c2] to-[#133a80] flex items-center justify-center">
-              <span className="text-[18px] font-black text-white tabular-nums">{timer}</span>
+              <span className="text-[17px] font-black text-white tabular-nums">{timer}</span>
             </div>
           </div>
-          <span className="text-[11px] font-bold text-amber-300 mt-0.5">
+          <span className="text-[10.5px] font-bold text-amber-300 mt-0.5">
             {phase === 'betting' ? 'Bet Time ...' : 'Showdown ...'}
           </span>
         </div>
 
         {/* Main Blue Felt Table + 6 Winged VIP Seats */}
-        <div className="relative flex-1 px-2.5 pb-1 flex flex-col">
-          <div className="relative flex-1 rounded-[26px] bg-gradient-to-b from-[#1360a8] via-[#1772c2] to-[#0f5291] border-[6px] border-[#262b38] shadow-[inset_0_0_26px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden">
+        <div className="relative flex-1 min-h-0 px-2.5 pb-1 flex flex-col">
+          <div className="relative flex-1 min-h-0 rounded-[26px] bg-gradient-to-b from-[#1360a8] via-[#1772c2] to-[#0f5291] border-[6px] border-[#262b38] shadow-[inset_0_0_26px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden">
             {/* Road Strip (10 R/B Pills + Purple Trend Button) */}
             <div className="px-3 pt-2.5 pb-2 flex items-center justify-center gap-1.5 bg-[#0e4d88]/60">
               {history.slice(-10).map((item, idx) => {
@@ -482,7 +482,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
             </div>
 
             {/* Two 3-Card Hands Row */}
-            <div className="grid grid-cols-2 divide-x divide-sky-300/30 py-3 px-2 bg-[#166db8]/60 border-b border-sky-300/30">
+            <div className="grid grid-cols-2 divide-x divide-sky-300/30 py-2 px-2 bg-[#166db8]/60 border-b border-sky-300/30 shrink-0">
               {/* RED Hand (Left) */}
               <div className="relative flex items-center justify-center gap-1 pr-1">
                 {hands.red.map((c, i) => (
@@ -713,7 +713,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
         </div>
 
         {/* Bottom Chip Tray + REBET */}
-        <div className="relative z-20 bg-gradient-to-b from-[#2f3242] to-[#1a1c28] border-t border-slate-500/40 px-2.5 py-2 flex items-center justify-between gap-1.5">
+        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#2f3242] to-[#1a1c28] border-t border-slate-500/40 px-2.5 py-1.5 flex items-center justify-between gap-1">
           {trayChips.map((denom) => {
             const active = selectedChip === denom;
             return (
@@ -724,7 +724,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                   soundFX.playClick();
                   setSelectedChip(denom);
                 }}
-                className={`relative w-[56px] h-[56px] rounded-full transition cursor-pointer ${
+                className={`relative w-[46px] h-[46px] min-[380px]:w-[54px] min-[380px]:h-[54px] rounded-full transition cursor-pointer shrink-0 ${
                   active
                     ? 'scale-110 -translate-y-1.5 drop-shadow-[0_0_12px_rgba(251,191,36,0.95)]'
                     : 'opacity-85 hover:opacity-100'
@@ -741,7 +741,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
           <button
             type="button"
             onClick={handleRebet}
-            className="w-[58px] h-[58px] active:scale-90 transition cursor-pointer"
+            className="w-[48px] h-[48px] min-[380px]:w-[56px] min-[380px]:h-[56px] active:scale-90 transition cursor-pointer shrink-0"
           >
             <img
               src="/assets/sprites/dvt/btn_rebet.png"

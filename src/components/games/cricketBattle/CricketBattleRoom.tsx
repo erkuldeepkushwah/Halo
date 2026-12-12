@@ -494,7 +494,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 bg-[#0b101c] flex items-center justify-center sm:py-3">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-400/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.88)] bg-gradient-to-b from-[#111929] via-[#141e30] to-[#111827] overflow-hidden flex flex-col select-none">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-400/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.88)] bg-gradient-to-b from-[#111929] via-[#141e30] to-[#111827] overflow-hidden flex flex-col select-none">
         {/* ================= TOP HEADER BAR ================= */}
         <div className="relative z-20 shrink-0 flex items-start justify-between px-3 pt-2.5 pb-1">
           {/* Left Hamburger Menu */}
@@ -567,7 +567,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
         {/* ================= MAIN 24-SLOT GREEN CRICKET BOARD + 6 VIP SEATS ================= */}
         <div className="relative shrink-0 px-3">
           {/* Outer Dark Bezel + Deep Emerald Board */}
-          <div className="relative w-full aspect-square max-h-[388px] mx-auto rounded-[15px] bg-[#08121f] p-[4px] border border-[#2c3a54] shadow-[0_8px_24px_rgba(0,0,0,0.65)]">
+          <div className="relative w-full max-w-[min(92vw,368px,43dvh)] aspect-square mx-auto rounded-[15px] bg-[#08121f] p-[4px] border border-[#2c3a54] shadow-[0_8px_24px_rgba(0,0,0,0.65)]">
             <div className="w-full h-full rounded-[11px] bg-[#0c5d49] p-[5px] grid grid-cols-7 grid-rows-7 gap-[4px]">
               {/* 24 Perimeter IPL Team Tiles */}
               {BOARD_TRACK_24.map((slot) => {
@@ -790,7 +790,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
         </div>
 
         {/* ================= 4x2 GOLDEN IPL TEAM BETTING CARDS ================= */}
-        <div className="relative z-10 flex-1 px-2.5 pt-2 pb-1 flex flex-col justify-center">
+        <div className="relative z-10 flex-1 min-h-0 px-2.5 pt-1 pb-0.5 flex flex-col justify-center">
           <div className="grid grid-cols-4 gap-1.5">
             {CRICKET_TEAMS.map((team) => {
               const poolAmt = tablePools[team.id];
@@ -803,7 +803,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                   key={team.id}
                   type="button"
                   onClick={() => placeTeamBet(team.id)}
-                  className={`relative h-[74px] sm:h-[78px] rounded-[8px] overflow-hidden flex flex-col border transition cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.5)] ${
+                  className={`relative h-[clamp(54px,9.2dvh,76px)] rounded-[8px] overflow-hidden flex flex-col border transition cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.5)] ${
                     isWinCard
                       ? 'border-white ring-2 ring-[#ffe86b] shadow-[0_0_20px_rgba(255,232,107,0.95)] brightness-110'
                       : 'border-[#f5cd58]/60 active:scale-[0.97] active:brightness-110'
@@ -954,7 +954,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
         </div>
 
         {/* ================= BOTTOM 4 REAL CHIPS + REBET TRAY ================= */}
-        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#2f394c] via-[#1f2636] to-[#141924] border-t-2 border-[#6e7e99] px-2.5 py-2 flex items-center justify-between gap-1.5">
+        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#2f394c] via-[#1f2636] to-[#141924] border-t-2 border-[#6e7e99] px-2.5 py-1.5 flex items-center justify-between gap-1.5">
           {chipSlots.map((val) => (
             <button
               key={val}
@@ -978,7 +978,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
             type="button"
             onClick={handleRebet}
             aria-label="Rebet previous round"
-            className="w-[62px] h-[62px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
+            className="w-[52px] h-[52px] min-[380px]:w-[60px] min-[380px]:h-[60px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
           >
             <img
               src="/assets/sprites/dvt/btn_rebet.png"

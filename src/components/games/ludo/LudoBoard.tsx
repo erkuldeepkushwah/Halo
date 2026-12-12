@@ -99,13 +99,15 @@ const CornerYard: React.FC<{
               <span className="pointer-events-none absolute -inset-[6px] rounded-full border-[3px] border-white shadow-[0_0_16px_3px_rgba(255,255,255,0.95)]" />
             )}
             <div
-              className={`relative w-[64px] h-[64px] sm:w-[68px] sm:h-[68px] rounded-full bg-white shadow-[0_3px_10px_rgba(0,0,0,0.28),inset_0_-2px_4px_rgba(0,0,0,0.06)] flex flex-col items-center justify-center ${
+              className={`relative w-[52px] h-[52px] min-[380px]:w-[60px] min-[380px]:h-[60px] sm:w-[66px] sm:h-[66px] rounded-full bg-white shadow-[0_3px_10px_rgba(0,0,0,0.28),inset_0_-2px_4px_rgba(0,0,0,0.06)] flex flex-col items-center justify-center ${
                 seat.hasLeft ? 'opacity-60 grayscale' : ''
               }`}
             >
-              <span className="text-[10.5px] font-bold text-[#1e3a5f] leading-none">Score</span>
+              <span className="text-[9.5px] sm:text-[10.5px] font-bold text-[#1e3a5f] leading-none">
+                Score
+              </span>
               <span
-                className="text-[22px] font-extrabold leading-tight tabular-nums mt-0.5"
+                className="text-[19px] sm:text-[22px] font-extrabold leading-tight tabular-nums mt-0.5"
                 style={{ color: theme.scoreText }}
               >
                 {seat.score}
@@ -204,7 +206,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   }, [seats]);
 
   return (
-    <div className="relative w-full max-w-[368px] mx-auto aspect-square rounded-[18px] p-[7px] bg-gradient-to-b from-[#0b40a3] via-[#0a2f7a] to-[#061c52] shadow-[0_14px_36px_rgba(0,0,0,0.68),inset_0_1.5px_1px_rgba(147,197,253,0.35)] select-none">
+    <div className="relative w-full max-w-[min(92vw,364px,44dvh)] mx-auto aspect-square rounded-[18px] p-[6px] sm:p-[7px] bg-gradient-to-b from-[#0b40a3] via-[#0a2f7a] to-[#061c52] shadow-[0_14px_36px_rgba(0,0,0,0.68),inset_0_1.5px_1px_rgba(147,197,253,0.35)] select-none">
       <div className="relative w-full h-full rounded-[10px] overflow-hidden bg-[#bcc4d1] p-[1.5px] border border-[#0f172a]/50">
         {/* 15 x 15 Grid */}
         <div

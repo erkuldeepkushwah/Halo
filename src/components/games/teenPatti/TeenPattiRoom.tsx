@@ -547,7 +547,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
     const rows = modeTab === 'cash' ? CASH_TABLES : PRACTICE_TABLES;
     return (
       <div className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-[2px]">
-        <div className="relative w-full sm:max-w-[420px] h-[72vh] sm:h-[600px] bg-[#1b1f2c] sm:rounded-2xl overflow-hidden flex flex-col border-t-2 sm:border-2 border-slate-600/60 shadow-2xl select-none">
+        <div className="relative w-full sm:max-w-[420px] h-[72dvh] max-h-[85dvh] sm:h-[600px] bg-[#1b1f2c] sm:rounded-2xl overflow-hidden flex flex-col border-t-2 sm:border-2 border-slate-600/60 shadow-2xl select-none">
           {/* Top CASH / PRACTICE Tabs */}
           <div className="grid grid-cols-2 h-[54px] shrink-0">
             <button
@@ -687,7 +687,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0d0e15]">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[95vh] bg-[#1a1b24] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700/70 shadow-2xl">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#1a1b24] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700/70 shadow-2xl">
         {/* Top Bar */}
         <div className="relative z-30 flex items-center justify-between px-3 pt-2.5 pb-1">
           <div className="flex items-center gap-2">
@@ -749,11 +749,11 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         </div>
 
         {/* Female Dealer + TIP Heart Button */}
-        <div className="relative z-20 flex items-end justify-center -mb-6 pt-1">
+        <div className="relative z-20 shrink-0 flex items-end justify-center -mb-5 pt-0.5">
           <img
             src="/assets/sprites/teenpatti/dealer.png"
             alt="Dealer"
-            className="w-[106px] h-[116px] object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]"
+            className="w-[82px] h-[90px] min-[380px]:w-[96px] min-[380px]:h-[106px] object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]"
           />
           <button
             type="button"
@@ -786,7 +786,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         </div>
 
         {/* Crimson Velvet Teen Patti Table */}
-        <div className="relative flex-1 mx-2 my-1 rounded-[34px] bg-gradient-to-b from-[#9c090e] via-[#8b070c] to-[#690509] border-[8px] border-[#292d3a] shadow-[inset_0_0_32px_rgba(0,0,0,0.65)] flex flex-col items-center justify-center overflow-visible">
+        <div className="relative flex-1 min-h-0 mx-2 my-1 rounded-[34px] bg-gradient-to-b from-[#9c090e] via-[#8b070c] to-[#690509] border-[8px] border-[#292d3a] shadow-[inset_0_0_32px_rgba(0,0,0,0.65)] flex flex-col items-center justify-center overflow-visible">
           {/* Top Pot Pill */}
           <div className="absolute top-6 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-black/45 border border-red-400/25 flex items-center gap-2">
             <span className="w-4 h-4 rounded-full bg-white border-2 border-dashed border-red-600 inline-block" />
@@ -938,7 +938,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         </div>
 
         {/* Bottom Human Seat + Cards + Action Bar */}
-        <div className="relative z-20 px-3 pt-1 pb-2.5 flex flex-col items-center">
+        <div className="relative z-20 shrink-0 px-3 pt-0.5 pb-2 flex flex-col items-center">
           {/* Human Avatar + PACKET bubble */}
           <div className="relative flex flex-col items-center">
             {humanSeat?.packed && (

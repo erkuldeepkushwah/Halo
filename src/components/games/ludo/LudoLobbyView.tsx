@@ -67,7 +67,7 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] sm:rounded-[26px] sm:border-[3px] sm:border-indigo-400/30 bg-gradient-to-b from-[#0b133d] via-[#0d174a] to-[#080e2e] text-white flex flex-col overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-indigo-400/30 bg-gradient-to-b from-[#0b133d] via-[#0d174a] to-[#080e2e] text-white flex flex-col overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
         {/* Top Bar (matches Screenshot 1) */}
         <div className="flex items-center justify-between px-3.5 pt-3 pb-2.5 bg-[#091033] border-b border-indigo-400/15 shrink-0">
           <div className="flex items-center gap-2.5">

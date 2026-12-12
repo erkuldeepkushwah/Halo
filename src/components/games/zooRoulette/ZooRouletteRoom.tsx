@@ -679,14 +679,14 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 bg-[#0b1f17] flex items-center justify-center sm:py-3">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-gradient-to-b from-[#3bc6d9] via-[#135c3d] to-[#0c2617] overflow-hidden flex flex-col select-none">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-gradient-to-b from-[#3bc6d9] via-[#135c3d] to-[#0c2617] overflow-hidden flex flex-col select-none">
         {/* ================= TOP SKY + PALM TREES + ROULETTE ZOO HEADER ================= */}
-        <div className="relative shrink-0 h-[108px] overflow-hidden">
+        <div className="relative shrink-0 h-[clamp(78px,12.5dvh,106px)] overflow-hidden">
           <img
             src="/assets/sprites/zoo/zoo_header.jpg"
             alt="ROULETTE ZOO"
             referrerPolicy="no-referrer"
-            className="absolute inset-x-0 bottom-0 w-full h-[88px] object-cover pointer-events-none"
+            className="absolute inset-x-0 bottom-0 w-full h-full object-cover pointer-events-none"
           />
 
           <div className="relative z-20 flex items-start justify-between px-3 pt-2">
@@ -768,7 +768,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
 
         {/* ================= MAIN 28-SLOT (9x7) JUNGLE BOARD ================= */}
         <div className="relative shrink-0 px-1.5">
-          <div className="relative w-full h-[296px] sm:h-[312px] rounded-[12px] bg-[#1e7a52] p-[4px] border-2 border-[#3fd18b]/60 shadow-[0_6px_18px_rgba(0,0,0,0.55)]">
+          <div className="relative w-full h-[clamp(215px,36dvh,308px)] rounded-[12px] bg-[#1e7a52] p-[4px] border-2 border-[#3fd18b]/60 shadow-[0_6px_18px_rgba(0,0,0,0.55)]">
             <div className="w-full h-full grid grid-cols-9 grid-rows-7 gap-[2.5px]">
               {/* 28 Perimeter Animal / Special Tiles */}
               {ZOO_TRACK_28.map((slot) => {
@@ -973,7 +973,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         </div>
 
         {/* ================= 11-CARD ZOO BETTING GRID (Bird / Shark / Beast + 8 Animals) ================= */}
-        <div className="relative z-10 flex-1 px-1.5 pt-1.5 pb-0.5 flex flex-col justify-between overflow-hidden">
+        <div className="relative z-10 flex-1 min-h-0 px-1.5 pt-1 pb-0.5 flex flex-col justify-evenly overflow-hidden">
           {/* Row 1: Bird x2 | Shark x24 | Beast x2 */}
           <div className="grid grid-cols-3 gap-1.5">
             {(
@@ -1008,7 +1008,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   key={card.id}
                   type="button"
                   onClick={() => placeZooBet(card.id)}
-                  className={`relative h-[56px] rounded-[9px] bg-gradient-to-b ${card.bg} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-1 transition cursor-pointer shadow ${
+                  className={`relative h-[clamp(42px,7.2dvh,56px)] rounded-[9px] bg-gradient-to-b ${card.bg} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-1 transition cursor-pointer shadow ${
                     win ? 'ring-[3px] ring-white brightness-125 shadow-[0_0_20px_#fff]' : 'active:scale-[0.97]'
                   }`}
                 >
@@ -1076,7 +1076,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   key={card.id}
                   type="button"
                   onClick={() => placeZooBet(card.id)}
-                  className={`relative h-[58px] rounded-[8px] bg-gradient-to-b ${bgClass} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-0.5 transition cursor-pointer shadow ${
+                  className={`relative h-[clamp(44px,7.4dvh,58px)] rounded-[8px] bg-gradient-to-b ${bgClass} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-0.5 transition cursor-pointer shadow ${
                     win ? 'ring-[3px] ring-white brightness-125 shadow-[0_0_18px_#fff]' : 'active:scale-[0.97]'
                   }`}
                 >
@@ -1205,7 +1205,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         </div>
 
         {/* ================= WOODEN BOTTOM 4 CHIPS + REBET TRAY ================= */}
-        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#825530] via-[#633c1e] to-[#422510] border-t-2 border-[#d4a26a] px-2.5 py-2 flex items-center justify-between gap-1.5">
+        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#825530] via-[#633c1e] to-[#422510] border-t-2 border-[#d4a26a] px-2.5 py-1.5 flex items-center justify-between gap-1.5">
           {chipSlots.map((val) => (
             <button
               key={val}
@@ -1229,7 +1229,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             type="button"
             onClick={handleRebet}
             aria-label="Rebet"
-            className="w-[62px] h-[62px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
+            className="w-[52px] h-[52px] min-[380px]:w-[60px] min-[380px]:h-[60px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
           >
             <img src="/assets/sprites/dvt/btn_rebet.png" alt="REBET" referrerPolicy="no-referrer" className="w-full h-full rounded-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]" />
           </button>

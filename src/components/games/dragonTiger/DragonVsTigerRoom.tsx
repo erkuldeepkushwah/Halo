@@ -1246,7 +1246,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 bg-[#0a0818] flex items-center justify-center sm:py-3">
-      <div className="relative w-full sm:max-w-[420px] h-dvh sm:h-[850px] sm:max-h-[94vh] min-h-[540px] sm:rounded-[26px] sm:border-[3px] sm:border-amber-400/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#140e28] overflow-hidden select-none">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-amber-400/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#140e28] overflow-hidden select-none">
         {/* ================= FULL-BLEED DRAGON VS TIGER PAINTED BOARD BACKGROUND ================= */}
         <img
           src="/assets/sprites/dvt/board_bg_full.webp"

@@ -148,7 +148,7 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
   if (view === 'kyc') {
     return (
       <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80">
-        <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[95vh] bg-[#f2f2f2] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700 shadow-2xl">
+        <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#f2f2f2] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700 shadow-2xl">
           {/* Top Dark Header Bar */}
           <div className="relative bg-[#1f232e] h-[54px] px-3 flex items-center justify-center shrink-0">
             <button

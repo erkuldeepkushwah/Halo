@@ -505,7 +505,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0c0d14]">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[95vh] bg-[#1a1b24] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700/70 shadow-2xl">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#1a1b24] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700/70 shadow-2xl">
         {/* Top Bar */}
         <div className="relative z-20 flex items-center justify-between px-3 pt-2.5 pb-1">
           <button
@@ -639,10 +639,10 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
         </div>
 
         {/* Two Horizontal Card Dealing Trays (Top Blue = Andar, Bottom Red = Bahar) */}
-        <div className="relative px-2 py-1.5 space-y-1.5 bg-[#1e0b0d]">
+        <div className="relative shrink-0 px-2 py-1 space-y-1 bg-[#1e0b0d]">
           {/* Andar Blue Tray */}
           <div
-            className={`relative h-[44px] rounded-md bg-gradient-to-r from-[#135c9c] via-[#1c72be] to-[#135c9c] border ${
+            className={`relative h-[clamp(34px,5.5dvh,44px)] rounded-md bg-gradient-to-r from-[#135c9c] via-[#1c72be] to-[#135c9c] border ${
               winnerSide === 'andar'
                 ? 'border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
                 : 'border-sky-400/35'
@@ -668,7 +668,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
 
           {/* Bahar Red Tray */}
           <div
-            className={`relative h-[44px] rounded-md bg-gradient-to-r from-[#6e1210] via-[#8f1a16] to-[#6e1210] border ${
+            className={`relative h-[clamp(34px,5.5dvh,44px)] rounded-md bg-gradient-to-r from-[#6e1210] via-[#8f1a16] to-[#6e1210] border ${
               winnerSide === 'bahar'
                 ? 'border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.9)]'
                 : 'border-red-400/35'
@@ -687,7 +687,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
         </div>
 
         {/* Main Green Felt Table + 6 Winged VIP Seats */}
-        <div className="relative flex-1 px-2 pt-2 pb-1 flex flex-col">
+        <div className="relative flex-1 min-h-0 px-2 pt-1.5 pb-1 flex flex-col">
           {/* Percentage Pills */}
           <div className="flex items-center justify-between px-14 -mb-2 z-10">
             <span className="px-3 py-0.5 rounded-full bg-gradient-to-b from-sky-500 to-blue-700 text-[10px] font-black text-white shadow border border-sky-300/60 tabular-nums">
@@ -699,9 +699,9 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
           </div>
 
           {/* Green Felt Frame */}
-          <div className="relative flex-1 rounded-2xl bg-gradient-to-b from-[#1f9e60] via-[#1b8c54] to-[#136d41] border-[5px] border-[#2c313d] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden">
+          <div className="relative flex-1 min-h-0 rounded-2xl bg-gradient-to-b from-[#1f9e60] via-[#1b8c54] to-[#136d41] border-[5px] border-[#2c313d] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden">
             {/* Top Main Bets Row: ANDAR | Joker Card | BAHAR */}
-            <div className="grid grid-cols-[1fr_68px_1fr] items-stretch border-b border-emerald-300/30 min-h-[82px]">
+            <div className="grid grid-cols-[1fr_68px_1fr] items-stretch border-b border-emerald-300/30 min-h-[clamp(62px,10.5dvh,82px)]">
               {/* ANDAR Box */}
               <button
                 type="button"
@@ -902,7 +902,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
         </div>
 
         {/* Bottom Chip Tray + REBET */}
-        <div className="relative z-20 bg-gradient-to-b from-[#2f3242] to-[#1a1c28] border-t border-slate-500/40 px-2.5 py-2 flex items-center justify-between gap-1.5">
+        <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#2f3242] to-[#1a1c28] border-t border-slate-500/40 px-2.5 py-1.5 flex items-center justify-between gap-1">
           {trayChips.map((denom) => {
             const active = selectedChip === denom;
             return (
@@ -913,7 +913,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
                   soundFX.playClick();
                   setSelectedChip(denom);
                 }}
-                className={`relative w-[56px] h-[56px] rounded-full transition cursor-pointer ${
+                className={`relative w-[46px] h-[46px] min-[380px]:w-[54px] min-[380px]:h-[54px] rounded-full transition cursor-pointer shrink-0 ${
                   active
                     ? 'scale-110 -translate-y-1.5 drop-shadow-[0_0_12px_rgba(251,191,36,0.95)]'
                     : 'opacity-85 hover:opacity-100'
@@ -930,7 +930,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
           <button
             type="button"
             onClick={handleRebet}
-            className="w-[58px] h-[58px] active:scale-90 transition cursor-pointer"
+            className="w-[48px] h-[48px] min-[380px]:w-[56px] min-[380px]:h-[56px] active:scale-90 transition cursor-pointer shrink-0"
           >
             <img
               src="/assets/sprites/dvt/btn_rebet.png"

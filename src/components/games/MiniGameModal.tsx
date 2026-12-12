@@ -260,7 +260,7 @@ const GameFrame: React.FC<{
           <X className="w-5 h-5 stroke-[3]" />
         </button>
       </div>
-      <div className="p-3.5 max-h-[80vh] overflow-y-auto modal-scroll">{children}</div>
+      <div className="p-3.5 max-h-[82dvh] overflow-y-auto modal-scroll">{children}</div>
     </div>
   </div>
 );

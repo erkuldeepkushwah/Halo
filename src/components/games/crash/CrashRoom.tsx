@@ -391,7 +391,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 bg-[#0d111a] flex items-center justify-center sm:py-3">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-400/25 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-[#141923] overflow-hidden flex flex-col select-none">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-400/25 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-[#141923] overflow-hidden flex flex-col select-none">
         {/* ================= TOP BAR (Menu | ₹8.72 | Bonus | Add Cash) ================= */}
         <div className="relative z-20 shrink-0 bg-[#10141d] px-3 pt-2.5 pb-2 flex items-center justify-between border-b border-white/5">
           <button
@@ -481,7 +481,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
         </div>
 
         {/* ================= SPACE ROCKET FLIGHT CANVAS ================= */}
-        <div className="relative shrink-0 h-[236px] bg-[#162135] overflow-hidden border-b border-white/10">
+        <div className="relative shrink-0 h-[clamp(168px,28dvh,236px)] bg-[#162135] overflow-hidden border-b border-white/10">
           <img
             src="/assets/sprites/crash/space_bg.jpg"
             alt="Space background"
@@ -763,7 +763,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
         </div>
 
         {/* ================= CRASH GAME RECORD LIVE TABLE ================= */}
-        <div className="flex-1 bg-[#141720] flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-0 bg-[#141720] flex flex-col overflow-hidden">
           <div className="shrink-0 px-3 pt-2 pb-1.5 flex items-center justify-between border-b border-white/5">
             <span className="text-[12.5px] font-bold text-[#22b8a6]">Crash Game Record</span>
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 tabular-nums">

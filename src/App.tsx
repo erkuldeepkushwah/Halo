@@ -487,12 +487,12 @@ export default function App() {
   const unreadMailCount = player.mails.filter((m) => !m.read).length;
 
   return (
-    <div className="w-full h-full min-h-screen lobby-felt-bg flex items-center justify-center sm:py-3">
+    <div className="w-full h-[100dvh] max-h-[100dvh] lobby-felt-bg flex items-center justify-center sm:py-3 overflow-hidden">
       {/* Main Mobile App Container (fills 100% on phone, crisp portrait frame on desktop) */}
       <div
         onTouchStart={handleSwipeStart}
         onTouchEnd={handleSwipeEnd}
-        className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.7)] lobby-felt-bg overflow-hidden flex flex-col"
+        className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.7)] lobby-felt-bg overflow-hidden flex flex-col"
       >
         {/* Soft Floating Bokeh Orbs Matching Reference Screenshots */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">

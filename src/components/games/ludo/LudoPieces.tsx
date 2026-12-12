@@ -372,6 +372,7 @@ export const CountdownAvatar: React.FC<{
   isActive,
   timeLeft,
   hasLeft,
+  color,
   size = 56,
   showTimerBadge = false,
 }) => {
@@ -380,8 +381,17 @@ export const CountdownAvatar: React.FC<{
   const progress = isActive ? Math.max(0, Math.min(1, timeLeft / TURN_SECONDS)) : 0;
   const dashOffset = circumference * (1 - progress);
 
+  const idleRing =
+    color === 'red'
+      ? '#ef4444'
+      : color === 'blue'
+      ? '#3b82f6'
+      : color === 'green'
+      ? '#22c55e'
+      : '#facc15';
+
   const ringStroke = !isActive
-    ? '#e5894b'
+    ? idleRing
     : timeLeft <= 7
     ? '#ef4444'
     : timeLeft <= 15
@@ -395,13 +405,29 @@ export const CountdownAvatar: React.FC<{
     if (avatarIndex === 1) {
       return <CouplePortraitAvatar />;
     }
+    if (avatarIndex === 2) {
+      return <Player01BoyAvatar />;
+    }
     return (
-      <img
-        src={`/assets/sprites/dvt/seat_${((avatarIndex - 1) % 6) + 1}.png`}
-        alt="Player Avatar"
-        referrerPolicy="no-referrer"
-        className="w-full h-full object-cover"
-      />
+      <svg viewBox="0 0 100 100" className="w-full h-full" aria-hidden="true">
+        <rect width="100" height="100" fill="#a7f3d0" />
+        <path d="M18 102 C20 75 34 69 50 69 C66 69 80 75 82 102 Z" fill="#2563eb" />
+        <rect x="43" y="57" width="14" height="15" rx="5" fill="#eab38a" />
+        <ellipse cx="50" cy="44" rx="18" ry="20" fill="#f3c19d" />
+        <path
+          d="M31 41 C31 21 69 21 69 41 C65 32 57 30 50 30 C43 30 35 32 31 41 Z"
+          fill="#311b47"
+        />
+        <circle cx="42.5" cy="45" r="2.5" fill="#1f1135" />
+        <circle cx="57.5" cy="45" r="2.5" fill="#1f1135" />
+        <path
+          d="M44 55 Q50 59 56 55"
+          fill="none"
+          stroke="#9a3412"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+      </svg>
     );
   };
 
@@ -420,7 +446,7 @@ export const CountdownAvatar: React.FC<{
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke={isActive ? '#7f1d1d' : '#e5894b'}
+          stroke={isActive ? '#7f1d1d' : idleRing}
           strokeWidth={4.2}
         />
         {isActive && !hasLeft && (

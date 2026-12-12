@@ -271,7 +271,7 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#120718]">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[95vh] bg-gradient-to-b from-[#2b1428] via-[#210c1c] to-[#12070f] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-amber-500/40 shadow-2xl">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-gradient-to-b from-[#2b1428] via-[#210c1c] to-[#12070f] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-amber-500/40 shadow-2xl">
         {/* Top Floating Controls */}
         <div className="absolute top-2.5 inset-x-3 z-30 flex items-center justify-between">
           <button
@@ -321,7 +321,7 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
         </div>
 
         {/* Upper Ganesha Sanctuary Hero + 6 Live Side VIP Avatars */}
-        <div className="relative h-[44%] min-h-[270px] w-full flex items-end justify-center overflow-hidden bg-gradient-to-b from-[#3d1c2e] via-[#8f6c5f] to-[#2c1522]">
+        <div className="relative h-[38dvh] min-h-[185px] max-h-[340px] shrink-0 w-full flex items-end justify-center overflow-hidden bg-gradient-to-b from-[#3d1c2e] via-[#8f6c5f] to-[#2c1522]">
           {/* Sunlit Temple Arch Glow Behind Ganesha */}
           <div className="absolute inset-x-8 top-4 bottom-0 rounded-t-[180px] bg-gradient-to-b from-[#d8e8f8] via-[#f6e6d0] to-[#3a1a28] overflow-hidden shadow-[inset_0_0_24px_rgba(40,12,24,0.85)]">
             <img
@@ -420,7 +420,7 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
         </div>
 
         {/* 5x3 Golden-Framed Slot Reel Grid */}
-        <div className="relative flex-1 bg-gradient-to-b from-[#170914] via-[#12060f] to-[#1a0a16] border-y-2 border-[#b58732] px-1.5 py-2 flex flex-col justify-center">
+        <div className="relative flex-1 min-h-0 bg-gradient-to-b from-[#170914] via-[#12060f] to-[#1a0a16] border-y-2 border-[#b58732] px-1.5 py-1.5 flex flex-col justify-center">
           <div className="grid grid-cols-5 grid-rows-3 h-full max-h-[260px] divide-x divide-[#8f6823]/70">
             {[0, 1, 2].map((r) =>
               [0, 1, 2, 3, 4].map((c) => {
@@ -513,7 +513,7 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
                 onTouchEnd={() => {
                   if (holdTimerRef.current) window.clearTimeout(holdTimerRef.current);
                 }}
-                className={`relative w-[84px] h-[84px] cursor-pointer active:scale-92 transition ${
+                className={`relative w-[70px] h-[70px] min-[380px]:w-[82px] min-[380px]:h-[82px] cursor-pointer active:scale-92 transition ${
                   isSpinning ? 'brightness-125' : ''
                 }`}
               >

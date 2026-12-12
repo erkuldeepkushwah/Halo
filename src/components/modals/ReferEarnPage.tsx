@@ -75,7 +75,7 @@ export const ReferEarnPage: React.FC<ReferEarnPageProps> = ({
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[95vh] bg-[#a30b0d] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-amber-400/50 shadow-2xl">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#a30b0d] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-amber-400/50 shadow-2xl">
         {/* Top Crimson Header */}
         <div className="bg-gradient-to-b from-[#a8080c] to-[#7d0407] px-3 py-2.5 flex items-center justify-between border-b border-red-950/60">
           <div className="flex items-center gap-1.5">

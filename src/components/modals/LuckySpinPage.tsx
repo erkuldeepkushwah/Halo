@@ -373,7 +373,7 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
 
   return (
     <div className="fixed inset-0 z-[72] bg-[#080d0e] flex items-center justify-center sm:py-3 select-none">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[94vh] min-h-[600px] sm:rounded-[26px] sm:border-[3px] sm:border-teal-400/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#063a35] overflow-hidden flex flex-col">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-teal-400/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#063a35] overflow-hidden flex flex-col">
         {/* ================= DARK CHARCOAL TOP BAR ================= */}
         <header className="shrink-0 h-[56px] bg-[#14161a] px-3 flex items-center justify-between border-b border-white/5">
           <button
@@ -449,9 +449,9 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
         </div>
 
         {/* ================= MAIN TAB CONTENT ================= */}
-        <main className="flex-1 overflow-y-auto modal-scroll px-2.5 py-2 flex flex-col justify-center">
+        <main className="flex-1 min-h-0 overflow-y-auto modal-scroll px-2.5 py-1.5 flex flex-col justify-center">
           {tab === 'spin' && (
-            <div className="relative w-full max-w-[396px] aspect-[1024/1165] mx-auto rounded-md overflow-hidden shadow-[0_14px_38px_rgba(0,0,0,0.6)] bg-[#140e0b]">
+            <div className="relative w-full max-w-[min(396px,calc((100dvh-150px)*0.879))] aspect-[1024/1165] mx-auto rounded-md overflow-hidden shadow-[0_14px_38px_rgba(0,0,0,0.6)] bg-[#140e0b]">
               {/* Exact Lucky Spin Scene Background (Woman + Speech Bubble + Coins Floor) */}
               <img
                 src="/assets/sprites/events/lucky_bg_scene.jpg"

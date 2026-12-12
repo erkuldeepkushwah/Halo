@@ -176,7 +176,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0f1714]">
-      <div className="relative w-full sm:max-w-[420px] h-screen sm:h-[850px] sm:max-h-[95vh] bg-white flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-emerald-700/60 shadow-2xl">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-white flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-emerald-700/60 shadow-2xl">
         {/* Top Emerald Curved Header (exact screenshot 22-51-12) */}
         <div className="relative z-20 bg-gradient-to-r from-[#0a5c3a] via-[#10804e] to-[#0a5c3a] px-3 py-2.5 flex items-center justify-between shadow-md">
           <button
@@ -231,8 +231,8 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
         </div>
 
         {/* 4x4 MineSweeper Board with Centered Sky-Blue Start Button */}
-        <div className="px-3.5 pt-3.5 pb-2">
-          <div className="relative grid grid-cols-4 gap-1.5 w-full aspect-[1.22/1]">
+        <div className="shrink-0 px-3.5 pt-2.5 pb-1.5">
+          <div className="relative grid grid-cols-4 gap-1.5 w-full max-h-[38dvh] aspect-[1.22/1] mx-auto">
             {Array.from({ length: 16 }).map((_, idx) => {
               const isSafe = revealed.has(idx);
               const isMine = mines.has(idx);
@@ -341,7 +341,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
         </div>
 
         {/* MineSweeper Record Section */}
-        <div className="flex-1 flex flex-col px-3 pt-2 overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col px-3 pt-1.5 overflow-hidden">
           <div className="flex items-center justify-between mb-1.5">
             <h3 className="text-[16px] font-black text-[#0d9ca8]">MineSweeper Record</h3>
             <button
