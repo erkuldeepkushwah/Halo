@@ -904,6 +904,22 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     return counts;
   }, [sharedDeck, humanSeat.movesUsed]);
 
+  // Live standings for current rank badge under MOVES LEFT
+  const rankedSeats = useMemo(() => {
+    return [...seats].sort((a, b) => {
+      if (a.hasLeft !== b.hasLeft) return a.hasLeft ? 1 : -1;
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.homesReached !== a.homesReached) return b.homesReached - a.homesReached;
+      return b.cutsMade - a.cutsMade;
+    });
+  }, [seats]);
+
+  const humanLiveRank = Math.max(1, rankedSeats.findIndex((s) => s.isHuman) + 1);
+  const humanLivePrize =
+    !humanSeat.hasLeft && humanLiveRank <= activeContest.payouts.length
+      ? activeContest.payouts[humanLiveRank - 1]?.amount ?? 0
+      : 0;
+
   // ---------- 1. LOBBY VIEW (Screenshot 1) ----------
   if (view === 'lobby') {
     return (
@@ -1075,14 +1091,34 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           </>
         )}
       </div>
+      <button
+        type="button"
+        onClick={() => {
+          soundFX.playClick();
+          setShowTopRank(true);
+        }}
+        className={`mt-1 px-2.5 py-[2px] rounded-full border shadow-[0_2px_8px_rgba(0,0,0,0.45)] flex items-center gap-1 text-[10px] font-black leading-tight cursor-pointer active:scale-95 transition whitespace-nowrap ${
+          humanLiveRank === 1
+            ? 'bg-gradient-to-r from-[#243b9e] via-[#2c4bc7] to-[#243b9e] border-amber-300/80 text-amber-200'
+            : 'bg-[#101c61]/95 border-[#60a5fa]/55 text-indigo-100'
+        }`}
+      >
+        <Trophy className="w-2.5 h-2.5 text-amber-300 shrink-0" />
+        <span className="uppercase tracking-wide tabular-nums">
+          Rank #{humanLiveRank}
+        </span>
+        {humanLivePrize > 0 && (
+          <span className="text-emerald-300 tabular-nums">₹{humanLivePrize}</span>
+        )}
+      </button>
     </div>
   );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85">
       <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-indigo-400/35 bg-[radial-gradient(ellipse_at_50%_18%,#210f82_0%,#120d5e_48%,#070b3a_100%)] text-white flex flex-col overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
-        {/* Top Row: Back Button (left), Centered MOVES LEFT, Settings & Sound (right) */}
-        <div className="relative h-[50px] shrink-0 flex items-start justify-between px-3 pt-1.5">
+        {/* Top Row: Back Button (left), Centered MOVES LEFT + Rank, Settings & Sound (right) */}
+        <div className="relative h-[70px] shrink-0 flex items-start justify-between px-3 pt-1.5">
           <button
             type="button"
             onClick={() => {
@@ -1560,6 +1596,11 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                         <span className="text-xs font-extrabold text-white">
                           Rank {rankNum}
                         </span>
+                        {rankNum === humanLiveRank && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/50 text-[9px] font-black text-emerald-200 uppercase">
+                            You
+                          </span>
+                        )}
                       </div>
                       <span
                         className={`text-sm font-black tabular-nums ${

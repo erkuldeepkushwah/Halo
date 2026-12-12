@@ -967,23 +967,31 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             const netDelta = Number((grossPayout - totalStaked).toFixed(2));
             const winnerLabel =
               winner === 'D' ? 'Dragon' : winner === 'T' ? 'Tiger' : 'Tie';
-            onAdjustRef.current(
-              netDelta,
-              `Dragon VS Tiger (${winnerLabel} ${netDelta >= 0 ? 'Win' : 'Settled'})`,
-              totalStaked
-            );
+            if (grossPayout > 0) {
+              onAdjustRef.current(
+                grossPayout,
+                `Dragon VS Tiger (${winnerLabel} Win)`,
+                0
+              );
+            }
             setLastRoundBets({ ...bets });
             setBalancePulse(true);
             scheduleTimeout(() => setBalancePulse(false), 600);
 
-            if (netDelta > 0) {
+            if (grossPayout > 0) {
               soundFX.playCoin();
-              setWinStreak((s) => s + 1);
-              setWinFloatAmt(netDelta);
+              if (netDelta > 0) {
+                setWinStreak((s) => s + 1);
+              } else if (netDelta < 0) {
+                setWinStreak(0);
+              }
+              setWinFloatAmt(grossPayout);
               scheduleTimeout(() => setWinFloatAmt(null), 2550);
-              flashRoomToast(`CONFIRMED WIN +₹${netDelta.toFixed(2)}!`);
-            } else if (netDelta === 0) {
-              flashRoomToast('ROUND SETTLED (PUSH)');
+              flashRoomToast(
+                netDelta > 0
+                  ? `CONFIRMED WIN +₹${grossPayout.toFixed(2)}!`
+                  : `PAYOUT +₹${grossPayout.toFixed(2)}`
+              );
             } else {
               setWinStreak(0);
               flashRoomToast(`ROUND SETTLED (${winnerLabel} Won)`);
@@ -1114,7 +1122,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   }, [buildPlacedChip, computeSettleOffset, flashRoomToast, scheduleTimeout]);
 
   const totalStaked = myBets.D + myBets.T + myBets.Tie;
-  const availableBalance = Math.max(0, Number((player.balance - totalStaked).toFixed(2)));
+  const availableBalance = Math.max(0, Number(player.balance.toFixed(2)));
   const isBettingActive = phase === 'betting';
 
   const placeBet = (zone: BetZone) => {
@@ -1130,6 +1138,9 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     }
 
     soundFX.playChip();
+    const zoneLabel = zone === 'D' ? 'Dragon' : zone === 'T' ? 'Tiger' : 'Tie';
+    onAdjustBalance(-selectedChip, `Dragon VS Tiger Bet (${zoneLabel})`, selectedChip);
+
     const existingZoneCount = boardChipsRef.current.filter((c) => c.zone === zone).length;
     const newChip = buildPlacedChip(
       zone,
@@ -1163,6 +1174,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     }
 
     soundFX.playCoin();
+    onAdjustBalance(-needed, 'Dragon VS Tiger Bet (All 3)', needed);
+
     const newChips: PlacedChip[] = (['Tie', 'D', 'T'] as BetZone[]).map((z, idx) => {
       const existingCount = boardChipsRef.current.filter((c) => c.zone === z).length;
       return buildPlacedChip(z, selectedChip, existingCount, avatarRef.current, idx * 65, 'me');
@@ -1203,6 +1216,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     }
 
     soundFX.playCoin();
+    onAdjustBalance(-needed, 'Dragon VS Tiger Rebet', needed);
+
     const newChips: PlacedChip[] = [];
     let delay = 0;
     (['Tie', 'D', 'T'] as BetZone[]).forEach((z) => {

@@ -176,6 +176,10 @@ function formatMult(mult: number): string {
   return mult === 3 ? '3x' : `${mult.toFixed(2)}x`;
 }
 
+function formatXAmount(bet: number, mult: number): string {
+  return `₹${(bet * mult).toFixed(2)}`;
+}
+
 function nowStamp(): string {
   const d = new Date();
   const dd = String(d.getDate()).padStart(2, '0');
@@ -263,6 +267,18 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
   const currentPayout = Number((betAmount * currentMult).toFixed(2));
   const nextMult =
     passCount < maxSafeTiles ? multiplierForPass(betAmount, passCount + 1) : 3;
+  const nextPayout = Number((betAmount * nextMult).toFixed(2));
+
+  const unpickedSafeChanceMap = new Map<number, number>();
+  if (status === 'boom' || status === 'cashed') {
+    let nextStep = passCount + 1;
+    for (let i = 0; i < 16; i++) {
+      if (!mines.has(i) && !revealedOrder.includes(i)) {
+        unpickedSafeChanceMap.set(i, nextStep);
+        nextStep += 1;
+      }
+    }
+  }
 
   const cashOut = (overridePass?: number) => {
     const p = overridePass ?? passCount;
@@ -372,6 +388,11 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
               const isUnpickedSafe = showAll && !isMine && !isPickedSafe;
               const isExploded = explodedTile === idx;
               const tileMult = isPickedSafe ? multiplierForPass(betAmount, openIdx + 1) : null;
+              const unpickedChance = unpickedSafeChanceMap.get(idx);
+              const unpickedMult =
+                unpickedChance !== undefined
+                  ? multiplierForPass(betAmount, unpickedChance)
+                  : null;
 
               return (
                 <button
@@ -394,16 +415,18 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                     <>
                       <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
                       <span className="text-[11px] font-black text-white leading-tight tabular-nums drop-shadow">
-                        {formatMult(tileMult)}
+                        {formatXAmount(betAmount, tileMult)}
                       </span>
                     </>
                   )}
 
-                  {isUnpickedSafe && (
+                  {isUnpickedSafe && unpickedMult !== null && (
                     <>
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      <span className="text-[9.5px] font-extrabold text-emerald-700 leading-tight uppercase">
+                      <span className="text-[9px] font-extrabold text-emerald-700 leading-none uppercase tracking-wide">
                         SAFE
+                      </span>
+                      <span className="mt-0.5 text-[11px] font-black text-emerald-800 leading-tight tabular-nums">
+                        {formatXAmount(betAmount, unpickedMult)}
                       </span>
                     </>
                   )}
@@ -449,14 +472,14 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
               <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-xl px-3 py-1.5">
                 <div className="text-left">
                   <div className="text-[11px] font-bold text-slate-600 tabular-nums">
-                    Open: <span className="font-black text-emerald-700">{passCount}</span>
+                    Chance: <span className="font-black text-emerald-700">{passCount}</span>
                     {passCount > 0 && (
                       <span className="ml-1 font-black text-emerald-700">
-                        ({formatMult(currentMult)})
+                        (₹{currentPayout.toFixed(2)})
                       </span>
                     )}{' '}
                     · Next:{' '}
-                    <span className="font-black text-amber-700">{formatMult(nextMult)}</span>
+                    <span className="font-black text-amber-700">₹{nextPayout.toFixed(2)}</span>
                   </div>
                   <div className="text-[14px] font-black text-emerald-600 tabular-nums">
                     Bonus: ₹{currentPayout.toFixed(2)} ({bombCount} Bomb{bombCount > 1 ? 's' : ''})
@@ -479,7 +502,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
               <div className="space-y-1.5">
                 {status === 'idle' ? (
                   <p className="text-center text-[13px] font-black leading-snug text-[#f2a01d]">
-                    Open boxes without hitting a bomb! ({bombCount} Bomb{bombCount > 1 ? 's' : ''} · Max 3x)
+                    Open boxes without hitting a bomb! ({bombCount} Bomb{bombCount > 1 ? 's' : ''} · Max ₹{(betAmount * 3).toFixed(0)})
                   </p>
                 ) : (
                   <div
@@ -497,7 +520,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                       >
                         {status === 'boom'
                           ? 'BOOM! Bomb Blast — All Cards Revealed'
-                          : `Cashed Out ₹${currentPayout.toFixed(2)} (${formatMult(currentMult)})!`}
+                          : `Cashed Out ₹${currentPayout.toFixed(2)}!`}
                       </div>
                       <div className="text-[10.5px] font-bold text-slate-600 tabular-nums">
                         Opened: {passCount}/{maxSafeTiles} · {bombCount} Bomb{bombCount > 1 ? 's' : ''} shown
@@ -568,7 +591,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                     : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                Multiplier Table
+                Chance Payout
               </button>
               <button
                 type="button"
@@ -597,16 +620,16 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
 
           {bottomTab === 'chart' ? (
             <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70">
-              <table className="w-full border-collapse text-right text-[11.5px] tabular-nums">
+              <table className="w-full border-collapse text-right text-[11px] tabular-nums">
                 <thead className="sticky top-0 z-10 bg-[#0a5c3a] text-white">
                   <tr>
-                    <th className="py-1.5 px-2 text-center font-black border-b border-emerald-700">
-                      Open
+                    <th className="py-1.5 px-1.5 text-center font-black border-b border-emerald-700">
+                      Chance
                     </th>
                     {BET_OPTIONS.map((b) => (
                       <th
                         key={b}
-                        className={`py-1 px-1.5 font-black border-b border-emerald-700 leading-tight ${
+                        className={`py-1 px-1 font-black border-b border-emerald-700 leading-tight ${
                           betAmount === b ? 'bg-[#f59e0b] text-[#451a03]' : ''
                         }`}
                       >
@@ -638,7 +661,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                         }
                       >
                         <td
-                          className={`py-1 px-2 text-center font-extrabold border-r border-slate-200 ${
+                          className={`py-1 px-1.5 text-center font-extrabold border-r border-slate-200 ${
                             isCurrentRow ? 'text-emerald-800' : 'text-slate-700'
                           }`}
                         >
@@ -651,7 +674,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                           return (
                             <td
                               key={b}
-                              className={`py-1 px-1.5 ${
+                              className={`py-1 px-1 ${
                                 isActiveCell
                                   ? 'bg-emerald-600 text-white font-black'
                                   : isBetCol
@@ -663,10 +686,10 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                                 <span className="text-slate-400">—</span>
                               ) : val === 3 ? (
                                 <strong className={isActiveCell ? 'text-white' : 'text-emerald-700'}>
-                                  3x
+                                  {formatXAmount(b, val)}
                                 </strong>
                               ) : (
-                                formatMult(val)
+                                formatXAmount(b, val)
                               )}
                             </td>
                           );
