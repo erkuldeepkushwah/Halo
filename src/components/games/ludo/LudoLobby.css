@@ -1,0 +1,176 @@
+.ninja-lobby {
+  width: min(100%, 460px);
+  height: 100dvh;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(#0d1646,#0a1030);
+  color: #dce6ff;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow: hidden;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.ninja-lobby :is(header,nav,footer,button,time,strong,h3) {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+}
+.ninja-lobby button { justify-content: center; cursor: pointer; white-space: nowrap; }
+.ninja-lobby button:active:not(:disabled) { transform: scale(.97); }
+.ninja-lobby svg { width: 3cqw; height: 3cqw; }
+.ninja-lobby header {
+  flex: none;
+  height: 12.5cqw;
+  padding: 0 2.5cqw;
+  background: #0a1131;
+  gap: 2cqw;
+  font-size: 2.95cqw;
+  font-weight: 800;
+}
+.ninja-lobby header button:first-child { width: 7.5cqw; }
+.ninja-lobby header button:first-child svg { width: 5.6cqw; height: 5.6cqw; }
+.ninja-lobby .ninja-help, .ninja-lobby nav button:first-child {
+  width: 7.7cqw;
+  height: 7.7cqw;
+  border-radius: 50%;
+  color: #ffdc61;
+  border: 1px solid #897133;
+  background: #201d2b;
+}
+.ninja-lobby .ninja-help svg, .ninja-lobby nav svg { width: 3.8cqw; height: 3.8cqw; }
+/* Only the brand and invite artwork are sampled from the supplied 737px layout. */
+.ninja-brand, .ninja-invite {
+  background: url('/assets/ludo/lobby.jpg') no-repeat;
+  background-size: 100cqw auto;
+}
+.ninja-brand {
+  width: 28.5cqw;
+  height: 10.7cqw;
+  margin-right: auto;
+  background-position: -12cqw -.55cqw;
+  border-radius: 1cqw;
+}
+.ninja-wallet, .ninja-entry {
+  border: 1px solid #ffe5a3;
+  background: linear-gradient(#ffcf77,#db9134);
+  border-radius: 9cqw;
+  color: #481b06;
+  font-weight: 800;
+}
+.ninja-wallet { height: 7.2cqw; min-width: 24.7cqw; padding: 0 2cqw; }
+.ninja-lobby nav {
+  flex: none;
+  height: 12.6cqw;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 2.5cqw;
+  gap: 2cqw;
+  border-block: 1px solid #1a2854;
+}
+.ninja-lobby nav button {
+  flex: none;
+  height: 7.2cqw;
+  padding: 0 3.3cqw;
+  font-size: 2.95cqw;
+  border-radius: 2cqw;
+  border: 1px solid #2a3974;
+  background: #16215a;
+  color: #adbbe6;
+}
+.ninja-lobby nav button:first-child { padding: 0; background: #17286a; border-color: #304284; }
+.ninja-lobby nav button[aria-pressed=true] {
+  background: #1b2b6b;
+  color: white;
+  border-color: white;
+  box-shadow: 0 0 2cqw #ffffff38;
+}
+.ninja-list {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 0 2.55cqw 5cqw;
+  font-size: 2.75cqw;
+}
+.ninja-invite, .ninja-list article {
+  width: 100%;
+  border-radius: 3.8cqw;
+  margin-top: 2.85cqw;
+  overflow: hidden;
+}
+.ninja-invite {
+  height: 20cqw;
+  background-position: -2.55cqw -28cqw;
+  box-shadow: 0 1cqw 5cqw #7452ff44;
+}
+.ninja-list article {
+  background: linear-gradient(#2043a4,#12235e);
+  border: 1px solid #3554ac;
+  box-shadow: 0 1.4cqw 3cqw #0005;
+}
+.ninja-list h3 {
+  width: fit-content;
+  margin: auto;
+  justify-content: center;
+  min-width: 25.2cqw;
+  height: 6cqw;
+  border-radius: 0 0 3cqw 3cqw;
+  background: linear-gradient(115deg,#96e1ff,#35bbff);
+  color: #082e50;
+  font-weight: 800;
+}
+.ninja-list h3[data-tone=emerald] { background: #42e2ae; }
+.ninja-list h3[data-tone=amber] { background: #ffce67; }
+.ninja-row {
+  display: grid;
+  grid-template-columns: 21cqw 1fr 21cqw;
+  padding: 0 3.55cqw 1cqw;
+  height: 18.8cqw;
+}
+.ninja-row > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5cqw;
+}
+.ninja-row > div:first-child { align-items: start; }
+.ninja-row strong, .ninja-entry {
+  width: 100%;
+  height: 8.6cqw;
+  justify-content: center;
+  font-size: 3.55cqw;
+  box-shadow: 0 .6cqw 0 #713615;
+}
+.ninja-row strong {
+  color: white;
+  background: #0e1a4c;
+  font-size: 4cqw;
+  border-radius: 9cqw;
+  box-shadow: none;
+}
+.ninja-row time {
+  background: #101c50;
+  border-radius: 9cqw;
+  padding: 1.55cqw 2.5cqw;
+  font-size: 2.55cqw;
+  color: #ff7397;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.ninja-row small { color: #badfff; font-size: 2.4cqw; }
+.ninja-list footer, .ninja-payouts {
+  background: #101c4f;
+  padding: 0 3.55cqw;
+  height: 6.8cqw;
+  color: #b9c8ed;
+  border-top: 1px solid #263977;
+  font-size: 2.6cqw;
+}
+.ninja-list footer svg { color: #8fdafa; }
+.ninja-payouts { height: auto; padding-block: 2cqw; }
+.ninja-payouts div { display: flex; justify-content: space-between; margin-top: 1cqw; }
+.ninja-entry:disabled { opacity: .5; cursor: default; }
+.ninja-list [data-joined=true] { border-color: #40e3af; }
+.ninja-list [data-joined=true] time { color: #70ffce; }
+.ninja-list [data-joined=true] .ninja-entry { opacity: 1; background: #40e3af; color: #03392a; }
