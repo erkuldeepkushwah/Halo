@@ -1419,20 +1419,25 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             <span className="w-4 h-[2px] rounded-full bg-slate-100" />
           </button>
 
-          {/* Center Tiger King Banner */}
+          {/* Center GET ₹10000 (Tiger King) Emblem */}
           <button
             type="button"
             onClick={() => {
               soundFX.playClick();
-              setSubModal('tiger_king');
+              onOpenLobbyModal('tiger_king');
             }}
-            aria-label="Tiger King Get 10000"
-            className="px-3.5 py-1 rounded-xl bg-gradient-to-b from-[#4c2824]/95 to-[#281113]/95 border border-amber-300/65 shadow-[0_4px_12px_rgba(0,0,0,0.65)] text-center active:scale-95 transition cursor-pointer"
+            aria-label="GET 10000 Tiger King"
+            className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
           >
-            <div className="text-[11px] font-black text-amber-200 leading-tight">Tiger King</div>
-            <div className="text-[9.5px] font-extrabold text-[#ffe45e] leading-tight tabular-nums">
-              Get ₹10,000
-            </div>
+            <img
+              src="/assets/sprites/events/more_tiger.jpg"
+              alt="GET ₹10000"
+              referrerPolicy="no-referrer"
+              className="w-8 h-8 rounded-full object-cover object-top border border-amber-300/80 shadow-[0_3px_10px_rgba(0,0,0,0.65)]"
+            />
+            <span className="text-[8.5px] font-black text-[#ffe45e] -mt-0.5 drop-shadow-[0_1px_2px_#000] whitespace-nowrap tracking-tight">
+              GET ₹10000
+            </span>
           </button>
 
           {/* Right Bonus Pot & Add Cash */}
@@ -1469,9 +1474,12 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               aria-label="Add Cash"
               className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-full bg-gradient-to-b from-[#ffe26a] via-[#f59e0b] to-[#b45309] border border-amber-100 flex items-center justify-center shadow">
-                <span className="text-[14px] font-black text-[#4a1800]">₹</span>
-              </div>
+              <img
+                src="/assets/sprites/dvt/add_cash_coin.png"
+                alt="Add Cash"
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 rounded-full object-cover shadow"
+              />
               <span className="notif-ring absolute -top-0.5 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
               <span className="text-[8.5px] font-extrabold text-amber-200 -mt-0.5 drop-shadow whitespace-nowrap">
                 Add Cash

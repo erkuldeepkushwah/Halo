@@ -1,6 +1,5 @@
 import React from 'react';
-import { Lock } from 'lucide-react';
-import { CATEGORY_META, DISABLED_GAME_IDS, GAMES_BY_CATEGORY } from '../data/lobbyData';
+import { CATEGORY_META, GAMES_BY_CATEGORY } from '../data/lobbyData';
 import { GameItem, LobbyCategory } from '../types/app';
 import { soundFX } from '../utils/sound';
 
@@ -61,11 +60,7 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
   const meta = CATEGORY_META[category];
 
   const handleClick = (game: GameItem) => {
-    if (DISABLED_GAME_IDS.has(game.id)) {
-      soundFX.playLoss();
-    } else {
-      soundFX.playClick();
-    }
+    soundFX.playClick();
     onSelectGame(game);
   };
 
@@ -111,118 +106,64 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
       {/* LOTTERY 2-Column Centered Circular Grid */}
       {category === 'lottery' && (
         <div className="grid grid-cols-2 gap-5 sm:gap-8 w-full max-w-[290px] sm:max-w-[340px] md:max-w-[400px] mx-auto my-auto">
-          {games.map((game) => {
-            const isDisabled = DISABLED_GAME_IDS.has(game.id);
-            return (
-              <button
-                key={game.id}
-                type="button"
-                aria-disabled={isDisabled}
-                onClick={() => handleClick(game)}
-                className={`group relative flex flex-col items-center justify-start p-1.5 rounded-2xl transition-transform focus-visible:outline-2 focus-visible:outline-amber-300 ${
-                  isDisabled
-                    ? 'cursor-not-allowed active:scale-97'
-                    : 'cursor-pointer active:scale-94 hover:scale-[1.03]'
-                }`}
-              >
-                <div
-                  className={`relative w-[104px] h-[104px] sm:w-[118px] sm:h-[118px] md:w-[128px] md:h-[128px] aspect-square shrink-0 rounded-full p-[3.5px] shadow-[0_8px_18px_rgba(0,0,0,0.45)] ${
-                    isDisabled
-                      ? 'bg-gradient-to-b from-slate-300/70 via-slate-500/70 to-slate-800/80'
-                      : 'bg-gradient-to-b from-[#fff2a6] via-[#e29f2c] to-[#8a4d09]'
-                  }`}
-                >
-                  {game.badge && !isDisabled && <FlagBadge type={game.badge} />}
-                  <div className="w-full h-full rounded-full overflow-hidden bg-[#12261e] flex items-center justify-center relative">
-                    <img
-                      src={game.sprite}
-                      alt={game.title}
-                      referrerPolicy="no-referrer"
-                      className={`w-full h-full object-cover object-center scale-[1.01] block ${
-                        isDisabled ? 'grayscale-[60%] opacity-65' : ''
-                      }`}
-                    />
-                    {isDisabled && (
-                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                        <span className="w-8 h-8 rounded-full bg-black/75 border border-white/35 flex items-center justify-center text-white/90 shadow-md">
-                          <Lock className="w-4 h-4" />
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[22%] rounded-b-full bg-gradient-to-t from-black/45 to-transparent" />
+          {games.map((game) => (
+            <button
+              key={game.id}
+              type="button"
+              onClick={() => handleClick(game)}
+              className="group relative flex flex-col items-center justify-start p-1.5 rounded-2xl transition-transform cursor-pointer active:scale-94 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-amber-300"
+            >
+              <div className="relative w-[104px] h-[104px] sm:w-[118px] sm:h-[118px] md:w-[128px] md:h-[128px] aspect-square shrink-0 rounded-full p-[3.5px] bg-gradient-to-b from-[#fff2a6] via-[#e29f2c] to-[#8a4d09] shadow-[0_8px_18px_rgba(0,0,0,0.45)]">
+                {game.badge && <FlagBadge type={game.badge} />}
+                <div className="w-full h-full rounded-full overflow-hidden bg-[#12261e] flex items-center justify-center">
+                  <img
+                    src={game.sprite}
+                    alt={game.title}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover object-center scale-[1.01] block"
+                  />
                 </div>
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[22%] rounded-b-full bg-gradient-to-t from-black/45 to-transparent" />
+              </div>
 
-                <span
-                  className={`game-label-stroke mt-2 text-[14px] sm:text-[15.5px] leading-[1.15] text-center w-full max-w-[132px] min-h-[32px] flex items-start justify-center ${
-                    isDisabled ? 'opacity-75' : ''
-                  }`}
-                >
-                  {game.title}
-                </span>
-              </button>
-            );
-          })}
+              <span className="game-label-stroke mt-2 text-[14px] sm:text-[15.5px] leading-[1.15] text-center w-full max-w-[132px] min-h-[32px] flex items-start justify-center">
+                {game.title}
+              </span>
+            </button>
+          ))}
         </div>
       )}
 
       {/* MULTIPAYER / COMPETITION / SLOTS Circular Medallion Grid */}
       {category !== 'ludo' && category !== 'lottery' && (
         <div className={`grid ${multiGridClass} gap-x-2.5 gap-y-3 sm:gap-x-4 sm:gap-y-4 w-full mx-auto my-auto`}>
-          {games.map((game) => {
-            const isDisabled = DISABLED_GAME_IDS.has(game.id);
-            return (
-              <button
-                key={game.id}
-                type="button"
-                aria-disabled={isDisabled}
-                onClick={() => handleClick(game)}
-                className={`group relative flex flex-col items-center justify-start p-1 sm:p-1.5 rounded-2xl transition-transform focus-visible:outline-2 focus-visible:outline-amber-300 ${
-                  isDisabled
-                    ? 'cursor-not-allowed active:scale-97'
-                    : 'cursor-pointer active:scale-94 hover:scale-[1.04]'
-                }`}
-              >
-                {/* Gold circular medallion frame with anchored HOT/NEW badge */}
-                <div
-                  className={`relative w-[88px] h-[88px] sm:w-[100px] sm:h-[100px] md:w-[112px] md:h-[112px] aspect-square shrink-0 rounded-full p-[3px] shadow-[0_7px_16px_rgba(0,0,0,0.45)] ${
-                    isDisabled
-                      ? 'bg-gradient-to-b from-slate-300/70 via-slate-500/70 to-slate-800/80'
-                      : 'bg-gradient-to-b from-[#fff1a8] via-[#df9c2c] to-[#8d4f0a]'
-                  }`}
-                >
-                  {game.badge && !isDisabled && <FlagBadge type={game.badge} />}
-                  <div className="w-full h-full rounded-full overflow-hidden bg-[#1a1025] flex items-center justify-center relative">
-                    <img
-                      src={game.sprite}
-                      alt={game.title}
-                      referrerPolicy="no-referrer"
-                      className={`w-full h-full object-cover object-center scale-[1.01] block ${
-                        isDisabled ? 'grayscale-[60%] opacity-65' : ''
-                      }`}
-                    />
-                    {isDisabled && (
-                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-black/75 border border-white/35 flex items-center justify-center text-white/90 shadow-md">
-                          <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[20%] rounded-b-full bg-gradient-to-t from-black/45 to-transparent" />
+          {games.map((game) => (
+            <button
+              key={game.id}
+              type="button"
+              onClick={() => handleClick(game)}
+              className="group relative flex flex-col items-center justify-start p-1 sm:p-1.5 rounded-2xl transition-transform cursor-pointer active:scale-94 hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-amber-300"
+            >
+              {/* Gold circular medallion frame with anchored HOT/NEW badge */}
+              <div className="relative w-[88px] h-[88px] sm:w-[100px] sm:h-[100px] md:w-[112px] md:h-[112px] aspect-square shrink-0 rounded-full p-[3px] bg-gradient-to-b from-[#fff1a8] via-[#df9c2c] to-[#8d4f0a] shadow-[0_7px_16px_rgba(0,0,0,0.45)]">
+                {game.badge && <FlagBadge type={game.badge} />}
+                <div className="w-full h-full rounded-full overflow-hidden bg-[#1a1025] flex items-center justify-center">
+                  <img
+                    src={game.sprite}
+                    alt={game.title}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover object-center scale-[1.01] block"
+                  />
                 </div>
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[20%] rounded-b-full bg-gradient-to-t from-black/45 to-transparent" />
+              </div>
 
-                {/* Crisp title cleanly below the medallion so artwork is never obscured */}
-                <span
-                  className={`game-label-stroke mt-1.5 text-[12.5px] sm:text-[14px] leading-[1.15] text-center px-0.5 w-full max-w-[110px] sm:max-w-[122px] min-h-[30px] flex items-start justify-center ${
-                    isDisabled ? 'opacity-75' : ''
-                  }`}
-                >
-                  {game.title}
-                </span>
-              </button>
-            );
-          })}
+              {/* Crisp title cleanly below the medallion so artwork is never obscured */}
+              <span className="game-label-stroke mt-1.5 text-[12.5px] sm:text-[14px] leading-[1.15] text-center px-0.5 w-full max-w-[110px] sm:max-w-[122px] min-h-[30px] flex items-start justify-center">
+                {game.title}
+              </span>
+            </button>
+          ))}
         </div>
       )}
     </main>

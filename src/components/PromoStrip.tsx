@@ -84,36 +84,30 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
             }}
             className="relative flex flex-col items-center justify-start group cursor-pointer active:scale-92 transition-transform focus-visible:outline-2 focus-visible:outline-amber-300 rounded-xl py-0.5 px-0.5 min-w-0"
           >
-            <div
-              className={`relative w-[46px] h-[46px] sm:w-[54px] sm:h-[54px] md:w-[58px] md:h-[58px] aspect-square shrink-0 rounded-full p-[2px] bg-gradient-to-b from-[#0b4731]/75 to-[#06291c]/90 border shadow-[0_4px_8px_rgba(0,0,0,0.4)] flex items-center justify-center overflow-visible ${
-                item.id === 'more' && moreOpen
-                  ? 'border-amber-300 ring-2 ring-amber-300/60'
-                  : 'border-emerald-300/25'
-              }`}
-            >
-              <div className="w-full h-full rounded-full overflow-hidden">
-                <img
-                  src={item.sprite}
-                  alt={item.label}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full rounded-full object-cover object-center group-hover:scale-105 transition-transform block"
-                />
-              </div>
+            <div className="relative w-[48px] h-[48px] sm:w-[54px] sm:h-[54px] md:w-[58px] md:h-[58px] aspect-square shrink-0 rounded-full flex items-center justify-center">
+              <img
+                src={item.sprite}
+                alt={item.label}
+                referrerPolicy="no-referrer"
+                className={`w-full h-full rounded-full object-cover object-center shadow-[0_4px_8px_rgba(0,0,0,0.4)] group-hover:scale-105 transition-transform block ${
+                  item.id === 'more' && moreOpen ? 'ring-2 ring-amber-300' : ''
+                }`}
+              />
 
-              {/* Bottom-centered orange ₹0.25 badge on Bonus Pot so it never collides with adjacent icons */}
+              {/* Top-right orange ₹0.25 badge on Bonus Pot */}
               {item.badgeText && (
-                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 z-10 px-1.5 py-[1px] rounded-full bg-gradient-to-b from-[#ff9824] to-[#d95300] border border-amber-200/90 text-[8.5px] sm:text-[9.5px] font-black text-white shadow-[0_2px_4px_rgba(0,0,0,0.55)] tabular-nums leading-none whitespace-nowrap">
+                <span className="absolute -top-1 -right-1.5 z-10 px-1.5 py-[1px] rounded-full bg-gradient-to-b from-[#ff9824] to-[#d95300] border border-amber-200/90 text-[8.5px] sm:text-[9.5px] font-black text-white shadow-[0_2px_4px_rgba(0,0,0,0.55)] tabular-nums leading-none whitespace-nowrap">
                   {item.badgeText}
                 </span>
               )}
 
-              {/* Pulsing red notification dot anchored cleanly on top-right edge */}
+              {/* Pulsing red notification dot anchored on top-right edge */}
               {item.redDot && (
                 <span className="notif-ring absolute top-0 right-0 z-10 w-2.5 h-2.5 rounded-full bg-red-500 border border-white/95 shadow" />
               )}
             </div>
 
-            <span className="promo-label-shadow mt-1.5 text-[9.5px] sm:text-[10.5px] font-extrabold text-white leading-[1.15] text-center tracking-tight w-full break-words">
+            <span className="promo-label-shadow mt-1 text-[9.5px] sm:text-[10.5px] font-extrabold text-white leading-[1.15] text-center tracking-tight w-full break-words">
               {item.label}
             </span>
           </button>
@@ -134,14 +128,12 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
                 onClick={() => openFromDrawer('tiger_king')}
                 className="flex flex-col items-center w-full active:scale-90 transition cursor-pointer"
               >
-                <div className="w-[44px] h-[44px] aspect-square shrink-0 rounded-full p-[2px] bg-amber-300/35 border border-amber-300/65 shadow overflow-hidden">
-                  <img
-                    src="/assets/sprites/events/more_tiger.jpg"
-                    alt="GET ₹10000"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full rounded-full object-cover object-center block"
-                  />
-                </div>
+                <img
+                  src="/assets/sprites/events/more_tiger.jpg"
+                  alt="GET ₹10000"
+                  referrerPolicy="no-referrer"
+                  className="w-[46px] h-[46px] aspect-square shrink-0 rounded-full object-cover object-top border border-amber-300/75 shadow block"
+                />
                 <span className="promo-label-shadow mt-1 text-[8.5px] sm:text-[9px] font-black text-[#ffe466] leading-tight text-center whitespace-nowrap">
                   GET ₹10000
                 </span>
@@ -153,14 +145,12 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
                 onClick={() => openFromDrawer('lucky_spin')}
                 className="flex flex-col items-center w-full active:scale-90 transition cursor-pointer"
               >
-                <div className="w-[44px] h-[44px] aspect-square shrink-0 rounded-full p-[2px] bg-purple-300/35 border border-purple-300/70 shadow overflow-hidden">
-                  <img
-                    src="/assets/sprites/events/more_spin.jpg"
-                    alt="Lucky Spin"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full rounded-full object-cover object-center block"
-                  />
-                </div>
+                <img
+                  src="/assets/sprites/events/more_spin.jpg"
+                  alt="Lucky Spin"
+                  referrerPolicy="no-referrer"
+                  className="w-[46px] h-[46px] aspect-square shrink-0 rounded-full object-cover object-top border border-purple-300/75 shadow block"
+                />
                 <span className="promo-label-shadow mt-1 text-[9px] font-extrabold text-white leading-tight text-center whitespace-nowrap">
                   Lucky Spin
                 </span>
