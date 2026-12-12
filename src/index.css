@@ -64,25 +64,44 @@
   color: transparent;
 }
 
-/* Exact Cocos2d lobby game name style: chunky cream-gold gradient + thick burnt-brown outline */
-.lobby-game-title-font {
-  font-family: 'Fredoka', 'Lilita One', sans-serif;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+/* Game labels scale with their artwork, including the smaller phone grid. */
+.lobby-game-name {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  bottom: -4%;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+  font-family: 'Montserrat', 'Fredoka', sans-serif;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  filter: drop-shadow(0 1.5px 0 #652304) drop-shadow(0 1px 1px #39140388);
 }
 
-.lobby-game-title-stroke {
-  color: #842e00;
-  -webkit-text-stroke: 5.5px #842e00;
-  paint-order: stroke fill;
-  text-shadow: 0 2px 3px rgba(38, 10, 0, 0.72);
+/* The original Ludo sprites include captions, with Stay tuned in the middle. */
+.lobby-ludo-card { --caption-color: #087e30; }
+.lobby-ludo-card[data-mode="ludo-4p"] { --caption-color: #7441c6; }
+.lobby-ludo-card[data-mode="ludo-2v2"] { --caption-color: #0789cd; }
+.lobby-ludo-card[data-mode="ludo-stay"] { --caption-color: #866d16; }
+
+.lobby-mode-caption {
+  position: absolute;
+  inset: auto 7% 3% 7%;
+  height: 21%;
+  background: radial-gradient(ellipse at top, var(--caption-color), #082919 150%);
+  border-radius: 999px;
+  box-shadow: 0 1px 3px #28120077;
+  pointer-events: none;
 }
 
-.lobby-game-title-fill {
-  background: linear-gradient(180deg, #ffffff 0%, #fff8d6 45%, #ffd24d 82%, #f5a618 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.lobby-ludo-card[data-mode="ludo-stay"] .lobby-mode-caption { bottom: 34%; }
+.lobby-mode-caption .lobby-game-name {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
 }
 
 .game-label-stroke {

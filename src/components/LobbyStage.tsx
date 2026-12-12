@@ -33,45 +33,50 @@ function getTitleLines(title: string): string[] {
   return [words.slice(0, -1).join(' '), words[words.length - 1]];
 }
 
-const LobbyGameTitle: React.FC<{ title: string; large?: boolean }> = ({ title, large = false }) => {
-  const lines = getTitleLines(title);
-  const isSingleLine = lines.length === 1;
-  const isAllCaps = title === title.toUpperCase() && title.length <= 7;
+// Widths in the 180-unit medallion coordinate system keep the lettering
+// consistent across icon sizes and while the web font is loading.
+const titleWidths: Record<string, number> = {
+  Zoo: 62, Roulette: 137, 'Andar &': 142, Bahar: 103, Car: 61,
+  Cricket: 111, Battle: 99, Dragon: 120, 'VS tiger': 137,
+  'Red VS': 118, Blacke: 108, CRASH: 115, Teenpatti: 151,
+  '2 Players': 132, '4 Players': 132, '2 VS 2': 96, 'Stay tuned': 148,
+};
 
+const LobbyGameTitle: React.FC<{ title: string; card?: boolean }> = ({ title, card }) => {
+  const lines = card ? [title] : getTitleLines(title);
+  const gradient = React.useId().replace(/:/g, '');
   return (
-    <div
-      className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 flex flex-col items-center justify-center w-[124%] ${
-        isSingleLine
-          ? large
-            ? '-bottom-[3px] sm:-bottom-[4px]'
-            : '-bottom-[2px] sm:-bottom-[3px]'
-          : large
-          ? '-bottom-[12px] sm:-bottom-[14px]'
-          : '-bottom-[11px] sm:-bottom-[13px]'
-      }`}
+    <svg
+      aria-hidden="true"
+      className="lobby-game-name"
+      viewBox={lines.length === 1 ? '0 0 180 39' : '0 0 180 72'}
     >
+      <defs>
+        <linearGradient id={gradient} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="15%" stopColor="#fffde0" />
+          <stop offset="55%" stopColor="#fff5af" />
+          <stop offset="85%" stopColor="#ffd354" />
+          <stop offset="100%" stopColor="#ffac23" />
+        </linearGradient>
+      </defs>
       {lines.map((line, i) => (
-        <span
-          key={`${line}-${i}`}
-          className={`relative inline-block lobby-game-title-font whitespace-nowrap leading-[0.94] ${
-            i > 0 ? '-mt-[1px]' : ''
-          } ${
-            large
-              ? isAllCaps
-                ? 'text-[20px] sm:text-[23px]'
-                : 'text-[17.5px] sm:text-[20px]'
-              : isAllCaps
-              ? 'text-[18.5px] sm:text-[21px] md:text-[22px]'
-              : 'text-[16px] sm:text-[18px] md:text-[19px]'
-          }`}
+        <text
+          key={i}
+          x="90"
+          y={30 + i * 33}
+          textAnchor="middle"
+          textLength={titleWidths[line] ?? Math.min(150, line.length * 19)}
+          lengthAdjust="spacingAndGlyphs"
+          fill={`url(#${gradient})`}
+          stroke="#863004"
+          strokeWidth="8"
+          strokeLinejoin="round"
+          paintOrder="stroke fill"
         >
-          <span aria-hidden="true" className="lobby-game-title-stroke select-none">
-            {line}
-          </span>
-          <span className="absolute inset-0 lobby-game-title-fill">{line}</span>
-        </span>
+          {line}
+        </text>
       ))}
-    </div>
+    </svg>
   );
 };
 
@@ -165,7 +170,8 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
               key={game.id}
               type="button"
               onClick={() => handleClick(game)}
-              className="group relative w-full aspect-[412/335] rounded-[18px] p-0.5 flex items-center justify-center overflow-hidden shadow-[0_8px_18px_rgba(0,0,0,0.38)] active:scale-95 hover:scale-[1.02] transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+              data-mode={game.id}
+              className="lobby-ludo-card group relative w-full aspect-[412/335] rounded-[18px] p-0.5 flex items-center justify-center overflow-hidden shadow-[0_8px_18px_rgba(0,0,0,0.38)] active:scale-95 hover:scale-[1.02] transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
             >
               <img
                 src={game.sprite}
@@ -173,6 +179,9 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain object-center rounded-[16px] block"
               />
+              <div className="lobby-mode-caption">
+                <LobbyGameTitle title={game.title} card />
+              </div>
             </button>
           ))}
         </div>
@@ -196,11 +205,11 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
                     src={game.sprite}
                     alt={game.title}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-top origin-top scale-[1.22] block"
+                    className="w-full h-full object-cover object-top origin-top scale-[1.28] block"
                   />
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-t from-[#3a1504]/85 via-[#2a0f03]/35 to-transparent" />
                 </div>
-                <LobbyGameTitle title={game.title} large />
+                <LobbyGameTitle title={game.title} />
               </div>
             </button>
           ))}
@@ -221,14 +230,14 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
               className="group relative flex flex-col items-center justify-start pt-1 pb-3.5 rounded-2xl transition-transform cursor-pointer active:scale-94 hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-amber-300"
             >
               {/* Gold circular medallion frame with anchored HOT/NEW badge + overlapping arcade title */}
-              <div className="relative w-[96px] h-[96px] sm:w-[108px] sm:h-[108px] md:w-[116px] md:h-[116px] aspect-square shrink-0 rounded-full p-[3.5px] bg-gradient-to-b from-[#fff1a8] via-[#df9c2c] to-[#8d4f0a] shadow-[0_7px_16px_rgba(0,0,0,0.45)]">
+              <div className="relative w-full max-w-[96px] sm:max-w-none sm:w-[108px] sm:h-[108px] md:w-[116px] md:h-[116px] aspect-square shrink-0 rounded-full p-[3.5px] bg-gradient-to-b from-[#fff1a8] via-[#df9c2c] to-[#8d4f0a] shadow-[0_7px_16px_rgba(0,0,0,0.45)]">
                 {game.badge && <FlagBadge type={game.badge} />}
                 <div className="relative w-full h-full rounded-full overflow-hidden bg-[#1a1025] flex items-center justify-center">
                   <img
                     src={game.sprite}
                     alt={game.title}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-top origin-top scale-[1.22] block"
+                    className="w-full h-full object-cover object-top origin-top scale-[1.28] block"
                   />
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-t from-[#3a1504]/85 via-[#2a0f03]/35 to-transparent" />
                 </div>
