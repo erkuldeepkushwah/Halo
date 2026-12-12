@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { HelpCircle, Menu, Share2, X } from 'lucide-react';
 import { PlayerState, TigerKingEntry } from '../../types/app';
 import { soundFX } from '../../utils/sound';
@@ -247,6 +247,18 @@ function tigerKingBonusForRank(rank: number): string {
   return '₹ 30';
 }
 
+function ranking5000BonusForRank(rank: number): string {
+  if (rank === 1) return '₹ 5,000';
+  if (rank === 2) return '₹ 3,000';
+  if (rank === 3) return '₹ 1,000';
+  return '₹ 30';
+}
+
+function parseRupeeNum(val: string): number {
+  const n = Number(val.replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) ? n : 0;
+}
+
 function rankSquareColor(rank: number): string {
   if (rank === 1) return 'bg-[#db3b5d]';
   if (rank === 2) return 'bg-[#f49c00]';
@@ -276,13 +288,14 @@ export const EventRankingModal: React.FC<{
   playerTotalBet: number;
   tigerKingEntries?: TigerKingEntry[];
   onClose: () => void;
-}> = ({ variant, player, playerTotalBet, onClose }) => {
+}> = ({ variant, player, playerTotalBet, tigerKingEntries, onClose }) => {
   const isTigerKing = variant === 'tiger_king';
   const [secondsLeft, setSecondsLeft] = useState(
     isTigerKing ? 3 * 3600 + 2 * 60 + 17 : 4 * 3600 + 10 * 60 + 28
   );
   const [showRules, setShowRules] = useState(false);
   const [showPrevWinners, setShowPrevWinners] = useState(false);
+  const selfRowRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const iv = setInterval(() => {
@@ -291,49 +304,110 @@ export const EventRankingModal: React.FC<{
     return () => clearInterval(iv);
   }, []);
 
-  const roundedBet = Math.round(playerTotalBet);
+  // Compute player's best score from total winning (persisted + live session + tx history) & total bet
+  const liveSelfWon = tigerKingEntries?.find((e) => e.isSelf)?.totalWon ?? 0;
+  const txTotalWon = (player.transactions || [])
+    .filter((t) => t.type === 'win' && t.amount > 0)
+    .reduce((sum, t) => sum + t.amount, 0);
+  const playerTotalWinning = Math.max(
+    player.totalWinningAmount ?? 0,
+    liveSelfWon,
+    txTotalWon
+  );
+  const selfScore = Math.round(Math.max(playerTotalWinning, playerTotalBet));
   const selfDisplayName = `Player_${(player.playerId || '4406874').replace(/\D/g, '').slice(0, 7) || '4406874'}`;
 
-  // Merge live player into Tiger King Top 10 if their total bet beats #10
-  const tigerKingRows: RankingEntry[] = (() => {
-    const combined: Array<RankingEntry & { betNum: number }> = [...TIGER_KING_LIST];
-    if (roundedBet >= combined[combined.length - 1].betNum) {
+  // Build dynamic Top 10 list (merges live room winners & player whenever their winning/bet beats #10)
+  const buildRankedTop10 = (): RankingEntry[] => {
+    type ScoredRow = RankingEntry & { scoreNum: number };
+    const basePool: ScoredRow[] = isTigerKing
+      ? TIGER_KING_LIST.map((r) => ({ ...r, scoreNum: r.betNum }))
+      : RANKING_5000_LIST.map((r) => ({ ...r, scoreNum: parseRupeeNum(r.totalBet) }));
+
+    const combined: ScoredRow[] = [...basePool];
+
+    // Also merge live Dragon vs Tiger room players if their session winning climbs into Top 10
+    if (isTigerKing && tigerKingEntries && tigerKingEntries.length > 0) {
+      const existingNames = new Set(combined.map((r) => r.name.toLowerCase()));
+      for (const entry of tigerKingEntries) {
+        if (entry.isSelf) continue;
+        const won = Math.round(entry.totalWon || 0);
+        if (won > 0 && !existingNames.has(entry.name.toLowerCase())) {
+          existingNames.add(entry.name.toLowerCase());
+          combined.push({
+            rank: 0,
+            name: entry.name,
+            scoreNum: won,
+            totalBet: `₹${won.toLocaleString('en-IN')}`,
+            bonus: '₹ 30',
+            vip: entry.vip,
+            avatar: entry.avatar,
+            ringClass: entry.ringClass,
+            badgeBg: entry.badgeBg,
+            crown: entry.vip >= 5,
+          });
+        }
+      }
+    }
+
+    // Add current player into candidate pool if score > 0
+    if (selfScore > 0) {
       combined.push({
         rank: 0,
         name: selfDisplayName,
-        betNum: roundedBet,
-        totalBet: `₹${roundedBet.toLocaleString('en-IN')}`,
+        scoreNum: selfScore,
+        totalBet: `₹${selfScore.toLocaleString('en-IN')}`,
         bonus: '₹ 30',
         vip: player.vipLevel,
         avatar: '/assets/sprites/avatar.png',
-        ringClass: 'from-slate-100 via-slate-300 to-slate-500',
-        badgeBg: 'bg-slate-600',
+        ringClass:
+          player.vipLevel >= 5
+            ? 'from-yellow-200 via-amber-400 to-orange-600'
+            : 'from-amber-100 via-yellow-300 to-amber-500',
+        badgeBg: player.vipLevel >= 5 ? 'bg-orange-600' : 'bg-amber-600',
         isSelf: true,
       });
     }
+
     return combined
-      .sort((a, b) => b.betNum - a.betNum)
+      .sort((a, b) => b.scoreNum - a.scoreNum || (b.isSelf ? 1 : 0) - (a.isSelf ? 1 : 0))
       .slice(0, 10)
       .map((row, idx) => {
         const rank = idx + 1;
         return {
           ...row,
           rank,
-          bonus: tigerKingBonusForRank(rank),
+          crown: row.crown || (row.isSelf && rank <= 3),
+          bonus: isTigerKing ? tigerKingBonusForRank(rank) : ranking5000BonusForRank(rank),
         };
       });
-  })();
+  };
 
-  const selfInTop10 = tigerKingRows.find((r) => r.isSelf);
-  const list: RankingEntry[] = isTigerKing ? tigerKingRows : RANKING_5000_LIST;
+  const list: RankingEntry[] = buildRankedTop10();
+  const selfInTop10 = list.find((r) => r.isSelf);
   const topPrize = isTigerKing ? '₹ 10,000' : '₹5000';
-  const selfRankLabel = isTigerKing
-    ? selfInTop10
-      ? String(selfInTop10.rank)
-      : '20+'
-    : roundedBet >= 1890
-    ? '10'
+  const tenthThreshold = isTigerKing ? 5410 : 1890;
+
+  const selfRankLabel = selfInTop10
+    ? String(selfInTop10.rank)
+    : selfScore >= 1000
+    ? String(
+        Math.max(
+          11,
+          Math.min(
+            20,
+            20 - Math.floor(((selfScore - 1000) / Math.max(1, tenthThreshold - 1000)) * 9)
+          )
+        )
+      )
     : '20+';
+
+  // Auto-scroll player's ranked row into view when they make the Top 10
+  useEffect(() => {
+    if (selfInTop10 && selfRowRef.current) {
+      selfRowRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [selfInTop10?.rank]);
 
   return (
     <div
@@ -489,9 +563,10 @@ export const EventRankingModal: React.FC<{
             {list.map((row, index) => (
               <div
                 key={`${row.name}-${index}`}
+                ref={row.isSelf ? selfRowRef : undefined}
                 className={`flex items-center overflow-hidden pr-3.5 h-[60px] border ${
                   row.isSelf
-                    ? 'bg-[#693a17] border-amber-300/90'
+                    ? 'bg-[#6e3914] border-amber-300/95 shadow-[inset_0_0_14px_rgba(255,215,64,0.22)]'
                     : 'bg-[#421608] border-[#5f2612]/70'
                 }`}
               >
@@ -535,12 +610,27 @@ export const EventRankingModal: React.FC<{
                   </span>
                 </div>
 
-                {/* Name + Total Bet */}
+                {/* Name + Total Bet / Winning */}
                 <div className="flex-1 min-w-0 leading-tight">
-                  <div className="text-[13px] font-semibold text-[#e3a082] truncate">
-                    {showPrevWinners ? `${row.name}_prev` : row.name}
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={`text-[13px] font-semibold truncate ${
+                        row.isSelf ? 'text-[#fff3c4]' : 'text-[#e3a082]'
+                      }`}
+                    >
+                      {showPrevWinners ? `${row.name}_prev` : row.name}
+                    </span>
+                    {row.isSelf && (
+                      <span className="shrink-0 px-1.5 py-[1px] rounded bg-amber-400 text-[#4a1800] text-[9px] font-black uppercase tracking-wide">
+                        YOU
+                      </span>
+                    )}
                   </div>
-                  <div className="text-[13px] font-bold text-[#d48e70] tabular-nums mt-0.5">
+                  <div
+                    className={`text-[13px] font-bold tabular-nums mt-0.5 ${
+                      row.isSelf ? 'text-[#ffe48f]' : 'text-[#d48e70]'
+                    }`}
+                  >
                     {row.totalBet}
                   </div>
                 </div>
@@ -553,10 +643,16 @@ export const EventRankingModal: React.FC<{
             ))}
           </div>
 
-          {/* Sticky Bottom Current Player Row (20+) */}
+          {/* Sticky Bottom Current Player Row (Shows Live Rank or 20+) */}
           <div className="mt-1 rounded-[4px] bg-gradient-to-r from-[#bd6346] via-[#cc6f50] to-[#bd6346] border-t border-[#eb9f81]/50 px-2.5 py-2 flex items-center gap-2 shadow-[0_4px_12px_rgba(0,0,0,0.45)]">
-            <div className="w-[38px] text-center text-[16px] font-black text-white shrink-0">
-              {selfRankLabel}
+            <div
+              className={`w-[38px] text-center text-[16px] font-black shrink-0 ${
+                selfInTop10
+                  ? 'rounded py-0.5 bg-[#ffe42e] text-[#4a1800] shadow'
+                  : 'text-white'
+              }`}
+            >
+              {selfInTop10 ? `#${selfInTop10.rank}` : selfRankLabel}
             </div>
 
             <div className="relative w-11 h-11 shrink-0 flex items-center justify-center">
@@ -578,13 +674,17 @@ export const EventRankingModal: React.FC<{
                 {selfDisplayName}
               </div>
               <div className="text-[13px] font-bold text-[#ffe8d6] tabular-nums mt-0.5">
-                ₹{roundedBet.toLocaleString('en-IN')}
+                ₹{selfScore.toLocaleString('en-IN')}
               </div>
             </div>
 
             <div className="text-right leading-tight shrink-0 pr-0.5">
               <div className="text-[12px] font-semibold text-[#ffe8d6]">
-                {roundedBet >= 1000 ? 'Bonus unlocked' : 'Bet ₹1000 can get'}
+                {selfInTop10
+                  ? `Rank #${selfInTop10.rank} Bonus`
+                  : selfScore >= 1000
+                  ? 'Bonus unlocked'
+                  : 'Bet ₹1000 can get'}
               </div>
               <div className="text-[17.5px] font-black text-[#ffe42e] tabular-nums">
                 {selfInTop10 ? selfInTop10.bonus : '₹30'}

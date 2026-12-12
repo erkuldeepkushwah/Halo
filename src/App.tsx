@@ -244,6 +244,10 @@ export default function App() {
         bonusPotAvailable: Number((prev.bonusPotAvailable + potIncrease).toFixed(2)),
         vipCashbackAvailable: nextCashback,
         luckySpinWagerTotal: Number((prev.luckySpinWagerTotal + wagered).toFixed(2)),
+        totalWinningAmount:
+          !isRefund && delta > 0
+            ? Number(((prev.totalWinningAmount || 0) + delta).toFixed(2))
+            : prev.totalWinningAmount || 0,
         gameHistory: nextGameHistory,
         transactions: addTx(prev, delta >= 0 ? 'win' : 'bet', label, delta),
       };

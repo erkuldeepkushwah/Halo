@@ -390,6 +390,7 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   totalMatches: 0,
   totalWins: 0,
   totalLosses: 0,
+  totalWinningAmount: 0,
   gameHistory: [],
   transactions: [
     {

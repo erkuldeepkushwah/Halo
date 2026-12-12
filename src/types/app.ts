@@ -126,6 +126,7 @@ export interface PlayerState {
   totalMatches: number;
   totalWins: number;
   totalLosses: number;
+  totalWinningAmount?: number;
   gameHistory: GamePlayRecord[];
   transactions: TransactionRecord[];
   mails: MailMessage[];

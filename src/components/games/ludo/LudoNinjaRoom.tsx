@@ -893,14 +893,6 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     return sharedDeck.slice(humanSeat.movesUsed, humanSeat.movesUsed + 9);
   }, [sharedDeck, humanSeat.movesUsed]);
 
-  // Count how many of each 1..6 remain for VIEW ALL modal
-  const remainingByFace = useMemo(() => {
-    const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    for (let i = humanSeat.movesUsed; i < sharedDeck.length; i++) {
-      counts[sharedDeck[i]] = (counts[sharedDeck[i]] || 0) + 1;
-    }
-    return counts;
-  }, [sharedDeck, humanSeat.movesUsed]);
 
   // Live standings for current rank badge under MOVES LEFT
   const rankedSeats = useMemo(() => {
@@ -1600,68 +1592,63 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           </div>
         )}
 
-        {/* VIEW ALL 24 MOVES MODAL */}
+        {/* VIEW ALL 24 MOVES MODAL — 2 Rows × 12 Circular Numbers */}
         {showViewAll && (
           <div
-            className="absolute inset-0 z-50 bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+            className="absolute inset-0 z-50 bg-black/60 backdrop-blur-[1.5px] flex items-end justify-center px-2.5 pb-[64px]"
             onClick={() => setShowViewAll(false)}
           >
             <div
-              className="w-full max-w-[356px] rounded-2xl bg-gradient-to-b from-[#1a2980] to-[#0f174a] border-2 border-sky-400/50 p-4 shadow-2xl"
+              className="w-full rounded-2xl bg-gradient-to-b from-[#162d91] to-[#0b1652] border-2 border-[#5b8cff]/65 px-2.5 py-3 shadow-[0_12px_36px_rgba(0,0,0,0.8)]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between mb-2">
-                <div>
-                  <h3 className="font-arcade text-xl text-amber-300">All 24 Shared Moves</h3>
-                  <p className="text-[11px] text-indigo-200">
-                    Same shuffled 1–6 (×4 each) sequence for you &amp; computer
-                  </p>
+              <div className="flex items-center justify-between mb-2.5 px-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-arcade text-[17px] text-amber-300 leading-none tracking-wide">
+                    All 24 Moves
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-[#060d38]/85 border border-sky-400/35 text-[10px] font-extrabold text-sky-200 tabular-nums">
+                    {humanMovesLeft} left
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowViewAll(false)}
                   aria-label="Close"
-                  className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white cursor-pointer"
+                  className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white active:scale-90 transition cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              {/* Remaining count per face 1..6 */}
-              <div className="grid grid-cols-6 gap-1.5 mb-3 p-2 rounded-xl bg-black/30 border border-indigo-400/25">
-                {[1, 2, 3, 4, 5, 6].map((face) => (
-                  <div key={face} className="flex flex-col items-center">
-                    <span className="w-6 h-6 rounded-md bg-white text-slate-900 font-black text-xs flex items-center justify-center">
-                      {face}
-                    </span>
-                    <span className="mt-1 text-[10px] font-bold text-amber-300 tabular-nums">
-                      ×{remainingByFace[face]}
-                    </span>
+              {/* Two rows of 12 circular numbers */}
+              <div className="rounded-xl bg-[#060d38]/90 border border-[#3a5ad1]/35 px-1.5 py-2.5 space-y-2">
+                {[0, 12].map((rowStart) => (
+                  <div
+                    key={rowStart}
+                    className="grid grid-cols-12 gap-1 items-center justify-items-center"
+                  >
+                    {sharedDeck.slice(rowStart, rowStart + 12).map((val, offset) => {
+                      const idx = rowStart + offset;
+                      const used = idx < humanSeat.movesUsed;
+                      const isNext = idx === humanSeat.movesUsed;
+                      return (
+                        <span
+                          key={idx}
+                          className={`w-[23px] h-[23px] sm:w-[27px] sm:h-[27px] rounded-full flex items-center justify-center text-[11.5px] sm:text-[13px] font-extrabold tabular-nums transition-transform ${
+                            isNext
+                              ? 'bg-[#ffd426] text-[#1e1b4b] ring-2 ring-white shadow-[0_0_10px_rgba(255,212,38,0.9)] scale-105'
+                              : used
+                              ? 'bg-[#162052] text-indigo-300/35 border border-indigo-400/15 line-through'
+                              : 'bg-[#3c59b8] text-white border border-sky-300/30 shadow-sm'
+                          }`}
+                        >
+                          {val}
+                        </span>
+                      );
+                    })}
                   </div>
                 ))}
-              </div>
-
-              {/* Full 24-move grid */}
-              <div className="grid grid-cols-6 gap-2">
-                {sharedDeck.map((val, idx) => {
-                  const used = idx < humanSeat.movesUsed;
-                  const isNext = idx === humanSeat.movesUsed;
-                  return (
-                    <div
-                      key={idx}
-                      className={`relative h-10 rounded-xl flex flex-col items-center justify-center font-black tabular-nums border ${
-                        isNext
-                          ? 'bg-gradient-to-b from-[#fde047] to-[#f59e0b] text-[#3b1c00] border-white shadow-[0_0_12px_rgba(253,224,71,0.8)] scale-105'
-                          : used
-                          ? 'bg-slate-900/60 text-slate-500 border-slate-700/60 line-through'
-                          : 'bg-[#2a42b8]/80 text-white border-indigo-300/35'
-                      }`}
-                    >
-                      <span className="text-sm leading-none">{val}</span>
-                      <span className="text-[8px] font-bold opacity-70 mt-0.5">#{idx + 1}</span>
-                    </div>
-                  );
-                })}
               </div>
             </div>
           </div>
