@@ -56,7 +56,9 @@ const FlagBadge: React.FC<{ type: 'NEW' | 'HOT' }> = ({ type }) => {
 };
 
 export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }) => {
-  const games = GAMES_BY_CATEGORY[category];
+  const games = category === 'slots'
+    ? [...GAMES_BY_CATEGORY.slots, ...GAMES_BY_CATEGORY.lottery]
+    : GAMES_BY_CATEGORY[category];
   const meta = CATEGORY_META[category];
 
   const handleClick = (game: GameItem) => {
@@ -66,7 +68,7 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
 
   const multiGridClass =
     category === 'slots'
-      ? 'grid-cols-2 md:grid-cols-4 max-w-[300px] sm:max-w-[340px] md:max-w-[700px]'
+      ? 'grid-cols-3 max-w-[372px] sm:max-w-[420px] md:max-w-[540px]'
       : category === 'competition'
         ? 'grid-cols-3 max-w-[372px] sm:max-w-[420px] md:max-w-[540px]'
         : 'grid-cols-3 md:grid-cols-4 max-w-[372px] sm:max-w-[420px] md:max-w-[700px]';

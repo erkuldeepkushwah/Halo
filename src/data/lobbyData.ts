@@ -5,7 +5,6 @@ export const LOBBY_ORDER: LobbyCategory[] = [
   'multipayer',
   'competition',
   'slots',
-  'lottery',
 ];
 
 export const DISABLED_GAME_IDS = new Set<string>([
@@ -27,7 +26,7 @@ export const CATEGORY_META: Record<
   ludo: { label: 'LUDO', headerTitle: 'LUDO' },
   multipayer: { label: 'MULTIPAYER', headerTitle: 'MULTIPAYER' },
   competition: { label: 'COMPETITION', headerTitle: 'COMPETITION' },
-  slots: { label: 'SLOTS', headerTitle: 'SLOTS' },
+  slots: { label: 'SLOT & LOTTERY', headerTitle: 'SLOT & LOTTERY' },
   lottery: { label: 'LOTTERY', headerTitle: 'LOTTERY' },
 };
 
