@@ -128,12 +128,14 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
                 onClick={() => openFromDrawer('tiger_king')}
                 className="flex flex-col items-center w-full active:scale-90 transition cursor-pointer"
               >
-                <img
-                  src="/assets/sprites/events/more_tiger.jpg"
-                  alt="GET ₹10000"
-                  referrerPolicy="no-referrer"
-                  className="w-[46px] h-[46px] aspect-square shrink-0 rounded-full object-cover object-top border border-amber-300/75 shadow block"
-                />
+                <div className="w-[44px] h-[44px] aspect-square shrink-0 rounded-full p-[2px] bg-amber-300/35 border border-amber-300/65 shadow overflow-hidden">
+                  <img
+                    src="/assets/sprites/events/more_tiger.jpg"
+                    alt="GET ₹10000"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full rounded-full object-cover object-center block"
+                  />
+                </div>
                 <span className="promo-label-shadow mt-1 text-[8.5px] sm:text-[9px] font-black text-[#ffe466] leading-tight text-center whitespace-nowrap">
                   GET ₹10000
                 </span>
@@ -145,12 +147,14 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
                 onClick={() => openFromDrawer('lucky_spin')}
                 className="flex flex-col items-center w-full active:scale-90 transition cursor-pointer"
               >
-                <img
-                  src="/assets/sprites/events/more_spin.jpg"
-                  alt="Lucky Spin"
-                  referrerPolicy="no-referrer"
-                  className="w-[46px] h-[46px] aspect-square shrink-0 rounded-full object-cover object-top border border-purple-300/75 shadow block"
-                />
+                <div className="w-[44px] h-[44px] aspect-square shrink-0 rounded-full p-[2px] bg-purple-300/35 border border-purple-300/70 shadow overflow-hidden">
+                  <img
+                    src="/assets/sprites/events/more_spin.jpg"
+                    alt="Lucky Spin"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full rounded-full object-cover object-center block"
+                  />
+                </div>
                 <span className="promo-label-shadow mt-1 text-[9px] font-extrabold text-white leading-tight text-center whitespace-nowrap">
                   Lucky Spin
                 </span>

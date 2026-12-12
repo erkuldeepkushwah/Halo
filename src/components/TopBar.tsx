@@ -17,7 +17,7 @@ export const TopBar: React.FC<TopBarProps> = ({ player, onOpenModal, vipToast })
   };
 
   return (
-    <header className="relative z-20 shrink-0 select-none">
+    <header className="relative z-[35] shrink-0 select-none">
       {/* Main dark-emerald top header strip */}
       <div className="flex items-center justify-between gap-2 bg-gradient-to-b from-[#0b4b34]/95 via-[#0f5e42]/90 to-[#0d5239]/80 px-3 sm:px-5 pt-2.5 pb-2.5 shadow-[0_3px_12px_rgba(0,0,0,0.35)] border-b border-emerald-400/15">
         {/* Left: Non-clickable Avatar + Player Pill */}
