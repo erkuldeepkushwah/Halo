@@ -277,11 +277,11 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                   onClick={() => handleTileTap(idx)}
                   className={`relative rounded-[6px] flex flex-col items-center justify-center overflow-hidden transition cursor-pointer ${
                     isExploded
-                      ? 'bg-gradient-to-b from-amber-200 via-orange-200 to-rose-300 border-2 border-red-600 shadow-[inset_0_0_12px_rgba(220,38,38,0.45)]'
+                      ? 'bg-gradient-to-b from-white via-amber-100 to-orange-200 border-2 border-red-600 shadow-[0_0_14px_rgba(239,68,68,0.65),inset_0_0_10px_rgba(249,115,22,0.35)] z-10 scale-[1.03]'
                       : isSafe
                       ? 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-inner'
                       : showAll && isMine
-                      ? 'bg-rose-100 border border-rose-400'
+                      ? 'bg-gradient-to-b from-white to-rose-100 border border-rose-400'
                       : 'bg-[#a3a3a3] hover:bg-[#969696] active:scale-96 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
                   }`}
                 >
@@ -296,15 +296,18 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
 
                   {(isExploded || (showAll && isMine)) && (
                     <div className="relative w-full h-full flex items-center justify-center p-0.5">
+                      {isExploded && (
+                        <span className="pointer-events-none absolute inset-1 rounded-full bg-amber-400/35 animate-ping" />
+                      )}
                       <img
                         src={BOMB_ASSET_PATH}
                         alt="Bomb"
-                        className={`w-[86%] h-[86%] object-contain mix-blend-multiply ${
-                          isExploded ? 'scale-110 animate-pulse' : 'opacity-90'
+                        className={`relative z-10 w-[88%] h-[88%] object-contain mix-blend-multiply ${
+                          isExploded ? 'scale-110' : 'opacity-95'
                         }`}
                       />
                       {isExploded && (
-                        <span className="absolute bottom-0.5 px-1.5 py-[1px] rounded bg-red-600 text-[8px] font-black text-white tracking-wider uppercase shadow">
+                        <span className="absolute z-20 bottom-0.5 px-1.5 py-[1px] rounded bg-red-600 text-[8px] font-black text-white tracking-wider uppercase shadow">
                           BLAST!
                         </span>
                       )}
