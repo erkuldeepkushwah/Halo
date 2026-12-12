@@ -1477,9 +1477,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           </div>
         </div>
 
-        {/* Bottom 24-Step Shared Sequence Strip + VIEW ALL Button + Top Rank Bar */}
-        <div className="shrink-0 px-3 pb-1.5 pt-0.5 flex flex-col gap-1">
-          <div className="h-[46px] w-full relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#0a164d] rounded-full px-3 py-1 shadow-[0_6px_18px_rgba(0,0,0,0.45)]">
+        {/* Bottom 24-Step Shared Sequence Strip + VIEW ALL Button */}
+        <div className="shrink-0 px-3 pb-2.5 pt-0.5">
+          <div className="h-[52px] w-full relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#0a164d] rounded-full px-3 py-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.45)]">
             <div className="flex items-center gap-1.5 overflow-hidden rounded-l-full bg-[#060d38]/85 px-2.5 py-1 flex-1 mr-2">
               {upcomingMoves.length > 0 ? (
                 upcomingMoves.map((num, idx) => (
@@ -1508,7 +1508,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   soundFX.playClick();
                   setShowViewAll(true);
                 }}
-                className="w-[50px] h-[50px] -my-2 rounded-full bg-gradient-to-b from-[#3374ff] via-[#1c52d9] to-[#11369e] border-[2px] border-[#6ba1ff]/80 shadow-[0_4px_16px_rgba(37,99,235,0.75)] flex flex-col items-center justify-center text-[10px] font-black leading-[1.08] text-white uppercase tracking-tight shrink-0 active:scale-95 transition cursor-pointer"
+                className="w-[54px] h-[54px] -my-2 rounded-full bg-gradient-to-b from-[#3374ff] via-[#1c52d9] to-[#11369e] border-[2px] border-[#6ba1ff]/80 shadow-[0_4px_16px_rgba(37,99,235,0.75)] flex flex-col items-center justify-center text-[10.5px] font-black leading-[1.08] text-white uppercase tracking-tight shrink-0 active:scale-95 transition cursor-pointer"
               >
                 <span>VIEW</span>
                 <span>ALL</span>
@@ -1518,21 +1518,6 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
               </span>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundFX.playClick();
-              setShowTopRank(true);
-            }}
-            className="mx-auto h-[26px] px-4 rounded-full bg-gradient-to-r from-[#132982] via-[#1d3ca8] to-[#132982] border border-[#60a5fa]/65 shadow-[0_3px_10px_rgba(0,0,0,0.45)] flex items-center justify-center gap-2 text-[11px] font-extrabold text-amber-200 active:scale-95 transition cursor-pointer"
-          >
-            <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            <span className="tracking-wide uppercase">Top Rank</span>
-            <span className="text-[10px] font-black text-emerald-300 tabular-nums">
-              1st ₹{activeContest.payouts[0]?.amount ?? 0}
-            </span>
-          </button>
         </div>
 
         {/* TOP RANK WINNING AMOUNTS MODAL */}
