@@ -214,7 +214,34 @@ export const TABLE_SEATS: TableSeat[] = [
 ];
 
 export function randomSeatBalance(): number {
-  return 2000 + Math.floor(Math.random() * 8001);
+  return 2000 + Math.floor(Math.random() * 3001);
+}
+
+export function pickSeatChip(balance: number): ChipDenom | 0 {
+  if (balance < 1) return 0;
+  const r = Math.random();
+  let preferred: ChipDenom[] = [500, 100, 50, 20, 10, 5, 1];
+  if (balance >= 2000 && r < 0.35) {
+    preferred = [2000, 500, 100, 50, 20, 10, 5, 1];
+  } else if (balance >= 500 && r < 0.65) {
+    preferred = [500, 100, 50, 20, 10, 5, 1];
+  } else if (balance >= 100) {
+    preferred = [100, 50, 20, 10, 5, 1];
+  } else {
+    preferred = [50, 20, 10, 5, 1];
+  }
+  const affordable = preferred.filter((v) => v <= balance);
+  if (affordable.length === 0) return 0;
+  const pickIdx = Math.min(
+    affordable.length - 1,
+    Math.floor(Math.pow(Math.random(), 1.35) * affordable.length)
+  );
+  return affordable[pickIdx];
+}
+
+export function pickCrowdChip(isHighOdds = false): ChipDenom {
+  const pool: ChipDenom[] = isHighOdds ? [10, 20, 50, 100, 500] : [20, 50, 100, 500, 2000];
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 const NEW_PLAYER_POOL: Array<Omit<TableSeat, 'id' | 'side' | 'balance'>> = [
@@ -340,11 +367,15 @@ const NEW_PLAYER_POOL: Array<Omit<TableSeat, 'id' | 'side' | 'balance'>> = [
   },
 ];
 
-export function createInitialTableSeats(): TableSeat[] {
-  return TABLE_SEATS.map((seat) => ({
+export function createInitialSeatsFrom(baseSeats: TableSeat[]): TableSeat[] {
+  return baseSeats.map((seat) => ({
     ...seat,
     balance: randomSeatBalance(),
   }));
+}
+
+export function createInitialTableSeats(): TableSeat[] {
+  return createInitialSeatsFrom(TABLE_SEATS);
 }
 
 export function createReplacementSeat(
@@ -382,7 +413,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: '17 6A Re..',
     region: 'India Mumbai',
     vip: 7,
-    balance: 6420,
+    balance: 3420,
     sprite: '/assets/sprites/dvt/seat_1.png',
     ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700',
     badgeBg: 'bg-purple-700',
@@ -392,7 +423,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: 'Vinay Ja..',
     region: 'India Uttar Pradesh',
     vip: 8,
-    balance: 8450,
+    balance: 4650,
     sprite: '/assets/sprites/dvt/seat_4.png',
     ringClass: 'from-yellow-200 via-amber-400 to-red-600',
     badgeBg: 'bg-red-600',
@@ -403,7 +434,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: 'An_ aNd',
     region: 'India Bihar',
     vip: 6,
-    balance: 4530,
+    balance: 2830,
     sprite: '/assets/sprites/dvt/seat_3.png',
     ringClass: 'from-amber-200 via-orange-400 to-red-600',
     badgeBg: 'bg-red-600',
@@ -413,7 +444,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: 'Vruttu S..',
     region: 'India Gujarat',
     vip: 6,
-    balance: 7485,
+    balance: 4185,
     sprite: '/assets/sprites/dvt/seat_4.png',
     ringClass: 'from-amber-200 via-orange-400 to-red-600',
     badgeBg: 'bg-red-600',
@@ -423,7 +454,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: 'dog love..',
     region: 'India Rajasthan',
     vip: 8,
-    balance: 9280,
+    balance: 4880,
     sprite: '/assets/sprites/dvt/seat_2.png',
     ringClass: 'from-yellow-200 via-amber-400 to-red-600',
     badgeBg: 'bg-red-600',
@@ -434,7 +465,7 @@ export const ONLINE_PLAYERS: OnlinePlayerEntry[] = [
     name: 'vibha',
     region: 'India Meghalaya',
     vip: 10,
-    balance: 5680,
+    balance: 2560,
     sprite: '/assets/sprites/dvt/seat_2.png',
     ringClass: 'from-rose-200 via-amber-300 to-red-600',
     badgeBg: 'bg-red-600',

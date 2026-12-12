@@ -7,9 +7,17 @@ import {
   CHIP_META,
   ChipDenom,
   DVT_SEATS,
-  ONLINE_PLAYERS,
+  OnlinePlayerEntry,
   TICKER_MESSAGES,
+  TableSeat,
+  createInitialOnlinePlayers,
+  createInitialSeatsFrom,
+  createReplacementOnlinePlayer,
+  createReplacementSeat,
+  pickCrowdChip,
+  pickSeatChip,
 } from '../dragonTiger/dvtData';
+import { PlayerInfoModal, PlayersListModal } from '../dragonTiger/DvtSubModals';
 
 interface RedVsBlackRoomProps {
   player: PlayerState;
@@ -106,13 +114,13 @@ function dealTwoHands(): { red: Card[]; black: Card[] } {
   return { red: deck.slice(0, 3), black: deck.slice(3, 6) };
 }
 
-const SEATS_RVB = [
-  { ...DVT_SEATS[0], name: 'rohit la..', vip: 4, empty: false },
-  { ...DVT_SEATS[1], name: 'Empty', vip: 0, empty: true },
-  { ...DVT_SEATS[2], name: 'Jose Gom..', vip: 4, empty: false },
-  { ...DVT_SEATS[3], name: 'Yousuf k..', vip: 4, empty: false },
-  { ...DVT_SEATS[4], name: 'Rishabh ..', vip: 6, empty: false },
-  { ...DVT_SEATS[5], name: 'Raza Kha..', vip: 4, empty: false },
+const SEATS_RVB: TableSeat[] = [
+  { ...DVT_SEATS[0], name: 'rohit la..', fullName: 'Rohit Lal', vip: 4, balance: 3120 },
+  { ...DVT_SEATS[1], name: 'Arjun P..', fullName: 'Arjun Patel', vip: 5, balance: 2760 },
+  { ...DVT_SEATS[2], name: 'Jose Gom..', fullName: 'Jose Gomes', vip: 4, balance: 4320 },
+  { ...DVT_SEATS[3], name: 'Yousuf k..', fullName: 'Yousuf Khan', vip: 4, balance: 3580 },
+  { ...DVT_SEATS[4], name: 'Rishabh ..', fullName: 'Rishabh Gupta', vip: 6, balance: 4840 },
+  { ...DVT_SEATS[5], name: 'Raza Kha..', fullName: 'Raza Khan', vip: 4, balance: 2490 },
 ];
 
 const PlayingCardView: React.FC<{ card: Card; faceUp: boolean }> = ({ card, faceUp }) => {
@@ -195,11 +203,48 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
   const [playersOpen, setPlayersOpen] = useState(false);
   const [chipSettingsOpen, setChipSettingsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [seats, setSeats] = useState<TableSeat[]>(() => createInitialSeatsFrom(SEATS_RVB));
+  const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayerEntry[]>(() =>
+    createInitialOnlinePlayers()
+  );
+  const [seatWinFloats, setSeatWinFloats] = useState<Record<string, number>>({});
+  const [otherWinFloat, setOtherWinFloat] = useState<number | null>(null);
+  const [otherThrowPulse, setOtherThrowPulse] = useState<boolean>(false);
+  const [justJoinedSeats, setJustJoinedSeats] = useState<Record<string, boolean>>({});
+  const [selectedPlayerInfo, setSelectedPlayerInfo] = useState<{
+    id: string;
+    name: string;
+    region: string;
+    vip: number;
+    balance: number;
+    sprite: string;
+    ringClass: string;
+    badgeBg: string;
+  } | null>(null);
+  const [magicFx, setMagicFx] = useState<{ icon: string; seatId: string; text: string } | null>(
+    null
+  );
 
   const myBetsRef = useRef(myBets);
   myBetsRef.current = myBets;
   const handsRef = useRef(hands);
   handsRef.current = hands;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
+  const seatsRef = useRef<TableSeat[]>(seats);
+  const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
+  const seatBetsRef = useRef<Record<string, Record<RvbZone, number>>>({});
+  const seatTotalWonRef = useRef<Record<string, number>>({});
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -248,20 +293,62 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
             const winEval = winSide === 'red' ? redEval : blackEval;
 
             window.setTimeout(() => {
+              if (!mountedRef.current) return;
               setWinner(winSide);
               setHistory((h) => [...h.slice(-29), winSide === 'red' ? 'R' : 'B']);
               soundFX.playWin();
+
+              const calcRvbPayout = (b?: Record<RvbZone, number>): number => {
+                if (!b) return 0;
+                let pay = 0;
+                if (winSide === 'red' && b.red > 0) pay += b.red * 2;
+                if (winSide === 'black' && b.black > 0) pay += b.black * 2;
+                if (b.lucky > 0 && winEval.luckyMult > 0) pay += b.lucky * winEval.luckyMult;
+                return pay;
+              };
+
+              const nextSeatWins: Record<string, number> = {};
+              let anySeatWon = false;
+              seatsRef.current.forEach((seat) => {
+                const winPay = calcRvbPayout(seatBetsRef.current[seat.id]);
+                if (winPay > 0) {
+                  seat.balance += winPay;
+                  seatTotalWonRef.current[seat.id] =
+                    (seatTotalWonRef.current[seat.id] ?? 0) + winPay;
+                  nextSeatWins[seat.id] = winPay;
+                  anySeatWon = true;
+                }
+              });
+              if (anySeatWon) {
+                setSeats(seatsRef.current.map((s) => ({ ...s })));
+              }
+              setSeatWinFloats(nextSeatWins);
+
+              let totalOnlineWin = 0;
+              onlinePlayersRef.current.forEach((op) => {
+                const winPay = calcRvbPayout(seatBetsRef.current[op.id]);
+                if (winPay > 0) {
+                  op.balance += winPay;
+                  op.totalWon = (op.totalWon ?? 0) + winPay;
+                  op.lastWin = winPay;
+                  totalOnlineWin += winPay;
+                } else {
+                  op.lastWin = 0;
+                }
+              });
+              setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+
+              const crowdWin = calcRvbPayout(seatBetsRef.current.other);
+              const totalOtherWin = totalOnlineWin + crowdWin;
+              if (totalOtherWin > 0) {
+                setOtherWinFloat(totalOtherWin);
+              }
 
               const bets = myBetsRef.current;
               const wagered = bets.red + bets.black + bets.lucky;
               if (wagered > 0) {
                 setLastMyBets({ ...bets });
-                let payout = 0;
-                if (winSide === 'red' && bets.red > 0) payout += bets.red * 2;
-                if (winSide === 'black' && bets.black > 0) payout += bets.black * 2;
-                if (bets.lucky > 0 && winEval.luckyMult > 0) {
-                  payout += bets.lucky * winEval.luckyMult;
-                }
+                const payout = calcRvbPayout(bets);
                 if (payout > 0) {
                   setWinAmt(payout);
                   onAdjustBalance(payout, `Red VS Black Win (${winSide.toUpperCase()})`, 0);
@@ -272,12 +359,71 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
 
             return 5;
           } else {
-            // New betting round
+            // New betting round + replace busted (< 1 balance) players
             setHands(dealTwoHands());
             setWinner(null);
             setMyBets({ red: 0, black: 0, lucky: 0 });
             setTableBets({ red: 0, black: 0, lucky: 0 });
             setTableChips([]);
+            seatBetsRef.current = {};
+            setSeatWinFloats({});
+            setOtherWinFloat(null);
+
+            const activeNames = new Set([
+              ...seatsRef.current.map((s) => s.name),
+              ...onlinePlayersRef.current.map((p) => p.name),
+            ]);
+            const exitedNames: string[] = [];
+            const joinedSeats: TableSeat[] = [];
+
+            seatsRef.current = seatsRef.current.map((seat) => {
+              if (seat.balance < 1) {
+                exitedNames.push(seat.name);
+                activeNames.delete(seat.name);
+                seatTotalWonRef.current[seat.id] = 0;
+                const replacement = createReplacementSeat(seat, activeNames);
+                activeNames.add(replacement.name);
+                joinedSeats.push(replacement);
+                return replacement;
+              }
+              return seat;
+            });
+
+            const exitedOnline: string[] = [];
+            const joinedOnline: OnlinePlayerEntry[] = [];
+            onlinePlayersRef.current = onlinePlayersRef.current.map((op) => {
+              if (op.balance < 1) {
+                exitedOnline.push(op.name);
+                activeNames.delete(op.name);
+                const replacement = createReplacementOnlinePlayer(activeNames);
+                activeNames.add(replacement.name);
+                joinedOnline.push(replacement);
+                return replacement;
+              }
+              return op;
+            });
+
+            if (joinedSeats.length > 0) {
+              setSeats(seatsRef.current.map((s) => ({ ...s })));
+              const joinedMap: Record<string, boolean> = {};
+              joinedSeats.forEach((p) => {
+                joinedMap[p.id] = true;
+              });
+              setJustJoinedSeats(joinedMap);
+              window.setTimeout(() => {
+                if (mountedRef.current) setJustJoinedSeats({});
+              }, 2600);
+              const newest = joinedSeats[0];
+              showToast(`${exitedNames[0]} exited · ${newest.fullName} joined (₹${newest.balance})`);
+            }
+            if (joinedOnline.length > 0) {
+              setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+              if (joinedSeats.length === 0) {
+                const newestOp = joinedOnline[0];
+                showToast(`${exitedOnline[0]} exited · ${newestOp.name} joined (₹${newestOp.balance})`);
+              }
+            }
+
             setPhase('betting');
             setBanner('start');
             window.setTimeout(() => setBanner(null), 1400);
@@ -288,21 +434,113 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [phase, onAdjustBalance]);
+  }, [phase, onAdjustBalance, showToast]);
 
-  // AI bot betting
+  // All 6 Seated Players + Online Players (2000-5000 balance) continuously betting every round
   useEffect(() => {
     if (phase !== 'betting') return;
     const zones: RvbZone[] = ['red', 'red', 'black', 'black', 'lucky'];
-    const botChips: ChipDenom[] = [1, 5, 10, 20, 50, 100, 500, 2000, 10000];
     const t = window.setInterval(() => {
-      const count = 1 + Math.floor(Math.random() * 2);
+      if (phaseRef.current !== 'betting' || timerRef.current <= 1) return;
+
+      const count = 2 + Math.floor(Math.random() * 2);
+      const addPools: Record<RvbZone, number> = { red: 0, black: 0, lucky: 0 };
+      let seatsChanged = false;
+      let onlineChanged = false;
+      let otherThrew = false;
+
+      const activeSeats = seatsRef.current.filter((s) => s.balance >= 1);
+      const activeOnline = onlinePlayersRef.current.filter((p) => p.balance >= 1);
+      const sumBets = (rec?: Record<RvbZone, number>) =>
+        rec ? rec.red + rec.black + rec.lucky : 0;
+
       for (let i = 0; i < count; i++) {
+        const unbetSeats = activeSeats.filter((s) => sumBets(seatBetsRef.current[s.id]) === 0);
+        const unbetOnline = activeOnline.filter((p) => sumBets(seatBetsRef.current[p.id]) === 0);
+
+        let targetType: 'seat' | 'online' | 'crowd' = 'crowd';
+        if (unbetSeats.length > 0 && (unbetOnline.length === 0 || i % 2 === 0)) {
+          targetType = 'seat';
+        } else if (unbetOnline.length > 0) {
+          targetType = 'online';
+        } else if (activeSeats.length > 0 && (activeOnline.length === 0 || Math.random() < 0.55)) {
+          targetType = 'seat';
+        } else if (activeOnline.length > 0) {
+          targetType = 'online';
+        }
+
         const z = zones[Math.floor(Math.random() * zones.length)];
-        const d = botChips[Math.floor(Math.random() * botChips.length)];
+
+        if (targetType === 'seat') {
+          const seat =
+            unbetSeats.length > 0
+              ? unbetSeats[Math.floor(Math.random() * unbetSeats.length)]
+              : activeSeats[Math.floor(Math.random() * activeSeats.length)];
+          if (seat && seat.balance >= 1) {
+            const d = pickSeatChip(seat.balance);
+            if (d !== 0) {
+              seat.balance = Math.max(0, seat.balance - d);
+              seatsChanged = true;
+              if (!seatBetsRef.current[seat.id]) {
+                seatBetsRef.current[seat.id] = { red: 0, black: 0, lucky: 0 };
+              }
+              seatBetsRef.current[seat.id][z] += d;
+              addPools[z] += d;
+              spawnChip(z, d);
+              continue;
+            }
+          }
+        }
+
+        if (targetType === 'online') {
+          const op =
+            unbetOnline.length > 0
+              ? unbetOnline[Math.floor(Math.random() * unbetOnline.length)]
+              : activeOnline[Math.floor(Math.random() * activeOnline.length)];
+          if (op && op.balance >= 1) {
+            const d = pickSeatChip(op.balance);
+            if (d !== 0) {
+              op.balance = Math.max(0, op.balance - d);
+              onlineChanged = true;
+              otherThrew = true;
+              if (!seatBetsRef.current[op.id]) {
+                seatBetsRef.current[op.id] = { red: 0, black: 0, lucky: 0 };
+              }
+              seatBetsRef.current[op.id][z] += d;
+              addPools[z] += d;
+              spawnChip(z, d);
+              continue;
+            }
+          }
+        }
+
+        const d = pickCrowdChip(z === 'lucky');
+        otherThrew = true;
+        if (!seatBetsRef.current.other) {
+          seatBetsRef.current.other = { red: 0, black: 0, lucky: 0 };
+        }
+        seatBetsRef.current.other[z] += d;
+        addPools[z] += d;
         spawnChip(z, d);
-        setTableBets((prev) => ({ ...prev, [z]: prev[z] + d }));
       }
+
+      if (seatsChanged) {
+        setSeats(seatsRef.current.map((s) => ({ ...s })));
+      }
+      if (onlineChanged) {
+        setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+      }
+      if (otherThrew) {
+        setOtherThrowPulse(true);
+        window.setTimeout(() => {
+          if (mountedRef.current) setOtherThrowPulse(false);
+        }, 250);
+      }
+      setTableBets((prev) => ({
+        red: prev.red + addPools.red,
+        black: prev.black + addPools.black,
+        lucky: prev.lucky + addPools.lucky,
+      }));
     }, 420);
     return () => window.clearInterval(t);
   }, [phase, spawnChip]);
@@ -621,38 +859,71 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
           </div>
 
           {/* 6 Winged VIP Seats around Table Edges */}
-          {SEATS_RVB.map((seat, idx) => {
-            const isLeft = idx < 3;
-            const row = idx % 3;
+          {seats.map((seat, idx) => {
+            const isLeft = seat.side === 'left';
+            const row = isLeft ? idx : idx - 3;
             const topPct = row === 0 ? '-1%' : row === 1 ? '39%' : '71%';
+            const seatWin = seatWinFloats[seat.id];
+            const isJustJoined = justJoinedSeats[seat.id];
+            const hasMagic = magicFx && magicFx.seatId === seat.id;
             return (
-              <div
+              <button
                 key={seat.id}
-                className="pointer-events-none absolute z-20 flex flex-col items-center w-[54px]"
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setSelectedPlayerInfo({
+                    id: seat.id,
+                    name: seat.fullName,
+                    region: seat.region,
+                    vip: seat.vip,
+                    balance: seat.balance,
+                    sprite: seat.sprite,
+                    ringClass: seat.ringClass,
+                    badgeBg: seat.badgeBg,
+                  });
+                }}
+                aria-label={`View ${seat.name}`}
+                className="absolute z-20 flex flex-col items-center w-[54px] cursor-pointer active:scale-95 transition"
                 style={{
                   top: topPct,
                   left: isLeft ? '3px' : undefined,
                   right: !isLeft ? '3px' : undefined,
                 }}
               >
-                {seat.empty ? (
-                  <div className="w-11 h-11 rounded-full bg-black/30 border border-white/25 flex flex-col items-center justify-center text-white/45 text-[8px] font-bold">
-                    <Users className="w-4 h-4 mb-0.5" />
-                    Empty
-                  </div>
-                ) : (
-                  <>
-                    <img
-                      src={seat.frameSprite}
-                      alt={seat.name}
-                      className="w-12 h-12 object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.85)]"
-                    />
-                    <span className="mt-[-4px] px-1.5 py-0.5 rounded bg-black/75 text-[8.5px] font-bold text-white truncate max-w-[58px]">
-                      {seat.name}
-                    </span>
-                  </>
+                {seatWin && (
+                  <span className="pointer-events-none absolute -top-5 left-1/2 z-40 px-1.5 py-[1px] rounded-full bg-black/80 border border-[#a8ff47]/80 text-[10px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                    +₹{seatWin}
+                  </span>
                 )}
-              </div>
+                {isJustJoined && !seatWin && (
+                  <span className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[7px] font-black text-white shadow animate-bounce">
+                    NEW
+                  </span>
+                )}
+                {hasMagic && (
+                  <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[28px] animate-bounce">
+                    {magicFx.icon}
+                  </span>
+                )}
+                <img
+                  src={seat.frameSprite}
+                  alt={seat.name}
+                  className={`w-12 h-12 object-contain rounded-full transition ${
+                    seatWin
+                      ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
+                      : isJustJoined
+                      ? 'ring-2 ring-emerald-300'
+                      : 'drop-shadow-[0_3px_5px_rgba(0,0,0,0.85)]'
+                  }`}
+                />
+                <span className="mt-[-4px] px-1.5 py-0.5 rounded bg-black/80 text-[8.5px] font-bold text-white truncate max-w-[58px]">
+                  {seat.name}
+                </span>
+                <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[7.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
+                  ₹{seat.balance.toLocaleString('en-IN')}
+                </span>
+              </button>
             );
           })}
         </div>
@@ -693,10 +964,27 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setPlayersOpen(true)}
-              className="w-9 h-9 rounded-full bg-slate-800/90 border border-slate-500/60 flex items-center justify-center text-white cursor-pointer active:scale-90"
+              onClick={() => {
+                soundFX.playClick();
+                setPlayersOpen(true);
+              }}
+              className={`relative w-9 h-9 rounded-full bg-slate-800/90 border flex items-center justify-center text-white cursor-pointer active:scale-90 transition ${
+                otherWinFloat !== null
+                  ? 'border-[#a8ff47] ring-2 ring-[#a8ff47] shadow-[0_0_16px_rgba(168,255,71,0.95)] scale-105'
+                  : otherThrowPulse
+                  ? 'border-amber-300 scale-105 shadow-[0_0_10px_rgba(251,191,36,0.75)]'
+                  : 'border-slate-500/60'
+              }`}
             >
+              {otherWinFloat !== null && (
+                <span className="pointer-events-none absolute -top-7 left-1/2 z-50 px-2 py-[1.5px] rounded-full bg-black/85 border border-[#a8ff47] text-[11px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                  +₹{otherWinFloat}
+                </span>
+              )}
               <Users className="w-4 h-4" />
+              <span className="pointer-events-none absolute -bottom-1 -right-1 min-w-[16px] h-[14px] px-1 rounded-full bg-amber-500 border border-amber-100 text-[8.5px] font-black text-amber-950 flex items-center justify-center shadow">
+                {onlinePlayers.length}
+              </span>
             </button>
             <button
               type="button"
@@ -862,49 +1150,46 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
           </div>
         )}
 
-        {/* Online Players */}
+        {/* Online Players & Player Profile Modals */}
         {playersOpen && (
-          <div
-            className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-3"
-            onClick={() => setPlayersOpen(false)}
-          >
-            <div
-              className="w-full max-w-[340px] rounded-2xl bg-[#1b1f2e] border border-amber-300/50 p-3.5"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-black text-amber-300">
-                  Online Players ({ONLINE_PLAYERS.length + 112})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setPlayersOpen(false)}
-                  className="text-white/70 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="space-y-1.5 max-h-64 overflow-y-auto">
-                {ONLINE_PLAYERS.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between rounded-lg bg-white/5 px-2.5 py-1.5"
-                  >
-                    <div className="flex items-center gap-2">
-                      <img src={p.sprite} alt="" className="w-8 h-8 rounded-full object-cover" />
-                      <div>
-                        <div className="text-xs font-bold text-white">{p.name}</div>
-                        <div className="text-[10px] text-amber-300">VIP{p.vip}</div>
-                      </div>
-                    </div>
-                    <span className="text-xs font-black text-emerald-300 tabular-nums">
-                      ₹{p.balance.toLocaleString()}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          <PlayersListModal
+            onlinePlayers={onlinePlayers}
+            winnerPlayers={[
+              ...onlinePlayers,
+              ...seats.map((s) => ({
+                id: s.id,
+                name: s.name,
+                region: s.region,
+                vip: s.vip,
+                balance: s.balance,
+                totalWon: seatTotalWonRef.current[s.id] ?? 0,
+                sprite: s.sprite,
+                ringClass: s.ringClass,
+                badgeBg: s.badgeBg,
+                crown: s.vip >= 7,
+              })),
+            ].sort((a, b) => (b.totalWon ?? 0) - (a.totalWon ?? 0) || b.balance - a.balance)}
+            onSelectPlayer={(p) => {
+              setPlayersOpen(false);
+              setSelectedPlayerInfo(p);
+            }}
+            onClose={() => setPlayersOpen(false)}
+          />
+        )}
+        {selectedPlayerInfo && (
+          <PlayerInfoModal
+            target={
+              seats.find((s) => s.id === selectedPlayerInfo.id) ??
+              onlinePlayers.find((p) => p.id === selectedPlayerInfo.id) ??
+              selectedPlayerInfo
+            }
+            onSendMagic={(icon, label, targetName, targetId) => {
+              setMagicFx({ icon, seatId: targetId, text: label });
+              showToast(`Sent ${icon} ${label} to ${targetName}!`);
+              window.setTimeout(() => setMagicFx(null), 2200);
+            }}
+            onClose={() => setSelectedPlayerInfo(null)}
+          />
         )}
 
         {/* Chip Customizer */}

@@ -11,7 +11,17 @@ import {
   PlayerInfoModal,
   PlayersListModal,
 } from '../dragonTiger/DvtSubModals';
-import { CasinoChip } from '../dragonTiger/dvtData';
+import {
+  CasinoChip,
+  OnlinePlayerEntry,
+  TableSeat,
+  createInitialOnlinePlayers,
+  createInitialSeatsFrom,
+  createReplacementOnlinePlayer,
+  createReplacementSeat,
+  pickCrowdChip,
+  pickSeatChip,
+} from '../dragonTiger/dvtData';
 
 type ZooOutcomeId =
   | 'pigeon'
@@ -101,13 +111,13 @@ const ZOO_TRACK_28: Array<{ index: number; row: number; col: number; outcome: Zo
   { index: 27, row: 2, col: 1, outcome: 'pigeon' },
 ];
 
-const ZOO_SEATS = [
-  { id: 'zoo-s1', name: 'Shubham ..', fullName: 'Shubham Raj', region: 'India Delhi', balance: 74200, vip: 7, sprite: '/assets/sprites/dvt/seat_2.png', frameSprite: '/assets/sprites/dvt/seat_frame_2.png', side: 'left' as const, ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700', badgeBg: 'bg-purple-700' },
-  { id: 'zoo-s2', name: 'Purushot..', fullName: 'Purushottam K', region: 'India Bihar', balance: 29400, vip: 4, sprite: '/assets/sprites/dvt/seat_1.png', frameSprite: '/assets/sprites/dvt/seat_frame_1.png', side: 'left' as const, ringClass: 'from-amber-200 via-amber-400 to-orange-600', badgeBg: 'bg-amber-600' },
-  { id: 'zoo-s3', name: 'Kaif Kha..', fullName: 'Kaif Khan', region: 'India UP', balance: 18900, vip: 3, sprite: '/assets/sprites/dvt/seat_4.png', frameSprite: '/assets/sprites/dvt/seat_frame_3.png', side: 'left' as const, ringClass: 'from-sky-200 via-cyan-400 to-blue-700', badgeBg: 'bg-sky-600' },
-  { id: 'zoo-s4', name: 'PR KR', fullName: 'PR KR King', region: 'India Mumbai', balance: 88300, vip: 7, sprite: '/assets/sprites/dvt/seat_4.png', frameSprite: '/assets/sprites/dvt/seat_frame_2.png', side: 'right' as const, ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700', badgeBg: 'bg-purple-700' },
-  { id: 'zoo-s5', name: 'ADRIJA B..', fullName: 'ADRIJA Biswas', region: 'India Kolkata', balance: 41250, vip: 4, sprite: '/assets/sprites/dvt/seat_1.png', frameSprite: '/assets/sprites/dvt/seat_frame_5.png', side: 'right' as const, ringClass: 'from-amber-200 via-yellow-400 to-orange-600', badgeBg: 'bg-amber-600' },
-  { id: 'zoo-s6', name: 'Knowledg..', fullName: 'Knowledge Hub', region: 'India Pune', balance: 62500, vip: 6, sprite: '/assets/sprites/dvt/seat_5.png', frameSprite: '/assets/sprites/dvt/seat_frame_6.png', side: 'right' as const, ringClass: 'from-yellow-200 via-amber-400 to-red-600', badgeBg: 'bg-red-600' },
+const ZOO_SEATS: TableSeat[] = [
+  { id: 'zoo-s1', name: 'Shubham ..', fullName: 'Shubham Raj', region: 'India Delhi', balance: 3420, vip: 7, sprite: '/assets/sprites/dvt/seat_2.png', frameSprite: '/assets/sprites/dvt/seat_frame_2.png', side: 'left', ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700', badgeBg: 'bg-purple-700' },
+  { id: 'zoo-s2', name: 'Purushot..', fullName: 'Purushottam K', region: 'India Bihar', balance: 2940, vip: 4, sprite: '/assets/sprites/dvt/seat_1.png', frameSprite: '/assets/sprites/dvt/seat_frame_1.png', side: 'left', ringClass: 'from-amber-200 via-amber-400 to-orange-600', badgeBg: 'bg-amber-600' },
+  { id: 'zoo-s3', name: 'Kaif Kha..', fullName: 'Kaif Khan', region: 'India UP', balance: 4190, vip: 3, sprite: '/assets/sprites/dvt/seat_4.png', frameSprite: '/assets/sprites/dvt/seat_frame_3.png', side: 'left', ringClass: 'from-sky-200 via-cyan-400 to-blue-700', badgeBg: 'bg-sky-600' },
+  { id: 'zoo-s4', name: 'PR KR', fullName: 'PR KR King', region: 'India Mumbai', balance: 4680, vip: 7, sprite: '/assets/sprites/dvt/seat_4.png', frameSprite: '/assets/sprites/dvt/seat_frame_2.png', side: 'right', ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700', badgeBg: 'bg-purple-700' },
+  { id: 'zoo-s5', name: 'ADRIJA B..', fullName: 'ADRIJA Biswas', region: 'India Kolkata', balance: 3250, vip: 4, sprite: '/assets/sprites/dvt/seat_1.png', frameSprite: '/assets/sprites/dvt/seat_frame_5.png', side: 'right', ringClass: 'from-amber-200 via-yellow-400 to-orange-600', badgeBg: 'bg-amber-600' },
+  { id: 'zoo-s6', name: 'Knowledg..', fullName: 'Knowledge Hub', region: 'India Pune', balance: 2510, vip: 6, sprite: '/assets/sprites/dvt/seat_5.png', frameSprite: '/assets/sprites/dvt/seat_frame_6.png', side: 'right', ringClass: 'from-yellow-200 via-amber-400 to-red-600', badgeBg: 'bg-red-600' },
 ];
 
 const INITIAL_ZOO_HISTORY: ZooOutcomeId[] = [
@@ -421,6 +431,15 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
     ringClass: string;
     badgeBg: string;
   } | null>(null);
+  const [seats, setSeats] = useState<TableSeat[]>(() => createInitialSeatsFrom(ZOO_SEATS));
+  const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayerEntry[]>(() =>
+    createInitialOnlinePlayers()
+  );
+  const [seatWinFloats, setSeatWinFloats] = useState<Record<string, number>>({});
+  const [otherWinFloat, setOtherWinFloat] = useState<number | null>(null);
+  const [otherThrowPulse, setOtherThrowPulse] = useState<boolean>(false);
+  const [justJoinedSeats, setJustJoinedSeats] = useState<Record<string, boolean>>({});
+
   const [magicFx, setMagicFx] = useState<{ icon: string; seatId: string; text: string } | null>(
     null
   );
@@ -429,6 +448,15 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
   myBetsRef.current = myBets;
   const activeSlotRef = useRef(activeSlot);
   activeSlotRef.current = activeSlot;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
+  const seatsRef = useRef<TableSeat[]>(seats);
+  const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
+  const seatBetsRef = useRef<Record<string, Record<ZooBetId, number>>>({});
+  const seatTotalWonRef = useRef<Record<string, number>>({});
+  const onlinePlayersBtnRef = useRef<HTMLButtonElement | null>(null);
   const onAdjustRef = useRef(onAdjustBalance);
   onAdjustRef.current = onAdjustBalance;
   const spinTimerRef = useRef<number | null>(null);
@@ -449,20 +477,112 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
     setTimeout(() => setRoomToast((c) => (c === msg ? null : c)), 2500);
   }, []);
 
-  // Bot chip tossing during Betting phase
+  // All 6 Seated Players + Online Players (2000-5000 balance) continuously betting every round
   useEffect(() => {
     if (phase !== 'betting') return;
     const keys: ZooBetId[] = [
       'bird', 'bird', 'beast', 'beast', 'pigeon', 'peacock', 'panda', 'monkey',
       'swallow', 'eagle', 'lion', 'rabbit', 'shark',
     ];
-    const botVals = [1, 5, 10, 20, 50, 100, 500];
     const iv = window.setInterval(() => {
+      if (phaseRef.current !== 'betting' || timerRef.current <= 1) return;
+
       const batch: PlacedZooChip[] = [];
       const delta = EMPTY_ZOO_BETS();
+      let seatsChanged = false;
+      let onlineChanged = false;
+      let otherThrew = false;
+
+      const activeSeats = seatsRef.current.filter((s) => s.balance >= 1);
+      const activeOnline = onlinePlayersRef.current.filter((p) => p.balance >= 1);
+
+      const sumBets = (rec?: Record<ZooBetId, number>) =>
+        rec ? Object.values(rec).reduce((a, b) => a + b, 0) : 0;
+
       for (let k = 0; k < 4; k += 1) {
+        const unbetSeats = activeSeats.filter((s) => sumBets(seatBetsRef.current[s.id]) === 0);
+        const unbetOnline = activeOnline.filter((p) => sumBets(seatBetsRef.current[p.id]) === 0);
+
+        let targetType: 'seat' | 'online' | 'crowd' = 'crowd';
+        if (unbetSeats.length > 0 && (unbetOnline.length === 0 || k % 2 === 0)) {
+          targetType = 'seat';
+        } else if (unbetOnline.length > 0) {
+          targetType = 'online';
+        } else if (activeSeats.length > 0 && (activeOnline.length === 0 || Math.random() < 0.55)) {
+          targetType = 'seat';
+        } else if (activeOnline.length > 0) {
+          targetType = 'online';
+        }
+
         const betId = keys[Math.floor(Math.random() * keys.length)];
-        const val = botVals[Math.floor(Math.random() * botVals.length)];
+
+        if (targetType === 'seat') {
+          const seat =
+            unbetSeats.length > 0
+              ? unbetSeats[Math.floor(Math.random() * unbetSeats.length)]
+              : activeSeats[Math.floor(Math.random() * activeSeats.length)];
+          if (seat && seat.balance >= 1) {
+            const val = pickSeatChip(seat.balance);
+            if (val > 0) {
+              seat.balance = Math.max(0, seat.balance - val);
+              seatsChanged = true;
+              if (!seatBetsRef.current[seat.id]) {
+                seatBetsRef.current[seat.id] = EMPTY_ZOO_BETS();
+              }
+              seatBetsRef.current[seat.id][betId] += val;
+              delta[betId] += val;
+              const idx = seatsRef.current.findIndex((s) => s.id === seat.id);
+              const rowIdx = seat.side === 'left' ? idx : idx - 3;
+              batch.push({
+                id: `zc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
+                betId,
+                value: val,
+                x: 20 + Math.random() * 60,
+                y: 26 + Math.random() * 48,
+                fromX: seat.side === 'left' ? -125 : 125,
+                fromY: -95 + Math.max(0, rowIdx) * 80,
+              });
+              continue;
+            }
+          }
+        }
+
+        if (targetType === 'online') {
+          const op =
+            unbetOnline.length > 0
+              ? unbetOnline[Math.floor(Math.random() * unbetOnline.length)]
+              : activeOnline[Math.floor(Math.random() * activeOnline.length)];
+          if (op && op.balance >= 1) {
+            const val = pickSeatChip(op.balance);
+            if (val > 0) {
+              op.balance = Math.max(0, op.balance - val);
+              onlineChanged = true;
+              otherThrew = true;
+              if (!seatBetsRef.current[op.id]) {
+                seatBetsRef.current[op.id] = EMPTY_ZOO_BETS();
+              }
+              seatBetsRef.current[op.id][betId] += val;
+              delta[betId] += val;
+              batch.push({
+                id: `zc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
+                betId,
+                value: val,
+                x: 20 + Math.random() * 60,
+                y: 26 + Math.random() * 48,
+                fromX: 85,
+                fromY: 145,
+              });
+              continue;
+            }
+          }
+        }
+
+        const val = pickCrowdChip(betId === 'shark');
+        otherThrew = true;
+        if (!seatBetsRef.current.other) {
+          seatBetsRef.current.other = EMPTY_ZOO_BETS();
+        }
+        seatBetsRef.current.other[betId] += val;
         delta[betId] += val;
         batch.push({
           id: `zc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
@@ -470,9 +590,22 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
           value: val,
           x: 20 + Math.random() * 60,
           y: 26 + Math.random() * 48,
-          fromX: Math.random() < 0.5 ? -120 : 120,
-          fromY: -95 + Math.random() * 170,
+          fromX: 85,
+          fromY: 145,
         });
+      }
+
+      if (seatsChanged) {
+        setSeats(seatsRef.current.map((s) => ({ ...s })));
+      }
+      if (onlineChanged) {
+        setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+      }
+      if (otherThrew) {
+        setOtherThrowPulse(true);
+        window.setTimeout(() => {
+          if (mountedRef.current) setOtherThrowPulse(false);
+        }, 250);
       }
       setTablePools((prev) => {
         const next = { ...prev };
@@ -482,7 +615,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         return next;
       });
       setBoardChips((prev) => [...prev.slice(-68), ...batch]);
-    }, 390);
+    }, 420);
     return () => window.clearInterval(iv);
   }, [phase]);
 
@@ -523,25 +656,64 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
           setSpecialTimes((prev) => ({ ...prev, [winId]: formatNowClock() }));
         }
 
-        // Settle player bets (supports Bird x2, Beast x2, Shark x24/x100, and individual animals!)
+        const calcZooPayout = (bets?: Record<ZooBetId, number>): number => {
+          if (!bets) return 0;
+          const total = Object.values(bets).reduce((a, b) => a + b, 0);
+          if (total <= 0) return 0;
+          if (winId === 'takeall') return 0;
+          if (winId === 'winmore') return total * 2;
+          if (winId === 'goldshark') return bets.shark * 100;
+          if (winId === 'shark') return bets.shark * 24;
+          let pay = 0;
+          if (winDef.group === 'bird' && bets.bird > 0) pay += bets.bird * 2;
+          if (winDef.group === 'beast' && bets.beast > 0) pay += bets.beast * 2;
+          const exact = bets[winId as ZooBetId] || 0;
+          if (exact > 0) pay += exact * winDef.multiplier;
+          return pay;
+        };
+
+        // Settle all 6 seated players
+        const nextSeatWins: Record<string, number> = {};
+        let anySeatWon = false;
+        seatsRef.current.forEach((seat) => {
+          const winPay = calcZooPayout(seatBetsRef.current[seat.id]);
+          if (winPay > 0) {
+            seat.balance += winPay;
+            seatTotalWonRef.current[seat.id] = (seatTotalWonRef.current[seat.id] ?? 0) + winPay;
+            nextSeatWins[seat.id] = winPay;
+            anySeatWon = true;
+          }
+        });
+        if (anySeatWon) {
+          setSeats(seatsRef.current.map((s) => ({ ...s })));
+        }
+        setSeatWinFloats(nextSeatWins);
+
+        // Settle all online players + crowd
+        let totalOnlineWin = 0;
+        onlinePlayersRef.current.forEach((op) => {
+          const winPay = calcZooPayout(seatBetsRef.current[op.id]);
+          if (winPay > 0) {
+            op.balance += winPay;
+            op.totalWon = (op.totalWon ?? 0) + winPay;
+            op.lastWin = winPay;
+            totalOnlineWin += winPay;
+          } else {
+            op.lastWin = 0;
+          }
+        });
+        setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+
+        const crowdWin = calcZooPayout(seatBetsRef.current.other);
+        const totalOtherWin = totalOnlineWin + crowdWin;
+        if (totalOtherWin > 0) {
+          setOtherWinFloat(totalOtherWin);
+        }
+
+        // Settle human player bets
         const bets = myBetsRef.current;
         const totalStaked = Object.values(bets).reduce((a, b) => a + b, 0);
-        let payout = 0;
-
-        if (winId === 'takeall') {
-          payout = 0;
-        } else if (winId === 'winmore') {
-          payout = totalStaked * 2;
-        } else if (winId === 'goldshark') {
-          payout += bets.shark * 100;
-        } else if (winId === 'shark') {
-          payout += bets.shark * 24;
-        } else {
-          if (winDef.group === 'bird' && bets.bird > 0) payout += bets.bird * 2;
-          if (winDef.group === 'beast' && bets.beast > 0) payout += bets.beast * 2;
-          const exactBet = bets[winId as ZooBetId] || 0;
-          if (exactBet > 0) payout += exactBet * winDef.multiplier;
-        }
+        const payout = calcZooPayout(bets);
 
         if (payout > 0) {
           soundFX.playWin();
@@ -559,6 +731,66 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
           setBoardChips([]);
           setTablePools(EMPTY_ZOO_BETS());
           setMyBets(EMPTY_ZOO_BETS());
+          seatBetsRef.current = {};
+          setSeatWinFloats({});
+          setOtherWinFloat(null);
+
+          // Remove busted (< 1 balance) players & bring in new players with 2000-5000 balance
+          const activeNames = new Set([
+            ...seatsRef.current.map((s) => s.name),
+            ...onlinePlayersRef.current.map((p) => p.name),
+          ]);
+          const exitedNames: string[] = [];
+          const joinedSeats: TableSeat[] = [];
+
+          seatsRef.current = seatsRef.current.map((seat) => {
+            if (seat.balance < 1) {
+              exitedNames.push(seat.name);
+              activeNames.delete(seat.name);
+              seatTotalWonRef.current[seat.id] = 0;
+              const replacement = createReplacementSeat(seat, activeNames);
+              activeNames.add(replacement.name);
+              joinedSeats.push(replacement);
+              return replacement;
+            }
+            return seat;
+          });
+
+          const exitedOnline: string[] = [];
+          const joinedOnline: OnlinePlayerEntry[] = [];
+          onlinePlayersRef.current = onlinePlayersRef.current.map((op) => {
+            if (op.balance < 1) {
+              exitedOnline.push(op.name);
+              activeNames.delete(op.name);
+              const replacement = createReplacementOnlinePlayer(activeNames);
+              activeNames.add(replacement.name);
+              joinedOnline.push(replacement);
+              return replacement;
+            }
+            return op;
+          });
+
+          if (joinedSeats.length > 0) {
+            setSeats(seatsRef.current.map((s) => ({ ...s })));
+            const joinedMap: Record<string, boolean> = {};
+            joinedSeats.forEach((p) => {
+              joinedMap[p.id] = true;
+            });
+            setJustJoinedSeats(joinedMap);
+            window.setTimeout(() => {
+              if (mountedRef.current) setJustJoinedSeats({});
+            }, 2600);
+            const newest = joinedSeats[0];
+            flashToast(`${exitedNames[0]} exited · ${newest.fullName} joined (₹${newest.balance})`);
+          }
+          if (joinedOnline.length > 0) {
+            setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+            if (joinedSeats.length === 0) {
+              const newestOp = joinedOnline[0];
+              flashToast(`${exitedOnline[0]} exited · ${newestOp.name} joined (₹${newestOp.balance})`);
+            }
+          }
+
           setPeriod((p) => p + 1);
           setPhase('betting');
           setTimer(14);
@@ -900,12 +1132,14 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             </div>
 
             {/* 6 Sliding Winged VIP Seats */}
-            {ZOO_SEATS.map((seat, idx) => {
+            {seats.map((seat, idx) => {
               const isLeft = seat.side === 'left';
               const rowIdx = isLeft ? idx : idx - 3;
               const topPos =
                 rowIdx === 0 ? 'top-[4%]' : rowIdx === 1 ? 'top-[36%]' : 'top-[68%]';
               const hasMagic = magicFx && magicFx.seatId === seat.id;
+              const seatWin = seatWinFloats[seat.id];
+              const isJustJoined = justJoinedSeats[seat.id];
               return (
                 <button
                   key={seat.id}
@@ -925,13 +1159,23 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   }}
                   aria-label={`View ${seat.name}`}
                   className={`absolute z-30 ${isLeft ? 'left-0' : 'right-0'} ${topPos} flex flex-col items-center w-[56px] transition-all duration-300 cursor-pointer ${
-                    phase === 'betting'
+                    phase === 'betting' || phase === 'result'
                       ? 'translate-x-0 opacity-100'
                       : isLeft
                       ? '-translate-x-16 opacity-0 pointer-events-none'
                       : 'translate-x-16 opacity-0 pointer-events-none'
                   }`}
                 >
+                  {seatWin && (
+                    <span className="pointer-events-none absolute -top-5 left-1/2 z-40 px-1.5 py-[1px] rounded-full bg-black/80 border border-[#a8ff47]/80 text-[10.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                      +₹{seatWin}
+                    </span>
+                  )}
+                  {isJustJoined && !seatWin && (
+                    <span className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[7px] font-black text-white shadow animate-bounce">
+                      NEW
+                    </span>
+                  )}
                   {hasMagic && (
                     <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[30px] animate-bounce">
                       {magicFx.icon}
@@ -941,10 +1185,19 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                     src={seat.frameSprite}
                     alt={seat.name}
                     referrerPolicy="no-referrer"
-                    className="w-[48px] h-[48px] rounded-full object-cover drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
+                    className={`w-[46px] h-[46px] rounded-full object-cover transition ${
+                      seatWin
+                        ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_12px_rgba(168,255,71,0.95)]'
+                        : isJustJoined
+                        ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_10px_rgba(52,211,153,0.9)]'
+                        : 'drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]'
+                    }`}
                   />
-                  <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[8px] font-bold text-[#ffdc9c] truncate max-w-[54px]">
+                  <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/80 text-[8px] font-bold text-[#ffdc9c] truncate max-w-[54px]">
                     {seat.name}
+                  </span>
+                  <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[7.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
+                    ₹{seat.balance.toLocaleString('en-IN')}
                   </span>
                 </button>
               );
@@ -1180,15 +1433,30 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
 
           <div className="flex items-center gap-3 pb-1">
             <button
+              ref={onlinePlayersBtnRef}
               type="button"
               onClick={() => {
                 soundFX.playClick();
                 setSubModal('players');
               }}
               aria-label="Online players"
-              className="w-10 h-10 rounded-full bg-[#6b4423] border-2 border-[#c28e53] text-amber-100 flex items-center justify-center active:scale-90 transition cursor-pointer"
+              className={`relative w-10 h-10 rounded-full bg-[#6b4423] border-2 text-amber-100 flex items-center justify-center active:scale-90 transition cursor-pointer ${
+                otherWinFloat !== null
+                  ? 'border-[#a8ff47] ring-2 ring-[#a8ff47] shadow-[0_0_16px_rgba(168,255,71,0.95)] scale-105'
+                  : otherThrowPulse
+                  ? 'border-amber-300 scale-105 shadow-[0_0_10px_rgba(251,191,36,0.75)]'
+                  : 'border-[#c28e53]'
+              }`}
             >
+              {otherWinFloat !== null && (
+                <span className="pointer-events-none absolute -top-7 left-1/2 z-50 px-2 py-[1.5px] rounded-full bg-black/85 border border-[#a8ff47] text-[11px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                  +₹{otherWinFloat}
+                </span>
+              )}
               <Users className="w-5 h-5" />
+              <span className="pointer-events-none absolute -bottom-1 -right-1 min-w-[16px] h-[14px] px-1 rounded-full bg-amber-500 border border-amber-100 text-[8.5px] font-black text-amber-950 flex items-center justify-center shadow">
+                {onlinePlayers.length}
+              </span>
             </button>
             <button
               type="button"
@@ -1322,6 +1590,22 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
       )}
       {subModal === 'players' && (
         <PlayersListModal
+          onlinePlayers={onlinePlayers}
+          winnerPlayers={[
+            ...onlinePlayers,
+            ...seats.map((s) => ({
+              id: s.id,
+              name: s.name,
+              region: s.region,
+              vip: s.vip,
+              balance: s.balance,
+              totalWon: seatTotalWonRef.current[s.id] ?? 0,
+              sprite: s.sprite,
+              ringClass: s.ringClass,
+              badgeBg: s.badgeBg,
+              crown: s.vip >= 7,
+            })),
+          ].sort((a, b) => (b.totalWon ?? 0) - (a.totalWon ?? 0) || b.balance - a.balance)}
           onSelectPlayer={(p) => {
             setSubModal(null);
             setSelectedPlayerInfo(p);
@@ -1331,7 +1615,11 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
       )}
       {selectedPlayerInfo && (
         <PlayerInfoModal
-          target={selectedPlayerInfo}
+          target={
+            seats.find((s) => s.id === selectedPlayerInfo.id) ??
+            onlinePlayers.find((p) => p.id === selectedPlayerInfo.id) ??
+            selectedPlayerInfo
+          }
           onSendMagic={(icon, label, targetName, targetId) => {
             setMagicFx({ icon, seatId: targetId, text: label });
             flashToast(`Sent ${icon} ${label} to ${targetName}!`);

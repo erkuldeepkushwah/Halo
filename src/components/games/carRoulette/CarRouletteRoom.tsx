@@ -11,7 +11,17 @@ import {
   PlayerInfoModal,
   PlayersListModal,
 } from '../dragonTiger/DvtSubModals';
-import { CasinoChip } from '../dragonTiger/dvtData';
+import {
+  CasinoChip,
+  OnlinePlayerEntry,
+  TableSeat,
+  createInitialOnlinePlayers,
+  createInitialSeatsFrom,
+  createReplacementOnlinePlayer,
+  createReplacementSeat,
+  pickCrowdChip,
+  pickSeatChip,
+} from '../dragonTiger/dvtData';
 
 export type CarBrandId =
   | 'ferrari'
@@ -78,13 +88,13 @@ const CAR_TRACK_24: Array<{ index: number; row: number; col: number; brandId: Ca
   { index: 23, row: 2, col: 1, brandId: 'bmw' },
 ];
 
-const CAR_SEATS = [
-  { id: 'car-s1', name: 'Mangala ..', fullName: 'Mangala Singh', region: 'India Gujarat', balance: 31820, vip: 3, sprite: '/assets/sprites/dvt/seat_5.png', frameSprite: '/assets/sprites/dvt/seat_frame_3.png', side: 'left' as const, ringClass: 'from-sky-200 via-cyan-400 to-blue-700', badgeBg: 'bg-sky-600' },
-  { id: 'car-s2', name: 'Santosh ..', fullName: 'Santosh Verma', region: 'India Bihar', balance: 24500, vip: 3, sprite: '/assets/sprites/dvt/seat_3.png', frameSprite: '/assets/sprites/dvt/seat_frame_3.png', side: 'left' as const, ringClass: 'from-sky-200 via-cyan-400 to-blue-700', badgeBg: 'bg-sky-600' },
-  { id: 'car-s3', name: 'Aryan ga..', fullName: 'Aryan Gamer', region: 'India Delhi', balance: 48200, vip: 4, sprite: '/assets/sprites/dvt/seat_3.png', frameSprite: '/assets/sprites/dvt/seat_frame_1.png', side: 'left' as const, ringClass: 'from-amber-200 via-amber-400 to-orange-600', badgeBg: 'bg-amber-600' },
-  { id: 'car-s4', name: 'namasvis..', fullName: 'Namasvis Pro', region: 'India Karnataka', balance: 79240, vip: 7, sprite: '/assets/sprites/dvt/seat_6.png', frameSprite: '/assets/sprites/dvt/seat_frame_2.png', side: 'right' as const, ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700', badgeBg: 'bg-purple-700' },
-  { id: 'car-s5', name: 'Abhishri..', fullName: 'Abhishri Sharma', region: 'India Mumbai', balance: 61900, vip: 6, sprite: '/assets/sprites/dvt/seat_1.png', frameSprite: '/assets/sprites/dvt/seat_frame_5.png', side: 'right' as const, ringClass: 'from-amber-200 via-yellow-400 to-red-600', badgeBg: 'bg-red-600' },
-  { id: 'car-s6', name: 'traffic ..', fullName: 'Traffic Rider', region: 'India Punjab', balance: 53400, vip: 6, sprite: '/assets/sprites/dvt/seat_5.png', frameSprite: '/assets/sprites/dvt/seat_frame_6.png', side: 'right' as const, ringClass: 'from-yellow-200 via-amber-400 to-red-600', badgeBg: 'bg-red-600' },
+const CAR_SEATS: TableSeat[] = [
+  { id: 'car-s1', name: 'Mangala ..', fullName: 'Mangala Singh', region: 'India Gujarat', balance: 3182, vip: 3, sprite: '/assets/sprites/dvt/seat_5.png', frameSprite: '/assets/sprites/dvt/seat_frame_3.png', side: 'left', ringClass: 'from-sky-200 via-cyan-400 to-blue-700', badgeBg: 'bg-sky-600' },
+  { id: 'car-s2', name: 'Santosh ..', fullName: 'Santosh Verma', region: 'India Bihar', balance: 2450, vip: 3, sprite: '/assets/sprites/dvt/seat_3.png', frameSprite: '/assets/sprites/dvt/seat_frame_3.png', side: 'left', ringClass: 'from-sky-200 via-cyan-400 to-blue-700', badgeBg: 'bg-sky-600' },
+  { id: 'car-s3', name: 'Aryan ga..', fullName: 'Aryan Gamer', region: 'India Delhi', balance: 4820, vip: 4, sprite: '/assets/sprites/dvt/seat_3.png', frameSprite: '/assets/sprites/dvt/seat_frame_1.png', side: 'left', ringClass: 'from-amber-200 via-amber-400 to-orange-600', badgeBg: 'bg-amber-600' },
+  { id: 'car-s4', name: 'namasvis..', fullName: 'Namasvis Pro', region: 'India Karnataka', balance: 3924, vip: 7, sprite: '/assets/sprites/dvt/seat_6.png', frameSprite: '/assets/sprites/dvt/seat_frame_2.png', side: 'right', ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700', badgeBg: 'bg-purple-700' },
+  { id: 'car-s5', name: 'Abhishri..', fullName: 'Abhishri Sharma', region: 'India Mumbai', balance: 4190, vip: 6, sprite: '/assets/sprites/dvt/seat_1.png', frameSprite: '/assets/sprites/dvt/seat_frame_5.png', side: 'right', ringClass: 'from-amber-200 via-yellow-400 to-red-600', badgeBg: 'bg-red-600' },
+  { id: 'car-s6', name: 'traffic ..', fullName: 'Traffic Rider', region: 'India Punjab', balance: 2340, vip: 6, sprite: '/assets/sprites/dvt/seat_5.png', frameSprite: '/assets/sprites/dvt/seat_frame_6.png', side: 'right', ringClass: 'from-yellow-200 via-amber-400 to-red-600', badgeBg: 'bg-red-600' },
 ];
 
 const INITIAL_CAR_HISTORY: CarBrandId[] = [
@@ -227,6 +237,15 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
     ringClass: string;
     badgeBg: string;
   } | null>(null);
+  const [seats, setSeats] = useState<TableSeat[]>(() => createInitialSeatsFrom(CAR_SEATS));
+  const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayerEntry[]>(() =>
+    createInitialOnlinePlayers()
+  );
+  const [seatWinFloats, setSeatWinFloats] = useState<Record<string, number>>({});
+  const [otherWinFloat, setOtherWinFloat] = useState<number | null>(null);
+  const [otherThrowPulse, setOtherThrowPulse] = useState<boolean>(false);
+  const [justJoinedSeats, setJustJoinedSeats] = useState<Record<string, boolean>>({});
+
   const [magicFx, setMagicFx] = useState<{ icon: string; seatId: string; text: string } | null>(
     null
   );
@@ -235,6 +254,15 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
   myBetsRef.current = myBets;
   const activeSlotRef = useRef(activeSlot);
   activeSlotRef.current = activeSlot;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
+  const seatsRef = useRef<TableSeat[]>(seats);
+  const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
+  const seatBetsRef = useRef<Record<string, Record<CarBrandId, number>>>({});
+  const seatTotalWonRef = useRef<Record<string, number>>({});
+  const onlinePlayersBtnRef = useRef<HTMLButtonElement | null>(null);
   const onAdjustRef = useRef(onAdjustBalance);
   onAdjustRef.current = onAdjustBalance;
   const spinTimerRef = useRef<number | null>(null);
@@ -258,20 +286,113 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
     setTimeout(() => setDrawingNotice((c) => (c === msg ? null : c)), 2000);
   }, []);
 
-  // Bot chip tossing during Betting phase
+  // All 6 Seated Players + Online Players (2000-5000 balance) continuously betting every round
   useEffect(() => {
     if (phase !== 'betting') return;
     const weighted: CarBrandId[] = [
       'mercedes', 'mercedes', 'bmw', 'bmw', 'lexus', 'lexus', 'vw', 'vw',
       'porsche', 'maserati', 'lambo', 'ferrari',
     ];
-    const botVals = [1, 5, 10, 20, 50, 100, 500];
     const iv = window.setInterval(() => {
+      if (phaseRef.current !== 'betting' || timerRef.current <= 1) return;
+
       const batch: PlacedCarChip[] = [];
       const addPools = EMPTY_CAR_NUMS();
+      let seatsChanged = false;
+      let onlineChanged = false;
+      let otherThrew = false;
+
+      const activeSeats = seatsRef.current.filter((s) => s.balance >= 1);
+      const activeOnline = onlinePlayersRef.current.filter((p) => p.balance >= 1);
+      const sumBets = (rec?: Record<CarBrandId, number>) =>
+        rec ? Object.values(rec).reduce((a, b) => a + b, 0) : 0;
+
       for (let k = 0; k < 3; k += 1) {
+        const unbetSeats = activeSeats.filter((s) => sumBets(seatBetsRef.current[s.id]) === 0);
+        const unbetOnline = activeOnline.filter((p) => sumBets(seatBetsRef.current[p.id]) === 0);
+
+        let targetType: 'seat' | 'online' | 'crowd' = 'crowd';
+        if (unbetSeats.length > 0 && (unbetOnline.length === 0 || k % 2 === 0)) {
+          targetType = 'seat';
+        } else if (unbetOnline.length > 0) {
+          targetType = 'online';
+        } else if (activeSeats.length > 0 && (activeOnline.length === 0 || Math.random() < 0.55)) {
+          targetType = 'seat';
+        } else if (activeOnline.length > 0) {
+          targetType = 'online';
+        }
+
         const brandId = weighted[Math.floor(Math.random() * weighted.length)];
-        const val = botVals[Math.floor(Math.random() * botVals.length)];
+
+        if (targetType === 'seat') {
+          const seat =
+            unbetSeats.length > 0
+              ? unbetSeats[Math.floor(Math.random() * unbetSeats.length)]
+              : activeSeats[Math.floor(Math.random() * activeSeats.length)];
+          if (seat && seat.balance >= 1) {
+            const val = pickSeatChip(seat.balance);
+            if (val > 0) {
+              seat.balance = Math.max(0, seat.balance - val);
+              seatsChanged = true;
+              if (!seatBetsRef.current[seat.id]) {
+                seatBetsRef.current[seat.id] = EMPTY_CAR_NUMS();
+              }
+              seatBetsRef.current[seat.id][brandId] += val;
+              addPools[brandId] += val;
+              const idx = seatsRef.current.findIndex((s) => s.id === seat.id);
+              const rowIdx = seat.side === 'left' ? idx : idx - 3;
+              batch.push({
+                id: `cc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
+                brandId,
+                value: val,
+                x: 20 + Math.random() * 60,
+                y: 28 + Math.random() * 48,
+                fromX: seat.side === 'left' ? -115 : 115,
+                fromY: -90 + Math.max(0, rowIdx) * 75,
+              });
+              continue;
+            }
+          }
+        }
+
+        if (targetType === 'online') {
+          const op =
+            unbetOnline.length > 0
+              ? unbetOnline[Math.floor(Math.random() * unbetOnline.length)]
+              : activeOnline[Math.floor(Math.random() * activeOnline.length)];
+          if (op && op.balance >= 1) {
+            const val = pickSeatChip(op.balance);
+            if (val > 0) {
+              op.balance = Math.max(0, op.balance - val);
+              onlineChanged = true;
+              otherThrew = true;
+              if (!seatBetsRef.current[op.id]) {
+                seatBetsRef.current[op.id] = EMPTY_CAR_NUMS();
+              }
+              seatBetsRef.current[op.id][brandId] += val;
+              addPools[brandId] += val;
+              batch.push({
+                id: `cc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
+                brandId,
+                value: val,
+                x: 20 + Math.random() * 60,
+                y: 28 + Math.random() * 48,
+                fromX: 85,
+                fromY: 145,
+              });
+              continue;
+            }
+          }
+        }
+
+        const val = pickCrowdChip(
+          brandId === 'ferrari' || brandId === 'lambo' || brandId === 'maserati'
+        );
+        otherThrew = true;
+        if (!seatBetsRef.current.other) {
+          seatBetsRef.current.other = EMPTY_CAR_NUMS();
+        }
+        seatBetsRef.current.other[brandId] += val;
         addPools[brandId] += val;
         batch.push({
           id: `cc-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
@@ -279,9 +400,22 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
           value: val,
           x: 20 + Math.random() * 60,
           y: 28 + Math.random() * 48,
-          fromX: Math.random() < 0.5 ? -110 : 110,
-          fromY: -90 + Math.random() * 160,
+          fromX: 85,
+          fromY: 145,
         });
+      }
+
+      if (seatsChanged) {
+        setSeats(seatsRef.current.map((s) => ({ ...s })));
+      }
+      if (onlineChanged) {
+        setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+      }
+      if (otherThrew) {
+        setOtherThrowPulse(true);
+        window.setTimeout(() => {
+          if (mountedRef.current) setOtherThrowPulse(false);
+        }, 250);
       }
       setTablePools((prev) => ({
         ferrari: prev.ferrari + addPools.ferrari,
@@ -334,6 +468,46 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
           setLastBigTimes((prev) => ({ ...prev, [winId]: formatNowClock() }));
         }
 
+        // Settle all 6 seated players
+        const nextSeatWins: Record<string, number> = {};
+        let anySeatWon = false;
+        seatsRef.current.forEach((seat) => {
+          const stake = seatBetsRef.current[seat.id]?.[winId] ?? 0;
+          if (stake > 0) {
+            const winPay = stake * winDef.multiplier;
+            seat.balance += winPay;
+            seatTotalWonRef.current[seat.id] = (seatTotalWonRef.current[seat.id] ?? 0) + winPay;
+            nextSeatWins[seat.id] = winPay;
+            anySeatWon = true;
+          }
+        });
+        if (anySeatWon) {
+          setSeats(seatsRef.current.map((s) => ({ ...s })));
+        }
+        setSeatWinFloats(nextSeatWins);
+
+        // Settle online players + crowd
+        let totalOnlineWin = 0;
+        onlinePlayersRef.current.forEach((op) => {
+          const stake = seatBetsRef.current[op.id]?.[winId] ?? 0;
+          if (stake > 0) {
+            const winPay = stake * winDef.multiplier;
+            op.balance += winPay;
+            op.totalWon = (op.totalWon ?? 0) + winPay;
+            op.lastWin = winPay;
+            totalOnlineWin += winPay;
+          } else {
+            op.lastWin = 0;
+          }
+        });
+        setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+
+        const crowdStake = seatBetsRef.current.other?.[winId] ?? 0;
+        const totalOtherWin = totalOnlineWin + crowdStake * winDef.multiplier;
+        if (totalOtherWin > 0) {
+          setOtherWinFloat(totalOtherWin);
+        }
+
         const bets = myBetsRef.current;
         const totalStaked = Object.values(bets).reduce((a, b) => a + b, 0);
         const winBet = bets[winId] || 0;
@@ -354,6 +528,66 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
           setBoardChips([]);
           setTablePools(EMPTY_CAR_NUMS());
           setMyBets(EMPTY_CAR_NUMS());
+          seatBetsRef.current = {};
+          setSeatWinFloats({});
+          setOtherWinFloat(null);
+
+          // Remove busted (< 1 balance) players & bring in replacements (2000-5000 balance)
+          const activeNames = new Set([
+            ...seatsRef.current.map((s) => s.name),
+            ...onlinePlayersRef.current.map((p) => p.name),
+          ]);
+          const exitedNames: string[] = [];
+          const joinedSeats: TableSeat[] = [];
+
+          seatsRef.current = seatsRef.current.map((seat) => {
+            if (seat.balance < 1) {
+              exitedNames.push(seat.name);
+              activeNames.delete(seat.name);
+              seatTotalWonRef.current[seat.id] = 0;
+              const replacement = createReplacementSeat(seat, activeNames);
+              activeNames.add(replacement.name);
+              joinedSeats.push(replacement);
+              return replacement;
+            }
+            return seat;
+          });
+
+          const exitedOnline: string[] = [];
+          const joinedOnline: OnlinePlayerEntry[] = [];
+          onlinePlayersRef.current = onlinePlayersRef.current.map((op) => {
+            if (op.balance < 1) {
+              exitedOnline.push(op.name);
+              activeNames.delete(op.name);
+              const replacement = createReplacementOnlinePlayer(activeNames);
+              activeNames.add(replacement.name);
+              joinedOnline.push(replacement);
+              return replacement;
+            }
+            return op;
+          });
+
+          if (joinedSeats.length > 0) {
+            setSeats(seatsRef.current.map((s) => ({ ...s })));
+            const joinedMap: Record<string, boolean> = {};
+            joinedSeats.forEach((p) => {
+              joinedMap[p.id] = true;
+            });
+            setJustJoinedSeats(joinedMap);
+            window.setTimeout(() => {
+              if (mountedRef.current) setJustJoinedSeats({});
+            }, 2600);
+            const newest = joinedSeats[0];
+            flashToast(`${exitedNames[0]} exited · ${newest.fullName} joined (₹${newest.balance})`);
+          }
+          if (joinedOnline.length > 0) {
+            setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+            if (joinedSeats.length === 0) {
+              const newestOp = joinedOnline[0];
+              flashToast(`${exitedOnline[0]} exited · ${newestOp.name} joined (₹${newestOp.balance})`);
+            }
+          }
+
           setPeriod((p) => p + 1);
           setPhase('betting');
           setTimer(14);
@@ -668,13 +902,15 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               </div>
             </div>
 
-            {/* 6 Sliding Winged VIP Seats (Slide IN during Bet Time, Slide OUT during Showdown) */}
-            {CAR_SEATS.map((seat, idx) => {
+            {/* 6 Sliding Winged VIP Seats (Slide IN during Bet Time & Result, Slide OUT during Spin) */}
+            {seats.map((seat, idx) => {
               const isLeft = seat.side === 'left';
               const rowIdx = isLeft ? idx : idx - 3;
               const topPos =
                 rowIdx === 0 ? 'top-[7%]' : rowIdx === 1 ? 'top-[38%]' : 'top-[69%]';
               const hasMagic = magicFx && magicFx.seatId === seat.id;
+              const seatWin = seatWinFloats[seat.id];
+              const isJustJoined = justJoinedSeats[seat.id];
               return (
                 <button
                   key={seat.id}
@@ -694,13 +930,23 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                   }}
                   aria-label={`View ${seat.name}`}
                   className={`absolute z-30 ${isLeft ? '-left-1.5' : '-right-1.5'} ${topPos} flex flex-col items-center w-[56px] transition-all duration-300 cursor-pointer ${
-                    phase === 'betting'
+                    phase === 'betting' || phase === 'result'
                       ? 'translate-x-0 opacity-100'
                       : isLeft
                       ? '-translate-x-16 opacity-0 pointer-events-none'
                       : 'translate-x-16 opacity-0 pointer-events-none'
                   }`}
                 >
+                  {seatWin && (
+                    <span className="pointer-events-none absolute -top-5 left-1/2 z-40 px-1.5 py-[1px] rounded-full bg-black/80 border border-[#a8ff47]/80 text-[10.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                      +₹{seatWin}
+                    </span>
+                  )}
+                  {isJustJoined && !seatWin && (
+                    <span className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[7px] font-black text-white shadow animate-bounce">
+                      NEW
+                    </span>
+                  )}
                   {hasMagic && (
                     <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[30px] animate-bounce">
                       {magicFx.icon}
@@ -710,10 +956,19 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                     src={seat.frameSprite}
                     alt={seat.name}
                     referrerPolicy="no-referrer"
-                    className="w-[50px] h-[50px] rounded-full object-cover drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
+                    className={`w-[48px] h-[48px] rounded-full object-cover transition ${
+                      seatWin
+                        ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_12px_rgba(168,255,71,0.95)]'
+                        : isJustJoined
+                        ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_10px_rgba(52,211,153,0.9)]'
+                        : 'drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]'
+                    }`}
                   />
-                  <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px]">
+                  <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px]">
                     {seat.name}
+                  </span>
+                  <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[7.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
+                    ₹{seat.balance.toLocaleString('en-IN')}
                   </span>
                 </button>
               );
@@ -859,15 +1114,30 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
 
           <div className="flex items-center gap-3 pb-1">
             <button
+              ref={onlinePlayersBtnRef}
               type="button"
               onClick={() => {
                 soundFX.playClick();
                 setSubModal('players');
               }}
               aria-label="Online players"
-              className="w-10 h-10 rounded-full bg-[#132945] border-2 border-cyan-300/50 text-cyan-100 flex items-center justify-center active:scale-90 transition cursor-pointer"
+              className={`relative w-10 h-10 rounded-full bg-[#132945] border-2 text-cyan-100 flex items-center justify-center active:scale-90 transition cursor-pointer ${
+                otherWinFloat !== null
+                  ? 'border-[#a8ff47] ring-2 ring-[#a8ff47] shadow-[0_0_16px_rgba(168,255,71,0.95)] scale-105'
+                  : otherThrowPulse
+                  ? 'border-amber-300 scale-105 shadow-[0_0_10px_rgba(251,191,36,0.75)]'
+                  : 'border-cyan-300/50'
+              }`}
             >
+              {otherWinFloat !== null && (
+                <span className="pointer-events-none absolute -top-7 left-1/2 z-50 px-2 py-[1.5px] rounded-full bg-black/85 border border-[#a8ff47] text-[11px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                  +₹{otherWinFloat}
+                </span>
+              )}
               <Users className="w-5 h-5" />
+              <span className="pointer-events-none absolute -bottom-1 -right-1 min-w-[16px] h-[14px] px-1 rounded-full bg-amber-500 border border-amber-100 text-[8.5px] font-black text-amber-950 flex items-center justify-center shadow">
+                {onlinePlayers.length}
+              </span>
             </button>
             <button
               type="button"
@@ -1042,6 +1312,22 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
       )}
       {subModal === 'players' && (
         <PlayersListModal
+          onlinePlayers={onlinePlayers}
+          winnerPlayers={[
+            ...onlinePlayers,
+            ...seats.map((s) => ({
+              id: s.id,
+              name: s.name,
+              region: s.region,
+              vip: s.vip,
+              balance: s.balance,
+              totalWon: seatTotalWonRef.current[s.id] ?? 0,
+              sprite: s.sprite,
+              ringClass: s.ringClass,
+              badgeBg: s.badgeBg,
+              crown: s.vip >= 7,
+            })),
+          ].sort((a, b) => (b.totalWon ?? 0) - (a.totalWon ?? 0) || b.balance - a.balance)}
           onSelectPlayer={(p) => {
             setSubModal(null);
             setSelectedPlayerInfo(p);
@@ -1051,7 +1337,11 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
       )}
       {selectedPlayerInfo && (
         <PlayerInfoModal
-          target={selectedPlayerInfo}
+          target={
+            seats.find((s) => s.id === selectedPlayerInfo.id) ??
+            onlinePlayers.find((p) => p.id === selectedPlayerInfo.id) ??
+            selectedPlayerInfo
+          }
           onSendMagic={(icon, label, targetName, targetId) => {
             setMagicFx({ icon, seatId: targetId, text: label });
             flashToast(`Sent ${icon} ${label} to ${targetName}!`);

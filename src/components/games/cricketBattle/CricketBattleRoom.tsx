@@ -11,7 +11,17 @@ import {
   PlayerInfoModal,
   PlayersListModal,
 } from '../dragonTiger/DvtSubModals';
-import { CasinoChip } from '../dragonTiger/dvtData';
+import {
+  CasinoChip,
+  OnlinePlayerEntry,
+  TableSeat,
+  createInitialOnlinePlayers,
+  createInitialSeatsFrom,
+  createReplacementOnlinePlayer,
+  createReplacementSeat,
+  pickCrowdChip,
+  pickSeatChip,
+} from '../dragonTiger/dvtData';
 import {
   BOARD_TRACK_24,
   CRICKET_SEATS,
@@ -218,6 +228,15 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
     ringClass: string;
     badgeBg: string;
   } | null>(null);
+  const [seats, setSeats] = useState<TableSeat[]>(() => createInitialSeatsFrom(CRICKET_SEATS));
+  const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayerEntry[]>(() =>
+    createInitialOnlinePlayers()
+  );
+  const [seatWinFloats, setSeatWinFloats] = useState<Record<string, number>>({});
+  const [otherWinFloat, setOtherWinFloat] = useState<number | null>(null);
+  const [otherThrowPulse, setOtherThrowPulse] = useState<boolean>(false);
+  const [justJoinedSeats, setJustJoinedSeats] = useState<Record<string, boolean>>({});
+
   const [magicFx, setMagicFx] = useState<{ icon: string; seatId: string; text: string } | null>(
     null
   );
@@ -227,6 +246,15 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
   myBetsRef.current = myBets;
   const activeSlotRef = useRef(activeSlot);
   activeSlotRef.current = activeSlot;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
+  const seatsRef = useRef<TableSeat[]>(seats);
+  const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
+  const seatBetsRef = useRef<Record<string, Record<CricketTeamId, number>>>({});
+  const seatTotalWonRef = useRef<Record<string, number>>({});
+  const onlinePlayersBtnRef = useRef<HTMLButtonElement | null>(null);
   const onAdjustRef = useRef(onAdjustBalance);
   onAdjustRef.current = onAdjustBalance;
   const spinTimeoutRef = useRef<number | null>(null);
@@ -254,42 +282,135 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
     }, 2000);
   }, []);
 
-  // Simulated table bot chip tossing during Betting phase
+  // All 6 Seated Players + Online Players (2000-5000 balance) continuously betting every round
   useEffect(() => {
     if (phase !== 'betting') return;
     const weightedTeams: CricketTeamId[] = [
       'csk', 'csk', 'csk', 'csk', 'kkr', 'kkr', 'kkr',
       'pbks', 'pbks', 'srh', 'srh', 'rcb', 'lsg', 'dc', 'mi',
     ];
-    const botChips = [1, 5, 10, 20, 50, 100, 500];
-    const origins = [
-      { x: -130, y: -120 },
-      { x: -130, y: -60 },
-      { x: -130, y: 0 },
-      { x: 130, y: -120 },
-      { x: 130, y: -60 },
-      { x: 130, y: 0 },
-      { x: 40, y: 120 },
-    ];
 
     const iv = window.setInterval(() => {
+      if (phaseRef.current !== 'betting' || timerRef.current <= 1) return;
+
       const batch: PlacedCricketChip[] = [];
       const deltaPools = EMPTY_TEAM_NUMS();
+      let seatsChanged = false;
+      let onlineChanged = false;
+      let otherThrew = false;
+
+      const activeSeats = seatsRef.current.filter((s) => s.balance >= 1);
+      const activeOnline = onlinePlayersRef.current.filter((p) => p.balance >= 1);
+      const sumBets = (rec?: Record<CricketTeamId, number>) =>
+        rec ? Object.values(rec).reduce((a, b) => a + b, 0) : 0;
 
       for (let k = 0; k < 3; k += 1) {
+        const unbetSeats = activeSeats.filter((s) => sumBets(seatBetsRef.current[s.id]) === 0);
+        const unbetOnline = activeOnline.filter((p) => sumBets(seatBetsRef.current[p.id]) === 0);
+
+        let targetType: 'seat' | 'online' | 'crowd' = 'crowd';
+        if (unbetSeats.length > 0 && (unbetOnline.length === 0 || k % 2 === 0)) {
+          targetType = 'seat';
+        } else if (unbetOnline.length > 0) {
+          targetType = 'online';
+        } else if (activeSeats.length > 0 && (activeOnline.length === 0 || Math.random() < 0.55)) {
+          targetType = 'seat';
+        } else if (activeOnline.length > 0) {
+          targetType = 'online';
+        }
+
         const teamId = weightedTeams[Math.floor(Math.random() * weightedTeams.length)];
-        const val = botChips[Math.floor(Math.random() * botChips.length)];
+
+        if (targetType === 'seat') {
+          const seat =
+            unbetSeats.length > 0
+              ? unbetSeats[Math.floor(Math.random() * unbetSeats.length)]
+              : activeSeats[Math.floor(Math.random() * activeSeats.length)];
+          if (seat && seat.balance >= 1) {
+            const val = pickSeatChip(seat.balance);
+            if (val > 0) {
+              seat.balance = Math.max(0, seat.balance - val);
+              seatsChanged = true;
+              if (!seatBetsRef.current[seat.id]) {
+                seatBetsRef.current[seat.id] = EMPTY_TEAM_NUMS();
+              }
+              seatBetsRef.current[seat.id][teamId] += val;
+              deltaPools[teamId] += val;
+              const idx = seatsRef.current.findIndex((s) => s.id === seat.id);
+              const rowIdx = seat.side === 'left' ? idx : idx - 3;
+              batch.push({
+                id: `cb-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
+                teamId,
+                value: val,
+                x: 24 + Math.random() * 52,
+                y: 26 + Math.random() * 44,
+                fromX: seat.side === 'left' ? -130 : 130,
+                fromY: -120 + Math.max(0, rowIdx) * 60,
+              });
+              continue;
+            }
+          }
+        }
+
+        if (targetType === 'online') {
+          const op =
+            unbetOnline.length > 0
+              ? unbetOnline[Math.floor(Math.random() * unbetOnline.length)]
+              : activeOnline[Math.floor(Math.random() * activeOnline.length)];
+          if (op && op.balance >= 1) {
+            const val = pickSeatChip(op.balance);
+            if (val > 0) {
+              op.balance = Math.max(0, op.balance - val);
+              onlineChanged = true;
+              otherThrew = true;
+              if (!seatBetsRef.current[op.id]) {
+                seatBetsRef.current[op.id] = EMPTY_TEAM_NUMS();
+              }
+              seatBetsRef.current[op.id][teamId] += val;
+              deltaPools[teamId] += val;
+              batch.push({
+                id: `cb-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
+                teamId,
+                value: val,
+                x: 24 + Math.random() * 52,
+                y: 26 + Math.random() * 44,
+                fromX: 60,
+                fromY: 120,
+              });
+              continue;
+            }
+          }
+        }
+
+        const val = pickCrowdChip(CRICKET_TEAM_MAP[teamId].multiplier >= 15);
+        otherThrew = true;
+        if (!seatBetsRef.current.other) {
+          seatBetsRef.current.other = EMPTY_TEAM_NUMS();
+        }
+        seatBetsRef.current.other[teamId] += val;
         deltaPools[teamId] += val;
-        const orig = origins[Math.floor(Math.random() * origins.length)];
         batch.push({
           id: `cb-${Date.now()}-${k}-${Math.random().toString(36).slice(2, 6)}`,
           teamId,
           value: val,
           x: 24 + Math.random() * 52,
           y: 26 + Math.random() * 44,
-          fromX: orig.x,
-          fromY: orig.y,
+          fromX: 60,
+          fromY: 120,
         });
+      }
+
+      if (seatsChanged) {
+        setSeats(seatsRef.current.map((s) => ({ ...s })));
+      }
+      if (onlineChanged) {
+        setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+      }
+      if (otherThrew) {
+        setOtherThrowPulse(true);
+        window.setTimeout(() => {
+          if (mountedRef.current) setOtherThrowPulse(false);
+        }, 250);
       }
 
       setTablePools((prev) => ({
@@ -303,7 +424,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
         csk: prev.csk + deltaPools.csk,
       }));
       setBoardChips((prev) => [...prev.slice(-46), ...batch]);
-    }, 450);
+    }, 440);
 
     return () => window.clearInterval(iv);
   }, [phase]);
@@ -351,6 +472,46 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
         setShowVictoryPopup(true);
         setHistory((h) => [...h.slice(-29), winTeamId]);
 
+        // Settle all 6 seated players
+        const nextSeatWins: Record<string, number> = {};
+        let anySeatWon = false;
+        seatsRef.current.forEach((seat) => {
+          const stake = seatBetsRef.current[seat.id]?.[winTeamId] ?? 0;
+          if (stake > 0) {
+            const winPay = stake * winTeam.multiplier;
+            seat.balance += winPay;
+            seatTotalWonRef.current[seat.id] = (seatTotalWonRef.current[seat.id] ?? 0) + winPay;
+            nextSeatWins[seat.id] = winPay;
+            anySeatWon = true;
+          }
+        });
+        if (anySeatWon) {
+          setSeats(seatsRef.current.map((s) => ({ ...s })));
+        }
+        setSeatWinFloats(nextSeatWins);
+
+        // Settle online players + crowd
+        let totalOnlineWin = 0;
+        onlinePlayersRef.current.forEach((op) => {
+          const stake = seatBetsRef.current[op.id]?.[winTeamId] ?? 0;
+          if (stake > 0) {
+            const winPay = stake * winTeam.multiplier;
+            op.balance += winPay;
+            op.totalWon = (op.totalWon ?? 0) + winPay;
+            op.lastWin = winPay;
+            totalOnlineWin += winPay;
+          } else {
+            op.lastWin = 0;
+          }
+        });
+        setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+
+        const crowdStake = seatBetsRef.current.other?.[winTeamId] ?? 0;
+        const totalOtherWin = totalOnlineWin + crowdStake * winTeam.multiplier;
+        if (totalOtherWin > 0) {
+          setOtherWinFloat(totalOtherWin);
+        }
+
         // Settle player bets
         const bets = myBetsRef.current;
         const totalStaked = Object.values(bets).reduce((a, b) => a + b, 0);
@@ -371,7 +532,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           setLastRoundBets({ ...bets });
         }
 
-        // Hold sunburst victory popup, then launch fresh round
+        // Hold sunburst victory popup, then launch fresh round & replace busted players
         spinTimeoutRef.current = window.setTimeout(() => {
           if (!mountedRef.current) return;
           setShowVictoryPopup(false);
@@ -379,6 +540,65 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           setBoardChips([]);
           setTablePools(EMPTY_TEAM_NUMS());
           setMyBets(EMPTY_TEAM_NUMS());
+          seatBetsRef.current = {};
+          setSeatWinFloats({});
+          setOtherWinFloat(null);
+
+          const activeNames = new Set([
+            ...seatsRef.current.map((s) => s.name),
+            ...onlinePlayersRef.current.map((p) => p.name),
+          ]);
+          const exitedNames: string[] = [];
+          const joinedSeats: TableSeat[] = [];
+
+          seatsRef.current = seatsRef.current.map((seat) => {
+            if (seat.balance < 1) {
+              exitedNames.push(seat.name);
+              activeNames.delete(seat.name);
+              seatTotalWonRef.current[seat.id] = 0;
+              const replacement = createReplacementSeat(seat, activeNames);
+              activeNames.add(replacement.name);
+              joinedSeats.push(replacement);
+              return replacement;
+            }
+            return seat;
+          });
+
+          const exitedOnline: string[] = [];
+          const joinedOnline: OnlinePlayerEntry[] = [];
+          onlinePlayersRef.current = onlinePlayersRef.current.map((op) => {
+            if (op.balance < 1) {
+              exitedOnline.push(op.name);
+              activeNames.delete(op.name);
+              const replacement = createReplacementOnlinePlayer(activeNames);
+              activeNames.add(replacement.name);
+              joinedOnline.push(replacement);
+              return replacement;
+            }
+            return op;
+          });
+
+          if (joinedSeats.length > 0) {
+            setSeats(seatsRef.current.map((s) => ({ ...s })));
+            const joinedMap: Record<string, boolean> = {};
+            joinedSeats.forEach((p) => {
+              joinedMap[p.id] = true;
+            });
+            setJustJoinedSeats(joinedMap);
+            window.setTimeout(() => {
+              if (mountedRef.current) setJustJoinedSeats({});
+            }, 2600);
+            const newest = joinedSeats[0];
+            flashToast(`${exitedNames[0]} exited · ${newest.fullName} joined (₹${newest.balance})`);
+          }
+          if (joinedOnline.length > 0) {
+            setOnlinePlayers(onlinePlayersRef.current.map((p) => ({ ...p })));
+            if (joinedSeats.length === 0) {
+              const newestOp = joinedOnline[0];
+              flashToast(`${exitedOnline[0]} exited · ${newestOp.name} joined (₹${newestOp.balance})`);
+            }
+          }
+
           setPeriod((p) => p + 1);
           setPhase('betting');
           setTimer(14);
@@ -728,13 +948,15 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
               </div>
             </div>
 
-            {/* 6 Floating Ornate Winged VIP Seats (Slide IN during Bet Time, Slide OUT cleanly during Showdown) */}
-            {CRICKET_SEATS.map((seat, idx) => {
+            {/* 6 Floating Ornate Winged VIP Seats (Slide IN during Bet Time & Result, Slide OUT during Spin) */}
+            {seats.map((seat, idx) => {
               const isLeft = seat.side === 'left';
               const rowIdx = isLeft ? idx : idx - 3;
               const topPos =
                 rowIdx === 0 ? 'top-[8%]' : rowIdx === 1 ? 'top-[38%]' : 'top-[68%]';
               const hasMagic = magicFx && magicFx.seatId === seat.id;
+              const seatWin = seatWinFloats[seat.id];
+              const isJustJoined = justJoinedSeats[seat.id];
 
               return (
                 <button
@@ -755,13 +977,23 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                   }}
                   aria-label={`View ${seat.name} profile`}
                   className={`absolute z-30 ${isLeft ? '-left-1.5' : '-right-1.5'} ${topPos} flex flex-col items-center w-[58px] transition-all duration-300 cursor-pointer ${
-                    phase === 'betting'
+                    phase === 'betting' || phase === 'result'
                       ? 'translate-x-0 opacity-100'
                       : isLeft
                       ? '-translate-x-16 opacity-0 pointer-events-none'
                       : 'translate-x-16 opacity-0 pointer-events-none'
                   }`}
                 >
+                  {seatWin && (
+                    <span className="pointer-events-none absolute -top-5 left-1/2 z-40 px-1.5 py-[1px] rounded-full bg-black/80 border border-[#a8ff47]/80 text-[10.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                      +₹{seatWin}
+                    </span>
+                  )}
+                  {isJustJoined && !seatWin && (
+                    <span className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[7px] font-black text-white shadow animate-bounce">
+                      NEW
+                    </span>
+                  )}
                   {hasMagic && (
                     <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[32px] animate-bounce drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]">
                       {magicFx.icon}
@@ -771,10 +1003,19 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                     src={seat.frameSprite}
                     alt={seat.name}
                     referrerPolicy="no-referrer"
-                    className="w-[52px] h-[52px] rounded-full object-cover drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]"
+                    className={`w-[50px] h-[50px] rounded-full object-cover transition ${
+                      seatWin
+                        ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_12px_rgba(168,255,71,0.95)]'
+                        : isJustJoined
+                        ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_10px_rgba(52,211,153,0.9)]'
+                        : 'drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]'
+                    }`}
                   />
-                  <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/75 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[58px] shadow">
+                  <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[58px] shadow">
                     {seat.name}
+                  </span>
+                  <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[7.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
+                    ₹{seat.balance.toLocaleString('en-IN')}
                   </span>
                 </button>
               );
@@ -923,15 +1164,30 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
 
           <div className="flex items-center gap-3 pb-1">
             <button
+              ref={onlinePlayersBtnRef}
               type="button"
               onClick={() => {
                 soundFX.playClick();
                 setSubModal('players');
               }}
               aria-label="Online players"
-              className="w-10 h-10 rounded-full bg-white/8 border border-white/20 text-slate-200 flex items-center justify-center active:scale-90 transition cursor-pointer"
+              className={`relative w-10 h-10 rounded-full bg-white/8 border text-slate-200 flex items-center justify-center active:scale-90 transition cursor-pointer ${
+                otherWinFloat !== null
+                  ? 'border-[#a8ff47] ring-2 ring-[#a8ff47] shadow-[0_0_16px_rgba(168,255,71,0.95)] scale-105'
+                  : otherThrowPulse
+                  ? 'border-amber-300 scale-105 shadow-[0_0_10px_rgba(251,191,36,0.75)]'
+                  : 'border-white/20'
+              }`}
             >
+              {otherWinFloat !== null && (
+                <span className="pointer-events-none absolute -top-7 left-1/2 z-50 px-2 py-[1.5px] rounded-full bg-black/85 border border-[#a8ff47] text-[11px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                  +₹{otherWinFloat}
+                </span>
+              )}
               <Users className="w-5 h-5" />
+              <span className="pointer-events-none absolute -bottom-1 -right-1 min-w-[16px] h-[14px] px-1 rounded-full bg-amber-500 border border-amber-100 text-[8.5px] font-black text-amber-950 flex items-center justify-center shadow">
+                {onlinePlayers.length}
+              </span>
             </button>
 
             <button
@@ -1087,6 +1343,22 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
       )}
       {subModal === 'players' && (
         <PlayersListModal
+          onlinePlayers={onlinePlayers}
+          winnerPlayers={[
+            ...onlinePlayers,
+            ...seats.map((s) => ({
+              id: s.id,
+              name: s.name,
+              region: s.region,
+              vip: s.vip,
+              balance: s.balance,
+              totalWon: seatTotalWonRef.current[s.id] ?? 0,
+              sprite: s.sprite,
+              ringClass: s.ringClass,
+              badgeBg: s.badgeBg,
+              crown: s.vip >= 7,
+            })),
+          ].sort((a, b) => (b.totalWon ?? 0) - (a.totalWon ?? 0) || b.balance - a.balance)}
           onSelectPlayer={(p) => {
             setSubModal(null);
             setSelectedPlayerInfo(p);
@@ -1096,7 +1368,11 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
       )}
       {selectedPlayerInfo && (
         <PlayerInfoModal
-          target={selectedPlayerInfo}
+          target={
+            seats.find((s) => s.id === selectedPlayerInfo.id) ??
+            onlinePlayers.find((p) => p.id === selectedPlayerInfo.id) ??
+            selectedPlayerInfo
+          }
           onSendMagic={(icon, label, targetName, targetId) => {
             setMagicFx({ icon, seatId: targetId, text: label });
             flashToast(`Sent ${icon} ${label} to ${targetName}!`);

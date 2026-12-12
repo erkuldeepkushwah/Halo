@@ -290,6 +290,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const [bannerText, setBannerText] = useState<string | null>(null);
   const [captureFlash, setCaptureFlash] = useState<{ coord: Coord; id: number } | null>(null);
   const [showViewAll, setShowViewAll] = useState<boolean>(false);
+  const [showTopRank, setShowTopRank] = useState<boolean>(false);
   const [showRules, setShowRules] = useState<boolean>(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
   const [inspectedSeatColor, setInspectedSeatColor] = useState<LudoColor | null>(null);
@@ -1440,15 +1441,15 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           </div>
         </div>
 
-        {/* Bottom 24-Step Shared Sequence Strip + VIEW ALL Button */}
-        <div className="h-[64px] shrink-0 px-3 pb-2 pt-0.5 flex items-center">
-          <div className="w-full relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#0a164d] rounded-full px-3 py-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.5)]">
+        {/* Bottom 24-Step Shared Sequence Strip + VIEW ALL Button + Top Rank Bar */}
+        <div className="shrink-0 px-3 pb-1.5 pt-0.5 flex flex-col gap-1">
+          <div className="h-[46px] w-full relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#0a164d] rounded-full px-3 py-1 shadow-[0_6px_18px_rgba(0,0,0,0.45)]">
             <div className="flex items-center gap-1.5 overflow-hidden rounded-l-full bg-[#060d38]/85 px-2.5 py-1 flex-1 mr-2">
               {upcomingMoves.length > 0 ? (
                 upcomingMoves.map((num, idx) => (
                   <span
                     key={`${humanSeat.movesUsed + idx}-${num}`}
-                    className={`w-[28px] h-[28px] rounded-full flex items-center justify-center text-[13.5px] font-extrabold tabular-nums shrink-0 transition-transform ${
+                    className={`w-[26px] h-[26px] rounded-full flex items-center justify-center text-[13px] font-extrabold tabular-nums shrink-0 transition-transform ${
                       idx === 0
                         ? 'bg-[#ffd426] text-[#1e1b4b] shadow-[0_0_8px_rgba(255,212,38,0.75)]'
                         : 'bg-[#3c59b8] text-white/95'
@@ -1471,7 +1472,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   soundFX.playClick();
                   setShowViewAll(true);
                 }}
-                className="w-[56px] h-[56px] -my-2.5 rounded-full bg-gradient-to-b from-[#3374ff] via-[#1c52d9] to-[#11369e] border-[2px] border-[#6ba1ff]/80 shadow-[0_4px_16px_rgba(37,99,235,0.75)] flex flex-col items-center justify-center text-[10.5px] font-black leading-[1.08] text-white uppercase tracking-tight shrink-0 active:scale-95 transition cursor-pointer"
+                className="w-[50px] h-[50px] -my-2 rounded-full bg-gradient-to-b from-[#3374ff] via-[#1c52d9] to-[#11369e] border-[2px] border-[#6ba1ff]/80 shadow-[0_4px_16px_rgba(37,99,235,0.75)] flex flex-col items-center justify-center text-[10px] font-black leading-[1.08] text-white uppercase tracking-tight shrink-0 active:scale-95 transition cursor-pointer"
               >
                 <span>VIEW</span>
                 <span>ALL</span>
@@ -1481,7 +1482,99 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
               </span>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playClick();
+              setShowTopRank(true);
+            }}
+            className="mx-auto h-[26px] px-4 rounded-full bg-gradient-to-r from-[#132982] via-[#1d3ca8] to-[#132982] border border-[#60a5fa]/65 shadow-[0_3px_10px_rgba(0,0,0,0.45)] flex items-center justify-center gap-2 text-[11px] font-extrabold text-amber-200 active:scale-95 transition cursor-pointer"
+          >
+            <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="tracking-wide uppercase">Top Rank</span>
+            <span className="text-[10px] font-black text-emerald-300 tabular-nums">
+              1st ₹{activeContest.payouts[0]?.amount ?? 0}
+            </span>
+          </button>
         </div>
+
+        {/* TOP RANK WINNING AMOUNTS MODAL */}
+        {showTopRank && (
+          <div
+            className="absolute inset-0 z-50 bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+            onClick={() => setShowTopRank(false)}
+          >
+            <div
+              className="w-full max-w-[320px] rounded-2xl bg-gradient-to-b from-[#1a2980] to-[#0f174a] border-2 border-amber-300/65 p-4 shadow-2xl text-white"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-indigo-300/25">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-amber-400/20 border border-amber-300/70 flex items-center justify-center">
+                    <Trophy className="w-4 h-4 text-amber-300" />
+                  </div>
+                  <div>
+                    <h3 className="font-arcade text-lg text-amber-300 leading-none">Top Rank</h3>
+                    <p className="text-[10.5px] font-semibold text-indigo-200 mt-0.5">
+                      Prize Pool ₹{activeContest.prizePool}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTopRank(false)}
+                  aria-label="Close Top Rank"
+                  className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {Array.from({ length: activeContest.playerCount === 4 ? 4 : 2 }).map((_, idx) => {
+                  const rankNum = idx + 1;
+                  const payoutAmt = activeContest.payouts[idx]?.amount ?? 0;
+                  const isFirst = rankNum === 1;
+                  return (
+                    <div
+                      key={rankNum}
+                      className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 border ${
+                        isFirst
+                          ? 'bg-gradient-to-r from-amber-500/25 to-yellow-500/10 border-amber-300/75 shadow-[0_0_12px_rgba(251,191,36,0.25)]'
+                          : 'bg-[#0b1342]/80 border-indigo-300/30'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-black tabular-nums ${
+                            isFirst
+                              ? 'bg-amber-400 text-[#3b1c00]'
+                              : rankNum === 2
+                              ? 'bg-slate-200 text-slate-900'
+                              : 'bg-indigo-700 text-white'
+                          }`}
+                        >
+                          {rankNum}.
+                        </span>
+                        <span className="text-xs font-extrabold text-white">
+                          Rank {rankNum}
+                        </span>
+                      </div>
+                      <span
+                        className={`text-sm font-black tabular-nums ${
+                          payoutAmt > 0 ? 'text-emerald-300' : 'text-slate-400'
+                        }`}
+                      >
+                        ₹{payoutAmt}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* VIEW ALL 24 MOVES MODAL */}
         {showViewAll && (
