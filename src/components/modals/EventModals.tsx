@@ -354,12 +354,12 @@ export const EventRankingModal: React.FC<{
               </div>
             </div>
           ) : (
-            <div className="relative rounded-lg overflow-hidden border border-[#b06d49]/70 mb-2.5 h-[78px] bg-[#3b0b1d]">
+            <div className="relative rounded-lg overflow-hidden border border-[#b06d49]/70 mb-2.5 w-full aspect-[842/188] bg-[#3b0b1d]">
               <img
                 src="/assets/sprites/events/ranking_banner.jpg"
                 alt="Ranking ₹5000"
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain object-center block"
               />
               {/* Live Countdown Overlay over static timestamp */}
               <div className="absolute inset-x-0 bottom-[3px] flex justify-center pointer-events-none">
@@ -744,12 +744,12 @@ export const FreeCashModal: React.FC<{
 
           {/* Chest Artwork + Activated Cash ₹200.00 */}
           <div className="flex items-center gap-2 mb-3">
-            <div className="w-[46%] rounded-xl overflow-hidden shadow-lg relative">
+            <div className="w-[46%] aspect-[410/285] rounded-xl overflow-hidden shadow-lg relative shrink-0">
               <img
                 src="/assets/sprites/events/freecash_chest.jpg"
                 alt="Gold Coin Chest"
                 referrerPolicy="no-referrer"
-                className="w-full h-[106px] object-cover"
+                className="w-full h-full object-contain object-center block"
               />
             </div>
 

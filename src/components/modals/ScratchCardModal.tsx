@@ -100,9 +100,9 @@ export const ScratchCardModal: React.FC<ScratchCardModalProps> = ({
                 src="/assets/sprites/modal_scratch_box.png"
                 alt="30 Lucky Cards Box"
                 referrerPolicy="no-referrer"
-                className="w-[102px] h-[74px] object-contain"
+                className="w-[102px] aspect-[3/2] object-contain block"
               />
-              <div className="-mt-2 px-3 py-1 rounded-md bg-gradient-to-b from-[#9c6dff] to-[#6832d9] border border-purple-200/80 text-[12px] font-extrabold text-white shadow tabular-nums">
+              <div className="-mt-1 px-3 py-1 rounded-md bg-gradient-to-b from-[#9c6dff] to-[#6832d9] border border-purple-200/80 text-[12px] leading-none font-extrabold text-white shadow tabular-nums">
                 {cardsRemaining > 0 ? `${cardsRemaining} Left` : '30 Cards'}
               </div>
             </div>

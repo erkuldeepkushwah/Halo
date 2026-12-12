@@ -494,16 +494,24 @@ export default function App() {
   };
 
   const unreadMailCount = player.mails.filter((m) => !m.read).length;
+  const nowDate = new Date();
+  const todayKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(nowDate.getDate()).padStart(2, '0')}`;
+  const hasFreeLuckySpin =
+    (player.luckySpinLastFreeDate !== todayKey && player.luckySpinStreak < 7) ||
+    player.luckySpinTickets > 0;
 
   return (
-    <div className="w-full h-[100dvh] max-h-[100dvh] lobby-felt-bg flex items-center justify-center sm:py-3 overflow-hidden">
-      {/* Main Mobile App Container (fills 100% on phone, crisp portrait frame on desktop) */}
+    <div className="w-full h-[100dvh] max-h-[100dvh] lobby-felt-bg flex items-center justify-center sm:py-3 sm:px-4 overflow-hidden">
+      {/* Main Responsive Lobby Container (fills 100% on phone, balanced arcade dashboard on tablet & desktop) */}
       <div
         onTouchStart={handleSwipeStart}
         onTouchEnd={handleSwipeEnd}
-        className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.7)] lobby-felt-bg overflow-hidden flex flex-col"
+        className="relative w-full sm:max-w-[460px] md:max-w-[720px] lg:max-w-[840px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.7)] lobby-felt-bg overflow-hidden flex flex-col"
       >
-        {/* Soft Floating Bokeh Orbs Matching Reference Screenshots */}
+        {/* Soft Floating Bokeh Orbs */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
           <div className="bokeh-orb absolute w-24 h-24 top-[36%] left-[32%]" />
           <div
@@ -533,52 +541,16 @@ export default function App() {
         {/* Dynamic Center Lobby Grid (LUDO / MULTIPAYER / COMPETITION / SLOTS / LOTTERY) */}
         <LobbyStage category={category} onSelectGame={setActiveGame} />
 
-        {/* Bottom Category Switcher (<<<< [Badge] >>>>) */}
-        <CategorySwitcher category={category} onChangeCategory={setCategory} />
+        {/* Bottom Category Switcher (<<<< [Badge] >>>>) + Docked Lucky Spin Shortcut */}
+        <CategorySwitcher
+          category={category}
+          onChangeCategory={setCategory}
+          onOpenLuckySpin={!activeGame && !activeModal ? () => setActiveModal('lucky_spin') : undefined}
+          hasFreeLuckySpin={hasFreeLuckySpin}
+        />
 
         {/* Persistent Bottom Nav Bar with Protruding Refer & Earn */}
         <BottomNav unreadMailCount={unreadMailCount} onOpenModal={setActiveModal} />
-
-        {/* Floating Lucky Spin Shortcut Button on Lobby */}
-        {!activeGame && !activeModal && (
-          <button
-            type="button"
-            onClick={() => {
-              soundFX.playClick();
-              setActiveModal('lucky_spin');
-            }}
-            aria-label="Open Lucky Spin"
-            className="absolute right-2.5 bottom-[126px] z-30 flex flex-col items-center group cursor-pointer active:scale-92 transition-transform"
-          >
-            <div className="relative w-[50px] h-[50px] rounded-full p-[2.5px] bg-gradient-to-b from-[#fff2a6] via-[#f59e0b] to-[#92400e] shadow-[0_6px_16px_rgba(0,0,0,0.55)]">
-              <div className="w-full h-full rounded-full bg-[#4c1d95] p-[2px] flex items-center justify-center overflow-hidden">
-                <svg viewBox="0 0 40 40" className="w-full h-full animate-sunburst">
-                  <path d="M20 20 L20 2 A18 18 0 0 1 38 20 Z" fill="#38bdf8" />
-                  <path d="M20 20 L38 20 A18 18 0 0 1 20 38 Z" fill="#1d4ed8" />
-                  <path d="M20 20 L20 38 A18 18 0 0 1 2 20 Z" fill="#38bdf8" />
-                  <path d="M20 20 L2 20 A18 18 0 0 1 20 2 Z" fill="#1d4ed8" />
-                </svg>
-                <span className="absolute w-3.5 h-3.5 rounded-full bg-gradient-to-b from-[#ff6b4a] to-[#b91c1c] border border-amber-200" />
-              </div>
-              {(() => {
-                const d = new Date();
-                const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
-                  2,
-                  '0'
-                )}-${String(d.getDate()).padStart(2, '0')}`;
-                const hasFree =
-                  (player.luckySpinLastFreeDate !== today && player.luckySpinStreak < 7) ||
-                  player.luckySpinTickets > 0;
-                return hasFree ? (
-                  <span className="notif-ring absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-red-500 border border-white" />
-                ) : null;
-              })()}
-            </div>
-            <span className="promo-label-shadow -mt-1 text-[9.5px] font-black text-[#ffe67a] whitespace-nowrap">
-              Lucky Spin
-            </span>
-          </button>
-        )}
 
         {/* Floating Feedback Toast */}
         {toastMsg && (

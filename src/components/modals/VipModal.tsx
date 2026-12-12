@@ -78,15 +78,17 @@ export const VipModal: React.FC<VipModalProps> = ({
               <Info className="w-4 h-4 stroke-[2.5]" />
             </button>
 
-            {/* VIP Crown */}
-            <div className="relative w-12 h-11 shrink-0 flex flex-col items-center justify-center">
-              <img
-                src="/assets/sprites/modal_vip_crown.png"
-                alt={`VIP ${player.vipLevel}`}
-                referrerPolicy="no-referrer"
-                className="w-11 h-9 object-contain"
-              />
-              <span className="-mt-2.5 text-[11px] font-black text-amber-200 drop-shadow-[0_1.5px_1px_#540910]">
+            {/* VIP Crown + Clean Level Pill */}
+            <div className="relative w-12 shrink-0 flex flex-col items-center justify-center">
+              <div className="w-11 aspect-[138/92] rounded-t-md overflow-hidden flex items-center justify-center">
+                <img
+                  src="/assets/sprites/modal_vip_crown.png"
+                  alt={`VIP ${player.vipLevel}`}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-top block"
+                />
+              </div>
+              <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-[#3d080d] border border-amber-300/80 text-[9.5px] leading-none font-black text-amber-200 drop-shadow-[0_1px_1px_#200306] tabular-nums">
                 VIP{player.vipLevel}
               </span>
             </div>
@@ -161,12 +163,12 @@ export const VipModal: React.FC<VipModalProps> = ({
                   <div className="w-full py-0.5 text-center text-[10px] font-bold text-[#3f1c05]">
                     DAY{day}
                   </div>
-                  <div className="px-1 py-1">
+                  <div className="px-1.5 py-1 flex items-center justify-center">
                     <img
                       src="/assets/sprites/modal_vip_coins.png"
                       alt={`Day ${day} coins`}
                       referrerPolicy="no-referrer"
-                      className="w-11 h-7 object-contain"
+                      className="w-10 aspect-[142/104] object-contain block"
                     />
                   </div>
                   <div className="w-full py-0.5 bg-gradient-to-b from-[#ffde59] to-[#f2a81d] text-center text-[12px] font-black text-[#8f1805] tabular-nums">
@@ -185,7 +187,7 @@ export const VipModal: React.FC<VipModalProps> = ({
                 src="/assets/sprites/modal_vip_vault.png"
                 alt="VIP Cashback Vault"
                 referrerPolicy="no-referrer"
-                className="w-full h-[76px] object-cover"
+                className="w-full aspect-[336/245] object-contain bg-[#29090c] block"
               />
               <div className="bg-black/80 py-0.5 text-center leading-tight">
                 <div className="text-[10px] font-bold text-white">git it tomorrow</div>

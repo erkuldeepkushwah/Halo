@@ -77,14 +77,14 @@ export const FreeGiftPackModal: React.FC<FreeGiftPackModalProps> = ({
           {/* Top Orange Invite Banner Card */}
           <div className="rounded-lg bg-gradient-to-b from-[#ff9838] via-[#d95b12] to-[#a13108] p-2 border border-amber-300/45 shadow-inner">
             <div className="grid grid-cols-[132px_1fr] gap-2 items-center">
-              {/* Left: Suitcase + ₹50 + Green SHARE button */}
-              <div className="flex flex-col items-center">
-                <div className="relative w-full">
+              {/* Left: Suitcase + Green SHARE button */}
+              <div className="flex flex-col items-center gap-1.5">
+                <div className="relative w-full aspect-[430/225] rounded-md overflow-hidden flex items-center justify-center">
                   <img
                     src="/assets/sprites/modal_gift_suitcase.png"
                     alt="Coin Suitcase"
                     referrerPolicy="no-referrer"
-                    className="w-full h-[76px] object-cover rounded-md"
+                    className="w-full h-full object-contain object-center block"
                   />
                 </div>
                 <button
@@ -93,7 +93,7 @@ export const FreeGiftPackModal: React.FC<FreeGiftPackModalProps> = ({
                     soundFX.playCoin();
                     onShareInvite();
                   }}
-                  className="btn-green-pill-3d -mt-2 w-full py-1 rounded-full text-[13px] font-black text-white tracking-wide active:scale-95 transition cursor-pointer"
+                  className="btn-green-pill-3d w-full py-1 rounded-full text-[12.5px] font-black text-white tracking-wide active:scale-95 transition cursor-pointer"
                 >
                   SHARE({Math.min(3, player.freeGiftShares)}/3)
                 </button>
@@ -146,9 +146,9 @@ export const FreeGiftPackModal: React.FC<FreeGiftPackModalProps> = ({
                   src="/assets/sprites/modal_gift_chest.png"
                   alt="₹2399 Treasure Chest"
                   referrerPolicy="no-referrer"
-                  className="w-14 h-10 object-contain"
+                  className="w-14 aspect-[3/2] object-contain block"
                 />
-                <span className="-mt-2 px-1.5 py-0.2 rounded bg-black/80 text-[11px] font-black text-[#ffe45e] tabular-nums">
+                <span className="mt-0.5 px-1.5 py-[1px] rounded bg-black/80 text-[10.5px] leading-none font-black text-[#ffe45e] tabular-nums">
                   ₹2399
                 </span>
               </div>
@@ -169,43 +169,45 @@ export const FreeGiftPackModal: React.FC<FreeGiftPackModalProps> = ({
                   className="relative rounded-lg bg-gradient-to-b from-[#fffef6] to-[#f8ebd2] px-2 py-2 border border-amber-300/70 shadow flex items-center justify-between gap-1.5"
                 >
                   {/* Left: Coin suitcase + % Red Tag */}
-                  <div className="relative w-[76px] shrink-0">
-                    <img
-                      src="/assets/sprites/modal_gift_suitcase.png"
-                      alt={`Pack ₹${pack.price}`}
-                      referrerPolicy="no-referrer"
-                      className="w-[62px] h-[44px] object-cover rounded"
-                    />
-                    <span className="absolute -top-1.5 right-0 px-1.5 py-0.5 rounded bg-red-600 text-[9px] font-black text-white shadow -rotate-6">
+                  <div className="relative w-[80px] shrink-0 flex flex-col items-center">
+                    <div className="w-[72px] aspect-[430/225] rounded overflow-hidden flex items-center justify-center">
+                      <img
+                        src="/assets/sprites/modal_gift_suitcase.png"
+                        alt={`Pack ₹${pack.price}`}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain block"
+                      />
+                    </div>
+                    <span className="absolute -top-1.5 right-0 px-1.5 py-0.5 rounded bg-red-600 text-[8.5px] leading-none font-black text-white shadow -rotate-6">
                       {pack.bonusPct}
                     </span>
-                    <span className="absolute bottom-0 left-1 text-[11px] font-black text-white drop-shadow-[0_1.5px_1px_#7a1004] tabular-nums">
+                    <span className="mt-0.5 text-[10.5px] leading-none font-black text-[#8f1805] tabular-nums">
                       ₹{pack.price}
                     </span>
                   </div>
 
                   {/* Middle: Cash bundle + VIP crown */}
                   <div className="flex items-center gap-1.5">
-                    <div className="relative w-[48px] h-[46px] rounded bg-[#ffe2c4] border border-amber-300/60 flex flex-col items-center justify-center overflow-hidden">
+                    <div className="relative w-[52px] h-[52px] p-1 rounded bg-[#ffe2c4] border border-amber-300/60 flex flex-col items-center justify-center gap-0.5 overflow-hidden">
                       <img
                         src="/assets/sprites/modal_gift_cash.png"
                         alt="Bonus cash"
                         referrerPolicy="no-referrer"
-                        className="w-10 h-8 object-contain"
+                        className="w-7 h-7 aspect-square object-contain block"
                       />
-                      <span className="-mt-1.5 text-[9.5px] font-black text-[#8f1805] tabular-nums">
+                      <span className="text-[9.5px] leading-none font-black text-[#8f1805] tabular-nums">
                         +₹{pack.cash}
                       </span>
                     </div>
 
-                    <div className="relative w-[48px] h-[46px] rounded bg-[#ffe2c4] border border-amber-300/60 flex flex-col items-center justify-center overflow-hidden">
+                    <div className="relative w-[52px] h-[52px] p-1 rounded bg-[#ffe2c4] border border-amber-300/60 flex flex-col items-center justify-center gap-0.5 overflow-hidden">
                       <img
                         src="/assets/sprites/modal_gift_vip.png"
                         alt="VIP points"
                         referrerPolicy="no-referrer"
-                        className="w-10 h-8 object-contain"
+                        className="w-7 h-7 aspect-square object-contain block"
                       />
-                      <span className="-mt-1.5 text-[9.5px] font-black text-[#8f1805] tabular-nums">
+                      <span className="text-[9.5px] leading-none font-black text-[#8f1805] tabular-nums">
                         +{pack.vip}
                       </span>
                     </div>

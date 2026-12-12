@@ -79,17 +79,19 @@ export const DailyBonusCardModal: React.FC<DailyBonusCardModalProps> = ({
                     {card.name}
                   </div>
 
-                  <div className="grid grid-cols-[92px_1fr] gap-2 items-center">
+                  <div className="grid grid-cols-[94px_1fr] gap-2.5 items-center">
                     {/* Left: Card graphic + total coin value */}
-                    <div className="flex flex-col items-start">
-                      <img
-                        src={card.sprite}
-                        alt={card.name}
-                        referrerPolicy="no-referrer"
-                        className="w-[88px] h-[64px] object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.45)]"
-                      />
-                      <div className="mt-1 flex items-center gap-1">
-                        <span className="w-4 h-4 rounded-full bg-gradient-to-b from-yellow-200 to-amber-500 border border-amber-100 text-[9px] font-black text-amber-950 flex items-center justify-center">
+                    <div className="flex flex-col items-center">
+                      <div className="w-[90px] aspect-[260/198] rounded-md overflow-hidden flex items-center justify-center">
+                        <img
+                          src={card.sprite}
+                          alt={card.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain object-center drop-shadow-[0_4px_6px_rgba(0,0,0,0.45)] block"
+                        />
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-center gap-1">
+                        <span className="w-4 h-4 rounded-full bg-gradient-to-b from-yellow-200 to-amber-500 border border-amber-100 text-[9px] leading-none font-black text-amber-950 flex items-center justify-center shrink-0">
                           ₹
                         </span>
                         <span

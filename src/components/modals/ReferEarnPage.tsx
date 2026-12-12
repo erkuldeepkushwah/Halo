@@ -141,7 +141,8 @@ export const ReferEarnPage: React.FC<ReferEarnPageProps> = ({
                 <img
                   src="/assets/sprites/refer/rookie_medal.png"
                   alt="Rookie Star"
-                  className="w-8 h-9 object-contain shrink-0"
+                  referrerPolicy="no-referrer"
+                  className="w-7 aspect-[81/101] object-contain shrink-0 block"
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between text-[9.5px] font-bold text-[#6e3a1e]">
@@ -315,7 +316,8 @@ export const ReferEarnPage: React.FC<ReferEarnPageProps> = ({
                         <img
                           src={card.img}
                           alt={card.title}
-                          className="w-full h-[64px] object-contain mt-1"
+                          referrerPolicy="no-referrer"
+                          className="w-full aspect-[266/176] object-contain mt-1 block"
                         />
                       </div>
                     ))}

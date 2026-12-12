@@ -146,15 +146,15 @@ export const BonusPotModal: React.FC<BonusPotModalProps> = ({
             <>
               {/* Center Golden Kalash Pot */}
               <div className="relative z-10 flex flex-col items-center my-2">
-                <div className="relative w-[156px] h-[176px] flex items-center justify-center">
+                <div className="relative w-[150px] aspect-[390/465] flex items-center justify-center">
                   <img
                     src="/assets/sprites/modal_bonus_pot.png"
                     alt="Golden Bonus Pot"
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)]"
+                    className="w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)] block"
                   />
                   {/* Dynamic amount pill over pot label */}
-                  <div className="absolute bottom-[22px] left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-md bg-[#7c2e04]/95 border border-amber-400/50 text-[15px] font-extrabold text-[#ffe478] tabular-nums shadow">
+                  <div className="absolute bottom-[20px] left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-md bg-[#7c2e04]/95 border border-amber-400/50 text-[15px] font-extrabold text-[#ffe478] tabular-nums shadow">
                     ₹{player.bonusPotAvailable.toFixed(2)}
                   </div>
                 </div>
