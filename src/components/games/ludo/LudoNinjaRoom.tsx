@@ -1,3 +1,4 @@
+import './LudoStart.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -8,7 +9,6 @@ import {
   Settings,
   Sparkles,
   Trophy,
-  Users,
   Volume2,
   VolumeX,
   X,
@@ -17,7 +17,7 @@ import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
 import { LudoBoard } from './LudoBoard';
 import { LudoLobbyView } from './LudoLobbyView';
-import { CountdownAvatar, DiceFace, LudoGoldLogo, SkipDots } from './LudoPieces';
+import { CountdownAvatar, DiceFace, SkipDots } from './LudoPieces';
 import {
   BOT_NAMES,
   COLOR_THEME,
@@ -951,114 +951,47 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   // ---------- 2. LAST 5 SECONDS PLAYER FINDING / MATCHMAKING OVERLAY ----------
   if (view === 'matchmaking') {
     const mmSec = pendingJoin?.secondsLeft ?? 0;
-    const oppIndices = seats.map((_, idx) => idx).filter((idx) => idx > 0);
     const isSeatFound = (seatIdx: number) => {
       if (seatIdx === 0) return true;
       if (seats.length === 2) return mmSec <= 3;
       // 4P: seat 1 found at <=4s, seat 2 at <=3s, seat 3 at <=2s
       return mmSec <= Math.max(1, 5 - seatIdx);
     };
-    const foundCount = seats.filter((_, idx) => isSeatFound(idx)).length;
-    const allMatched = foundCount === seats.length;
-    const progressPct = Math.min(100, Math.max(0, ((5 - mmSec) / 5) * 100));
 
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85">
-        <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-indigo-400/30 bg-gradient-to-b from-[#151566] via-[#1c1a7a] to-[#0b0f42] text-white flex flex-col items-center justify-center p-6 text-center shadow-2xl overflow-hidden">
-          <LudoGoldLogo />
-          <div className="mt-3 px-4 py-1 rounded-full bg-indigo-500/30 border border-indigo-300/40 text-xs font-extrabold text-amber-300 uppercase tracking-wider">
-            {activeContest.tag} · Prize ₹{activeContest.prizePool}
+      <div className="ludo-start">
+        <div className={`ludo-stage${seats.length > 2 ? ' four' : ''}`}>
+          <div className="ludo-art" role="img" aria-label="Ludo Ninja" />
+          <div className="ludo-timer" role="timer">
+            <Clock aria-hidden="true" />
+            Starting in
+            <strong>{mmSec}s</strong>
           </div>
-
-          {/* Live 5s Countdown Timer Ring/Pill */}
-          <div className="mt-5 flex flex-col items-center">
-            <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0a1045] border-2 border-amber-300/70 shadow-[0_0_20px_rgba(251,191,36,0.35)]">
-              <Clock className="w-4 h-4 text-amber-300 animate-pulse" />
-              <span className="text-xs font-bold uppercase tracking-wider text-sky-100">
-                Starting in
-              </span>
-              <span className="font-black text-xl text-amber-300 tabular-nums leading-none">
-                {mmSec}s
-              </span>
-            </div>
-            <div className="mt-2.5 w-52 h-1.5 rounded-full bg-indigo-950 overflow-hidden border border-indigo-400/30">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-amber-500 transition-all duration-700"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
+          <div className="ludo-progress" aria-hidden="true">
+            <div style={{ width: `${Math.min(100, (6 - mmSec) * 20)}%` }} />
           </div>
-
-          {/* Player Slots (Finding -> Matched) */}
-          <div className="mt-6 grid grid-cols-2 gap-4 w-full max-w-[300px]">
+          <div className="ludo-seats">
             {seats.map((s, idx) => {
               const found = isSeatFound(idx);
               return (
-                <div
-                  key={s.color}
-                  className={`flex flex-col items-center gap-1.5 rounded-2xl p-3 border transition-all ${
-                    found
-                      ? 'bg-[#132169]/90 border-emerald-400/60 shadow-[0_0_16px_rgba(52,211,153,0.2)]'
-                      : 'bg-[#0b1345]/75 border-indigo-400/25'
-                  }`}
-                >
-                  {found ? (
-                    <CountdownAvatar
-                      avatarIndex={s.avatarIndex}
-                      isActive={true}
-                      timeLeft={30}
-                      hasLeft={false}
-                      color={s.color}
-                      size={52}
-                      showTimerBadge={false}
-                    />
-                  ) : (
-                    <div className="w-[52px] h-[52px] rounded-full border-2 border-dashed border-sky-300/60 bg-indigo-950/90 flex items-center justify-center animate-pulse">
-                      <Search className="w-5 h-5 text-sky-300 animate-bounce" />
-                    </div>
-                  )}
-
-                  <span className="text-xs font-extrabold text-white max-w-[110px] truncate">
-                    {found ? (s.isHuman ? 'You' : s.name) : 'Searching...'}
-                  </span>
-
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wide ${
-                      found
-                        ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40'
-                        : 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
-                    }`}
-                  >
-                    {found ? (
-                      <>
-                        <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        <span>{s.isHuman ? 'Joined' : 'Matched'}</span>
-                      </>
+                <div key={s.color} className="ludo-seat" data-found={found}>
+                  <div className="ludo-face">
+                    {!found ? <Search /> : s.avatarIndex < 2 ? (
+                      <div className={s.avatarIndex === 0 ? 'witch' : 'couple'} />
                     ) : (
-                      <span>Finding...</span>
+                      <CountdownAvatar avatarIndex={s.avatarIndex} isActive timeLeft={30}
+                        hasLeft={false} color={s.color} size={48} />
                     )}
+                  </div>
+                  <b>{found ? (s.isHuman ? 'You' : s.name) : 'Searching...'}</b>
+                  <span>
+                    {found && <Check strokeWidth={3} />}
+                    {found ? (s.isHuman ? 'Joined' : 'Matched') : 'Finding...'}
                   </span>
                 </div>
               );
             })}
           </div>
-
-          <div className="mt-6 flex items-center gap-2 text-sm font-extrabold text-sky-100">
-            <Users className="w-4 h-4 text-emerald-300" />
-            <span>
-              {allMatched
-                ? `All ${seats.length} Players Matched! Starting Board...`
-                : `Finding Players (${foundCount}/${seats.length})...`}
-            </span>
-          </div>
-          <p className="mt-1.5 text-[11px] text-indigo-200/80 max-w-[280px]">
-            Shuffling 24 shared moves (1–6 × 4). Cut opponent goti for a Bonus Spin!
-          </p>
-          {oppIndices.length > 0 && !allMatched && (
-            <div className="mt-2 text-[10px] font-semibold text-amber-300/90 animate-pulse">
-              Matching opponents in your contest room...
-            </div>
-          )}
         </div>
       </div>
     );
