@@ -506,9 +506,9 @@ export const SkipDots: React.FC<{ skips: number }> = ({ skips }) => {
         return (
           <span
             key={i}
-            className={`w-2 h-2 rounded-full transition-colors ${
+            className={`w-2.5 h-2.5 rounded-full transition-colors ${
               active
-                ? 'bg-[#facc15] shadow-[0_0_4px_rgba(250,204,21,0.8)]'
+                ? 'bg-[#facc15] shadow-[0_0_5px_rgba(250,204,21,0.85)]'
                 : 'bg-[#3b4778]'
             }`}
           />
