@@ -498,7 +498,7 @@ export const SkipDots: React.FC<{ skips: number }> = ({ skips }) => {
   const remaining = Math.max(0, MAX_SKIPS - skips);
   return (
     <div
-      className="flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-[#070f42]"
+      className="flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#070f42]"
       title={`${remaining} of ${MAX_SKIPS} skip lives left`}
     >
       {Array.from({ length: MAX_SKIPS }, (_, i) => {

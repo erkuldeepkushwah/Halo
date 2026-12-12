@@ -206,7 +206,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   }, [seats]);
 
   return (
-    <div className="relative w-full max-w-[min(92vw,364px,44dvh)] mx-auto aspect-square rounded-[18px] p-[6px] sm:p-[7px] bg-gradient-to-b from-[#0b40a3] via-[#0a2f7a] to-[#061c52] shadow-[0_14px_36px_rgba(0,0,0,0.68),inset_0_1.5px_1px_rgba(147,197,253,0.35)] select-none">
+    <div className="relative w-full max-w-[min(97vw,398px,calc(100dvh-262px))] mx-auto aspect-square shrink-0 rounded-[18px] p-[5px] sm:p-[6px] bg-gradient-to-b from-[#0b40a3] via-[#0a2f7a] to-[#061c52] shadow-[0_14px_36px_rgba(0,0,0,0.68),inset_0_1.5px_1px_rgba(147,197,253,0.35)] select-none">
       <div className="relative w-full h-full rounded-[10px] overflow-hidden bg-[#bcc4d1] p-[1.5px] border border-[#0f172a]/50">
         {/* 15 x 15 Grid */}
         <div

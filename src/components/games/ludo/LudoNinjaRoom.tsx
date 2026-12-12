@@ -898,9 +898,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85">
-      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-indigo-400/35 bg-[radial-gradient(ellipse_at_50%_18%,#210f82_0%,#120d5e_48%,#070b3a_100%)] text-white flex flex-col justify-between overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-indigo-400/35 bg-[radial-gradient(ellipse_at_50%_18%,#210f82_0%,#120d5e_48%,#070b3a_100%)] text-white flex flex-col overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
         {/* Top Row: Back Button (left), Centered MOVES LEFT, Settings & Sound (right) */}
-        <div className="relative flex items-start justify-between px-3.5 pt-2.5 shrink-0">
+        <div className="relative h-[46px] shrink-0 flex items-start justify-between px-3 pt-1.5">
           <button
             type="button"
             onClick={() => {
@@ -950,10 +950,10 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
         {/* Upper HUD Row: Red (Neha) at top-right in 2P; Blue (top-left) & Red (top-right) in 4P */}
         {(topLeftSeat || topRightSeat) && (
-          <div className="px-3.5 pb-1 pt-0.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="h-[74px] shrink-0 px-3 flex items-center justify-between gap-2">
             {topLeftSeat ? (
               <div className="flex flex-col items-start shrink-0">
-                <div className="flex items-center gap-2.5">
+                <div className="h-[50px] flex items-center gap-2">
                   <CountdownAvatar
                     avatarIndex={topLeftSeat.avatarIndex}
                     isActive={activeSeat.color === topLeftSeat.color}
@@ -965,24 +965,26 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   {activeSeat.color === topLeftSeat.color &&
                     !topLeftSeat.hasLeft &&
                     phase !== 'finished' && (
-                      <div className="relative px-2.5 py-1.5 rounded-[12px] border-[2px] border-[#4282ff] bg-[#0b1659] shadow-[0_0_14px_rgba(66,130,255,0.6)] flex flex-col items-center justify-center gap-1 whitespace-nowrap">
+                      <div className="relative h-[48px] box-border px-2.5 py-0.5 rounded-[12px] border-[2px] border-[#4282ff] bg-[#0b1659] shadow-[0_0_14px_rgba(66,130,255,0.6)] flex flex-col items-center justify-center gap-0.5 whitespace-nowrap">
                         <span className="absolute -left-[9px] top-1/2 -translate-y-1/2 w-0 h-0 border-y-[6px] border-y-transparent border-r-[8px] border-r-[#4282ff]" />
                         <span className="absolute -left-[6px] top-1/2 -translate-y-1/2 w-0 h-0 border-y-[4.5px] border-y-transparent border-r-[6px] border-r-[#0b1659]" />
                         <div className="flex items-center gap-1.5">
                           <DiceFace
                             value={lastDiceByColor[topLeftSeat.color] || 1}
                             rolling={phase === 'rolling' && activeSeat.color === topLeftSeat.color}
-                            size={24}
+                            size={22}
                           />
-                          <span className="font-black text-[19px] text-white tabular-nums leading-none">
+                          <span className="font-black text-[18px] text-white tabular-nums leading-none">
                             {lastDiceByColor[topLeftSeat.color] || 1}
                           </span>
                         </div>
-                        <SkipDots skips={topLeftSeat.skips} />
+                        <div className="h-[13px] flex items-center justify-center">
+                          <SkipDots skips={topLeftSeat.skips} />
+                        </div>
                       </div>
                     )}
                 </div>
-                <div className="mt-1 px-3.5 py-0.5 rounded-full bg-[#16318f] text-[11px] font-semibold text-white max-w-[110px] truncate shadow-sm">
+                <div className="mt-0.5 h-[18px] px-3 rounded-full bg-[#16318f] text-[11px] font-semibold text-white max-w-[110px] truncate shadow-sm flex items-center">
                   {topLeftSeat.name}
                 </div>
               </div>
@@ -992,11 +994,11 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
             {topRightSeat && (
               <div className="flex flex-col items-end shrink-0">
-                <div className="flex items-center gap-2.5">
+                <div className="h-[50px] flex items-center gap-2">
                   {activeSeat.color === topRightSeat.color &&
                     !topRightSeat.hasLeft &&
                     phase !== 'finished' && (
-                      <div className="relative px-2.5 py-1.5 rounded-[12px] border-[2px] border-[#4282ff] bg-[#0b1659] shadow-[0_0_14px_rgba(66,130,255,0.6)] flex flex-col items-center justify-center gap-1 whitespace-nowrap">
+                      <div className="relative h-[48px] box-border px-2.5 py-0.5 rounded-[12px] border-[2px] border-[#4282ff] bg-[#0b1659] shadow-[0_0_14px_rgba(66,130,255,0.6)] flex flex-col items-center justify-center gap-0.5 whitespace-nowrap">
                         <span className="absolute -right-[9px] top-1/2 -translate-y-1/2 w-0 h-0 border-y-[6px] border-y-transparent border-l-[8px] border-l-[#4282ff]" />
                         <span className="absolute -right-[6px] top-1/2 -translate-y-1/2 w-0 h-0 border-y-[4.5px] border-y-transparent border-l-[6px] border-l-[#0b1659]" />
                         <div className="flex items-center gap-1.5">
@@ -1005,13 +1007,15 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                             rolling={
                               phase === 'rolling' && activeSeat.color === topRightSeat.color
                             }
-                            size={24}
+                            size={22}
                           />
-                          <span className="font-black text-[19px] text-white tabular-nums leading-none">
+                          <span className="font-black text-[18px] text-white tabular-nums leading-none">
                             {lastDiceByColor[topRightSeat.color] || 1}
                           </span>
                         </div>
-                        <SkipDots skips={topRightSeat.skips} />
+                        <div className="h-[13px] flex items-center justify-center">
+                          <SkipDots skips={topRightSeat.skips} />
+                        </div>
                       </div>
                     )}
                   <CountdownAvatar
@@ -1023,7 +1027,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                     size={50}
                   />
                 </div>
-                <div className="mt-1 px-3.5 py-0.5 rounded-full bg-[#16318f] text-[11px] font-semibold text-white max-w-[110px] truncate shadow-sm">
+                <div className="mt-0.5 h-[18px] px-3 rounded-full bg-[#16318f] text-[11px] font-semibold text-white max-w-[110px] truncate shadow-sm flex items-center">
                   {topRightSeat.name}
                 </div>
               </div>
@@ -1031,8 +1035,8 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           </div>
         )}
 
-        {/* Live Action / Bonus Spin Banner & 15x15 Board */}
-        <div className="relative px-2.5 flex-1 flex flex-col items-center justify-center min-h-0">
+        {/* Live Action / Bonus Spin Banner & 15x15 Board (locked flex-1 middle slot) */}
+        <div className="relative px-1.5 flex-1 flex items-center justify-center min-h-0 overflow-hidden">
           {bannerText && (
             <div className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#f59e0b] via-[#fbbf24] to-[#f59e0b] border-2 border-white text-[#451a03] text-[11px] font-black uppercase tracking-wide shadow-[0_6px_20px_rgba(0,0,0,0.6)] whitespace-nowrap flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
@@ -1056,11 +1060,11 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           />
         </div>
 
-        {/* Lower Player Controls Dock: Uniform 50px avatars & ONLY ONE Dice Bubble at the active player */}
-        <div className="px-3.5 pt-1 pb-1 shrink-0">
-          <div className="flex items-center justify-between gap-2 min-h-[54px]">
+        {/* Lower Player Controls Dock: Fixed height so turn transitions never shift board */}
+        <div className="h-[78px] shrink-0 px-3 pt-0.5 pb-0.5 flex flex-col justify-between">
+          <div className="h-[50px] flex items-center justify-between gap-2">
             {/* LEFT: Human Player Avatar + Speech-Bubble Dice Callout (ONLY when it is Human's turn) */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <CountdownAvatar
                 avatarIndex={humanSeat.avatarIndex}
                 isActive={activeSeat.color === humanSeat.color}
@@ -1078,10 +1082,10 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                     disabled={!canHumanRoll}
                     onClick={triggerRoll}
                     aria-label="Tap to roll dice"
-                    className={`relative px-2.5 py-1.5 rounded-[12px] border-[2px] flex flex-col items-center justify-center gap-1 transition-all ${
+                    className={`relative h-[48px] box-border px-2.5 py-0.5 rounded-[12px] border-[2px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
                       canHumanRoll
                         ? isBonusSpin
-                          ? 'bg-[#1a165e] border-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.85)] cursor-pointer active:scale-95 animate-bounce'
+                          ? 'bg-[#1a165e] border-amber-300 ring-2 ring-amber-300/75 shadow-[0_0_18px_rgba(251,191,36,0.85)] cursor-pointer active:scale-95 animate-pulse'
                           : 'bg-[#0b1659] border-[#4282ff] shadow-[0_0_16px_rgba(66,130,255,0.55)] cursor-pointer active:scale-95'
                         : canHumanPick
                         ? 'bg-[#0e1c6b] border-lime-400 shadow-[0_0_12px_rgba(163,230,53,0.6)]'
@@ -1103,44 +1107,48 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                       <DiceFace
                         value={lastDiceByColor.yellow || currentDice}
                         rolling={phase === 'rolling' && activeSeat.isHuman}
-                        size={26}
+                        size={22}
                       />
-                      <span className="font-black text-[20px] text-white tabular-nums leading-none">
+                      <span className="font-black text-[18px] text-white tabular-nums leading-none">
                         {lastDiceByColor.yellow || currentDice}
                       </span>
                     </div>
 
-                    {canHumanPick ? (
-                      <span className="px-2 py-0.5 rounded-full bg-lime-400/20 text-[9px] font-black tracking-wider text-lime-300 uppercase whitespace-nowrap">
-                        TAP GOTI
-                      </span>
-                    ) : (
-                      <SkipDots skips={humanSeat.skips} />
-                    )}
+                    <div className="h-[13px] flex items-center justify-center">
+                      {canHumanPick ? (
+                        <span className="px-1.5 py-[1px] rounded-full bg-lime-400/20 text-[8.5px] font-black leading-none tracking-wider text-lime-300 uppercase whitespace-nowrap">
+                          TAP GOTI
+                        </span>
+                      ) : (
+                        <SkipDots skips={humanSeat.skips} />
+                      )}
+                    </div>
                   </button>
                 )}
             </div>
 
             {/* RIGHT (4P only): Green Opponent Speech-Bubble + Avatar */}
             {rightDockSeat && (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 {activeSeat.color === rightDockSeat.color &&
                   !rightDockSeat.hasLeft &&
                   phase !== 'finished' && (
-                    <div className="relative px-2.5 py-1.5 rounded-[12px] border-[2px] border-[#4282ff] bg-[#0b1659] shadow-[0_0_14px_rgba(66,130,255,0.45)] flex flex-col items-center justify-center gap-1">
+                    <div className="relative h-[48px] box-border px-2.5 py-0.5 rounded-[12px] border-[2px] border-[#4282ff] bg-[#0b1659] shadow-[0_0_14px_rgba(66,130,255,0.45)] flex flex-col items-center justify-center gap-0.5">
                       <span className="absolute -right-[9px] top-1/2 -translate-y-1/2 w-0 h-0 border-y-[6px] border-y-transparent border-l-[8px] border-l-[#4282ff]" />
                       <span className="absolute -right-[6px] top-1/2 -translate-y-1/2 w-0 h-0 border-y-[4.5px] border-y-transparent border-l-[6px] border-l-[#0b1659]" />
                       <div className="flex items-center gap-1.5">
                         <DiceFace
                           value={lastDiceByColor[rightDockSeat.color] || 1}
                           rolling={phase === 'rolling' && activeSeat.color === rightDockSeat.color}
-                          size={26}
+                          size={22}
                         />
-                        <span className="font-black text-[20px] text-white tabular-nums leading-none">
+                        <span className="font-black text-[18px] text-white tabular-nums leading-none">
                           {lastDiceByColor[rightDockSeat.color] || 1}
                         </span>
                       </div>
-                      <SkipDots skips={rightDockSeat.skips} />
+                      <div className="h-[13px] flex items-center justify-center">
+                        <SkipDots skips={rightDockSeat.skips} />
+                      </div>
                     </div>
                   )}
 
@@ -1157,9 +1165,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           </div>
 
           {/* Player Name & (?) Row */}
-          <div className="mt-1.5 flex items-center justify-between gap-2">
+          <div className="h-[22px] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="px-3.5 py-0.5 rounded-full bg-[#16318f] text-[11px] font-semibold text-white max-w-[116px] truncate shadow-sm">
+              <div className="h-[18px] px-3 rounded-full bg-[#16318f] text-[11px] font-semibold text-white max-w-[116px] truncate shadow-sm flex items-center">
                 {humanSeat.name}
               </div>
               <button
@@ -1169,29 +1177,29 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   setShowRules(true);
                 }}
                 aria-label="Rules"
-                className="w-6 h-6 rounded-full border-[1.5px] border-[#4e80ff] bg-[#0e1f6b] flex items-center justify-center text-[#93c5fd] text-[11px] font-extrabold cursor-pointer active:scale-90 transition"
+                className="w-[20px] h-[20px] rounded-full border-[1.5px] border-[#4e80ff] bg-[#0e1f6b] flex items-center justify-center text-[#93c5fd] text-[10px] font-extrabold cursor-pointer active:scale-90 transition"
               >
                 ?
               </button>
             </div>
 
             {rightDockSeat && (
-              <div className="px-3.5 py-0.5 rounded-full bg-[#16318f] text-[11px] font-semibold text-white max-w-[116px] truncate shadow-sm">
+              <div className="h-[18px] px-3 rounded-full bg-[#16318f] text-[11px] font-semibold text-white max-w-[116px] truncate shadow-sm flex items-center">
                 {rightDockSeat.name}
               </div>
             )}
           </div>
         </div>
 
-        {/* Bottom 24-Step Shared Sequence Strip + VIEW ALL Button (exact match to photo!) */}
-        <div className="px-3.5 pb-3.5 pt-1 shrink-0">
-          <div className="relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#0a164d] rounded-full px-3 py-2 shadow-[0_8px_22px_rgba(0,0,0,0.5)]">
-            <div className="flex items-center gap-1.5 overflow-hidden rounded-l-full bg-[#060d38]/85 px-2 py-1.5 flex-1 mr-2">
+        {/* Bottom 24-Step Shared Sequence Strip + VIEW ALL Button */}
+        <div className="h-[58px] shrink-0 px-3 pb-2 pt-0.5 flex items-center">
+          <div className="w-full relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#0a164d] rounded-full px-3 py-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.5)]">
+            <div className="flex items-center gap-1.5 overflow-hidden rounded-l-full bg-[#060d38]/85 px-2 py-1 flex-1 mr-2">
               {upcomingMoves.length > 0 ? (
                 upcomingMoves.map((num, idx) => (
                   <span
                     key={`${humanSeat.movesUsed + idx}-${num}`}
-                    className={`w-[26px] h-[26px] rounded-full flex items-center justify-center text-[13px] font-extrabold tabular-nums shrink-0 transition-transform ${
+                    className={`w-[25px] h-[25px] rounded-full flex items-center justify-center text-[12.5px] font-extrabold tabular-nums shrink-0 transition-transform ${
                       idx === 0
                         ? 'bg-[#ffd426] text-[#1e1b4b] shadow-[0_0_8px_rgba(255,212,38,0.75)]'
                         : 'bg-[#3c59b8] text-white/95'
@@ -1214,7 +1222,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   soundFX.playClick();
                   setShowViewAll(true);
                 }}
-                className="w-[52px] h-[52px] -my-2.5 rounded-full bg-gradient-to-b from-[#3374ff] via-[#1c52d9] to-[#11369e] border-[2px] border-[#6ba1ff]/80 shadow-[0_4px_16px_rgba(37,99,235,0.75)] flex flex-col items-center justify-center text-[10px] font-black leading-[1.08] text-white uppercase tracking-tight shrink-0 active:scale-95 transition cursor-pointer"
+                className="w-[48px] h-[48px] -my-2 rounded-full bg-gradient-to-b from-[#3374ff] via-[#1c52d9] to-[#11369e] border-[2px] border-[#6ba1ff]/80 shadow-[0_4px_16px_rgba(37,99,235,0.75)] flex flex-col items-center justify-center text-[9.5px] font-black leading-[1.08] text-white uppercase tracking-tight shrink-0 active:scale-95 transition cursor-pointer"
               >
                 <span>VIEW</span>
                 <span>ALL</span>
