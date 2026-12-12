@@ -229,10 +229,11 @@
 /* Smooth curved flying chip toss onto board with rotation & landing bounce */
 @keyframes chip-arc-fly {
   0% {
-    opacity: 0.72;
+    opacity: 0;
     transform: translate3d(var(--from-x, 0px), var(--from-y, 120px), 0)
       rotate(var(--rot-start, -20deg)) scale(1.16);
   }
+  8% { opacity: 1; }
   44% {
     opacity: 1;
     transform: translate3d(
@@ -257,7 +258,7 @@
 }
 
 .animate-chip-arc {
-  animation: chip-arc-fly 0.92s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: chip-arc-fly 0.92s cubic-bezier(0.33, 0.05, 0.4, 1) both;
 }
 
 /* Shared chip flight used by car, zoo and cricket tables. */

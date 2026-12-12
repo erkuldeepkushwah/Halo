@@ -433,6 +433,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   };
   const publishTigerKingRef = useRef(publishTigerKing);
   publishTigerKingRef.current = publishTigerKing;
+  useEffect(() => { publishTigerKingRef.current(); }, []);
   const seatBetsRef = useRef<Record<string, Record<BetZone, number>>>(createEmptySeatBets());
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -1119,6 +1120,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               );
             }
           }
+          if (joinedPlayers.length > 0 || joinedOnlinePlayers.length > 0) publishTigerKingRef.current();
         }, 750);
         return;
       }
@@ -1724,45 +1726,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               </span>
             </div>
 
-            <div className="pointer-events-none absolute inset-0 z-20">
-              {tieChips.map((c) => (
-                <div
-                  key={c.id}
-                  className="absolute -translate-x-1/2 -translate-y-1/2"
-                  style={{
-                    left: `${c.x}%`,
-                    top: `${c.y}%`,
-                    transform:
-                      c.settleDx !== undefined
-                        ? `translate3d(${c.settleDx}px, ${c.settleDy}px, 0) scale(0.82)`
-                        : `translate3d(0, ${c.stackOffsetY}px, 0)`,
-                    opacity: c.settleFade ? 0 : 1,
-                    transition:
-                      c.settleDx !== undefined
-                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms cubic-bezier(0.65, 0, 1, 1)'
-                        : undefined,
-                  }}
-                >
-                  <div
-                    className="animate-chip-arc"
-                    style={
-                      {
-                        '--from-x': `${c.fromX}px`,
-                        '--from-y': `${c.fromY}px`,
-                        '--arc-x': `${c.arcX}px`,
-                        '--arc-y': `${c.arcY}px`,
-                        '--rot-start': `${c.rotStart}deg`,
-                        '--rot-mid': `${c.rotMid}deg`,
-                        '--rot-end': `${c.rotEnd}deg`,
-                        animationDelay: `${c.delayMs}ms`,
-                      } as React.CSSProperties
-                    }
-                  >
-                    <CasinoChip value={c.value} size="board" />
-                  </div>
-                </div>
-              ))}
-            </div>
+
 
             {roundWinner === 'Tie' && (
               <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center animate-victory-pop">
@@ -1829,45 +1793,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               <span className="text-[14px] font-extrabold text-[#bdd4ff] mt-0.5">1:2</span>
             </div>
 
-            <div className="pointer-events-none absolute inset-0 z-20">
-              {dragonChips.map((c) => (
-                <div
-                  key={c.id}
-                  className="absolute -translate-x-1/2 -translate-y-1/2"
-                  style={{
-                    left: `${c.x}%`,
-                    top: `${c.y}%`,
-                    transform:
-                      c.settleDx !== undefined
-                        ? `translate3d(${c.settleDx}px, ${c.settleDy}px, 0) scale(0.82)`
-                        : `translate3d(0, ${c.stackOffsetY}px, 0)`,
-                    opacity: c.settleFade ? 0 : 1,
-                    transition:
-                      c.settleDx !== undefined
-                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms cubic-bezier(0.65, 0, 1, 1)'
-                        : undefined,
-                  }}
-                >
-                  <div
-                    className="animate-chip-arc"
-                    style={
-                      {
-                        '--from-x': `${c.fromX}px`,
-                        '--from-y': `${c.fromY}px`,
-                        '--arc-x': `${c.arcX}px`,
-                        '--arc-y': `${c.arcY}px`,
-                        '--rot-start': `${c.rotStart}deg`,
-                        '--rot-mid': `${c.rotMid}deg`,
-                        '--rot-end': `${c.rotEnd}deg`,
-                        animationDelay: `${c.delayMs}ms`,
-                      } as React.CSSProperties
-                    }
-                  >
-                    <CasinoChip value={c.value} size="board" />
-                  </div>
-                </div>
-              ))}
-            </div>
+
 
             {/* Showdown Glowing Blue Dragon Sprite Sheet Celebration */}
             {roundWinner === 'D' && (
@@ -1944,45 +1870,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               <span className="text-[14px] font-extrabold text-[#ffe0a3] mt-0.5">1:2</span>
             </div>
 
-            <div className="pointer-events-none absolute inset-0 z-20">
-              {tigerChips.map((c) => (
-                <div
-                  key={c.id}
-                  className="absolute -translate-x-1/2 -translate-y-1/2"
-                  style={{
-                    left: `${c.x}%`,
-                    top: `${c.y}%`,
-                    transform:
-                      c.settleDx !== undefined
-                        ? `translate3d(${c.settleDx}px, ${c.settleDy}px, 0) scale(0.82)`
-                        : `translate3d(0, ${c.stackOffsetY}px, 0)`,
-                    opacity: c.settleFade ? 0 : 1,
-                    transition:
-                      c.settleDx !== undefined
-                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms cubic-bezier(0.65, 0, 1, 1)'
-                        : undefined,
-                  }}
-                >
-                  <div
-                    className="animate-chip-arc"
-                    style={
-                      {
-                        '--from-x': `${c.fromX}px`,
-                        '--from-y': `${c.fromY}px`,
-                        '--arc-x': `${c.arcX}px`,
-                        '--arc-y': `${c.arcY}px`,
-                        '--rot-start': `${c.rotStart}deg`,
-                        '--rot-mid': `${c.rotMid}deg`,
-                        '--rot-end': `${c.rotEnd}deg`,
-                        animationDelay: `${c.delayMs}ms`,
-                      } as React.CSSProperties
-                    }
-                  >
-                    <CasinoChip value={c.value} size="board" />
-                  </div>
-                </div>
-              ))}
-            </div>
+
 
             {/* Showdown Blazing Fire Tiger Sprite Sheet Celebration */}
             {roundWinner === 'T' && (
@@ -2348,6 +2236,57 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         </div>
 
         {/* Floating Room Toast */}
+        {/* Shared board-level chip layer: flights cross every zone and remain visible above the board. */}
+        <div className="pointer-events-none absolute inset-0 z-[37] overflow-visible">
+          {[
+            { key: 'Tie', chips: tieChips, box: 'left-[5.5%] right-[5.5%] top-[36.2%] h-[10.8%]', strip: 'top-[18px] bottom-[18px]' },
+            { key: 'D', chips: dragonChips, box: 'left-[5.5%] w-[43.5%] top-[48.1%] h-[26%]', strip: 'top-[22px] bottom-[22px]' },
+            { key: 'T', chips: tigerChips, box: 'left-[51%] w-[43.5%] top-[48.1%] h-[26%]', strip: 'top-[22px] bottom-[22px]' },
+          ].map(({ key, chips, box, strip }) => (
+            <div key={key} className={`absolute ${box} overflow-visible`}>
+              <div className={`absolute inset-x-0 ${strip} overflow-visible`}>
+                {chips.map((c) => (
+                <div
+                  key={c.id}
+                  className="absolute"
+                  style={{
+                    left: `${c.x}%`,
+                    top: `${c.y}%`,
+                    transform:
+                      c.settleDx !== undefined
+                        ? `translate3d(calc(-50% + ${c.settleDx}px), calc(-50% + ${c.settleDy}px), 0) scale(0.82)`
+                        : `translate3d(-50%, calc(-50% + ${c.stackOffsetY}px), 0)`,
+                    opacity: c.settleFade ? 0 : 1,
+                    transition:
+                      c.settleDx !== undefined
+                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms cubic-bezier(0.65, 0, 1, 1)'
+                        : undefined,
+                  }}
+                >
+                  <div
+                    className="animate-chip-arc"
+                    style={
+                      {
+                        '--from-x': `${c.fromX}px`,
+                        '--from-y': `${c.fromY}px`,
+                        '--arc-x': `${c.arcX}px`,
+                        '--arc-y': `${c.arcY}px`,
+                        '--rot-start': `${c.rotStart}deg`,
+                        '--rot-mid': `${c.rotMid}deg`,
+                        '--rot-end': `${c.rotEnd}deg`,
+                        animationDelay: `${c.delayMs}ms`,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <CasinoChip value={c.value} size="board" />
+                  </div>
+                </div>
+              ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
         {roomToast && (
           <div className="pointer-events-none absolute top-[24%] left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-black/85 border border-amber-300 text-xs font-black text-amber-200 shadow-xl whitespace-nowrap">
             {roomToast}

@@ -176,10 +176,10 @@ export const EventRankingModal: React.FC<{
   const sorted = [...entries].sort((a, b) => b.totalWon - a.totalWon || a.id.localeCompare(b.id));
   const selfIndex = sorted.findIndex((row) => row.isSelf);
   const selfWon = sorted[selfIndex]?.totalWon ?? 0;
-  const selfRank = selfWon > 0 ? sorted.filter((row) => row.totalWon > selfWon).length + 1 : null;
+  const selfRank = sorted.filter((row) => row.totalWon > selfWon).length + 1;
   const formatWon = (amount: number) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
   const list: RankingEntry[] = isTigerKing
-    ? sorted.filter((row) => row.totalWon > 0).slice(0, 10).map((row) => ({
+    ? sorted.map((row) => ({
         ...row, rank: sorted.filter((other) => other.totalWon > row.totalWon).length + 1, totalBet: formatWon(row.totalWon), bonus: '—',
       }))
     : RANKING_5000_LIST;
@@ -312,7 +312,7 @@ export const EventRankingModal: React.FC<{
           {/* Centered Title + Right Menu Icon */}
           <div className="relative flex items-center justify-center mb-2">
             <div className="px-4 pb-1 border-b border-[#c48d6c]/70 text-[15px] font-bold text-[#f5d5bb]">
-              {isTigerKing ? 'Top 10 Winners' : showPrevWinners ? 'Yesterday Top 10' : 'Top 10 Bet List'}
+              {isTigerKing ? 'DT Players Ranking' : showPrevWinners ? 'Yesterday Top 10' : 'Top 10 Bet List'}
             </div>
             {!isTigerKing && <button
               type="button"
@@ -336,7 +336,7 @@ export const EventRankingModal: React.FC<{
 
           {/* Scrollable Top 10 Rows */}
           <div className="max-h-[305px] overflow-y-auto modal-scroll bg-[#5c2512] py-1.5 space-y-1.5">
-            {list.length === 0 && isTigerKing && <div className="text-center text-amber-100/80 text-xs py-4">No confirmed winnings in this session yet</div>}
+            {list.length === 0 && isTigerKing && <div className="text-center text-amber-100/80 text-xs py-4">No DT players in this session yet</div>}
             {list.map((row, index) => (
               <div
                 key={`${row.name}-${index}`}
@@ -396,7 +396,7 @@ export const EventRankingModal: React.FC<{
           {/* Sticky Bottom Current Player Row (20+) */}
           <div className="mt-1 rounded-md bg-gradient-to-r from-[#b85f41] via-[#c6694a] to-[#b85f41] border border-[#e39b7e]/50 px-2.5 py-2 flex items-center gap-2 shadow-lg">
             <div className="w-[34px] text-center text-[15px] font-black text-white shrink-0">
-              {isTigerKing ? selfRank ?? '—' : playerTotalBet >= 1240 ? '10' : '20+'}
+              {isTigerKing ? selfRank : playerTotalBet >= 1240 ? '10' : '20+'}
             </div>
 
             <div className="relative w-10 h-10 shrink-0">
@@ -424,7 +424,7 @@ export const EventRankingModal: React.FC<{
 
             <div className="text-right leading-tight shrink-0">
               <div className="text-[11px] font-bold text-[#ffe6d5]">{isTigerKing ? 'Your rank' : 'Bet ₹1000 can get'}</div>
-              <div className="text-[16px] font-black text-[#ffe438] tabular-nums">{isTigerKing ? selfRank === null ? '—' : `#${selfRank}` : "₹30"}</div>
+              <div className="text-[16px] font-black text-[#ffe438] tabular-nums">{isTigerKing ? `#${selfRank}` : "₹30"}</div>
             </div>
           </div>
         </div>
