@@ -668,7 +668,9 @@ const MinesMiniGame: React.FC<{
         {Array.from({ length: 16 }, (_, idx) => {
           const isOpen = revealed.includes(idx);
           const isBomb = bombs.includes(idx);
-          const showBomb = !playing && boom && isBomb;
+          const roundEnded = !playing && (boom || revealed.length > 0);
+          const showBomb = roundEnded && isBomb;
+          const isUnpickedSafe = roundEnded && !isBomb && !isOpen;
           return (
             <button
               key={idx}
@@ -679,10 +681,14 @@ const MinesMiniGame: React.FC<{
                   ? 'bg-emerald-700/80 border-lime-300 text-amber-300'
                   : showBomb
                   ? 'bg-rose-900/90 border-rose-300'
+                  : isUnpickedSafe
+                  ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-300/80'
                   : 'bg-[#0e4a35] border-emerald-400/35 hover:border-amber-300 active:scale-95'
               }`}
             >
-              {isOpen && <Gem className="w-5 h-5" />}
+              {(isOpen || isUnpickedSafe) && (
+                <Gem className={`w-5 h-5 ${isUnpickedSafe ? 'opacity-65' : ''}`} />
+              )}
               {showBomb && <GlossySparkBombSvg className="w-10 h-10" />}
             </button>
           );

@@ -19,8 +19,10 @@ import { soundFX } from '../../../utils/sound';
 interface LudoLobbyViewProps {
   balance: number;
   initialFilter: ContestFilter;
+  joinedContestId?: string | null;
+  joinedSecondsLeft?: number | null;
   onBack: () => void;
-  onJoinContest: (contest: LudoContest) => void;
+  onJoinContest: (contest: LudoContest, remainingSec: number) => void;
   onOpenAddCash: () => void;
   onOpenRefer: () => void;
   onOpenRules: () => void;
@@ -37,6 +39,8 @@ const FILTER_TABS: { id: ContestFilter; label: string }[] = [
 export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
   balance,
   initialFilter,
+  joinedContestId = null,
+  joinedSecondsLeft = null,
   onBack,
   onJoinContest,
   onOpenAddCash,
@@ -198,15 +202,24 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
 
           {/* Contest Cards */}
           {visibleContests.map((contest) => {
-            const remSec = 30 - ((tick + contest.countdownOffsetSec) % 30);
-            const joined = contest.joinedBase + ((tick + contest.countdownOffsetSec) % 7);
+            const isJoinedThis = joinedContestId === contest.id;
+            const anotherJoined = Boolean(joinedContestId && !isJoinedThis);
+            const baseRemSec = 30 - ((tick + contest.countdownOffsetSec) % 30);
+            const remSec =
+              isJoinedThis && joinedSecondsLeft !== null ? joinedSecondsLeft : baseRemSec;
+            const joined =
+              contest.joinedBase + ((tick + contest.countdownOffsetSec) % 7) + (isJoinedThis ? 1 : 0);
             const isExpanded = expandedId === contest.id;
             const canAfford = balance >= contest.entry;
 
             return (
               <div
                 key={contest.id}
-                className="relative rounded-2xl bg-gradient-to-b from-[#2042a8] via-[#1a338a] to-[#122261] border border-[#4f7bf5]/45 shadow-[0_8px_20px_rgba(0,0,0,0.45)] overflow-hidden"
+                className={`relative rounded-2xl bg-gradient-to-b from-[#2042a8] via-[#1a338a] to-[#122261] border shadow-[0_8px_20px_rgba(0,0,0,0.45)] overflow-hidden transition ${
+                  isJoinedThis
+                    ? 'border-emerald-400/90 ring-2 ring-emerald-400/35'
+                    : 'border-[#4f7bf5]/45'
+                }`}
               >
                 {/* Top Center Winner Tag */}
                 <div className="flex justify-center">
@@ -245,39 +258,59 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
 
                   {/* Center Countdown & Player Count */}
                   <div className="flex flex-col items-center gap-1">
-                    <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0d194a]/90 border border-rose-400/30 text-[11px] font-extrabold text-rose-400 tabular-nums">
+                    <div
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0d194a]/90 border text-[11px] font-extrabold tabular-nums ${
+                        isJoinedThis
+                          ? 'border-emerald-400/70 text-emerald-300 animate-pulse'
+                          : 'border-rose-400/30 text-rose-400'
+                      }`}
+                    >
                       <Clock className="w-3 h-3" />
                       <span>00m {String(remSec).padStart(2, '0')}s</span>
                     </div>
                     <span className="text-[10px] font-bold text-sky-200/85">
-                      {contest.playerCount} Players · 24 Steps
+                      {isJoinedThis
+                        ? remSec > 5
+                          ? 'Match starts soon...'
+                          : 'Finding players...'
+                        : `${contest.playerCount} Players · 24 Steps`}
                     </span>
                   </div>
 
                   {/* Entry CTA */}
                   <div className="flex flex-col items-center">
                     <span className="text-[11px] font-semibold text-indigo-100/85 mb-1">
-                      Entry
+                      {isJoinedThis ? 'Status' : 'Entry'}
                     </span>
                     <button
                       type="button"
+                      disabled={isJoinedThis || anotherJoined}
                       onClick={() => {
+                        if (isJoinedThis || anotherJoined) return;
                         soundFX.playClick();
                         if (!canAfford) {
                           onOpenAddCash();
                         } else {
-                          onJoinContest(contest);
+                          onJoinContest(contest, baseRemSec);
                         }
                       }}
-                      className={`min-w-[86px] px-3.5 py-1.5 rounded-full font-black text-[15px] tabular-nums shadow-[0_3px_0_rgba(120,53,15,0.85)] active:scale-95 transition cursor-pointer ${
-                        contest.entry === 0
-                          ? 'bg-gradient-to-b from-[#6ee7b7] to-[#10b981] text-[#052e16] border border-emerald-200'
+                      className={`min-w-[86px] px-3.5 py-1.5 rounded-full font-black text-[14px] tabular-nums transition ${
+                        isJoinedThis
+                          ? 'bg-gradient-to-b from-[#34d399] to-[#059669] text-[#022c22] border border-emerald-200 shadow-[0_3px_0_#064e3b] cursor-default'
+                          : anotherJoined
+                          ? 'bg-slate-600/60 text-slate-300 border border-slate-400/30 opacity-55 cursor-not-allowed'
+                          : contest.entry === 0
+                          ? 'bg-gradient-to-b from-[#6ee7b7] to-[#10b981] text-[#052e16] border border-emerald-200 shadow-[0_3px_0_rgba(120,53,15,0.85)] active:scale-95 cursor-pointer'
                           : canAfford
-                          ? 'bg-gradient-to-b from-[#f9c96c] to-[#e09934] text-[#3d1c00] border border-amber-100'
-                          : 'bg-gradient-to-b from-[#fbbf24] to-[#d97706] text-[#451a03] border border-amber-200'
+                          ? 'bg-gradient-to-b from-[#f9c96c] to-[#e09934] text-[#3d1c00] border border-amber-100 shadow-[0_3px_0_rgba(120,53,15,0.85)] active:scale-95 cursor-pointer'
+                          : 'bg-gradient-to-b from-[#fbbf24] to-[#d97706] text-[#451a03] border border-amber-200 shadow-[0_3px_0_rgba(120,53,15,0.85)] active:scale-95 cursor-pointer'
                       }`}
                     >
-                      {contest.entry === 0 ? 'FREE' : `₹${contest.entry}`}
+                      {isJoinedThis
+                        ? 'Joined'
+                        : contest.entry === 0
+                        ? 'FREE'
+                        : `₹${contest.entry}`}
                     </button>
                   </div>
                 </div>

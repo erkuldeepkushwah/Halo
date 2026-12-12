@@ -1,10 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   ChevronLeft,
+  Clock,
   RotateCcw,
+  Search,
   Settings,
   Sparkles,
   Trophy,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -304,6 +308,10 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     prizeWon: number;
     reason: string;
   } | null>(null);
+  const [pendingJoin, setPendingJoin] = useState<{
+    contest: LudoContest;
+    secondsLeft: number;
+  } | null>(null);
 
   // Refs for async safety (prevent stale closures or orphaned timers)
   const matchGenRef = useRef<number>(0);
@@ -313,6 +321,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const sharedDeckRef = useRef<number[]>(sharedDeck);
   const isBonusSpinRef = useRef<boolean>(isBonusSpin);
   const activeContestRef = useRef<LudoContest>(activeContest);
+  const pendingJoinRef = useRef(pendingJoin);
 
   seatsRef.current = seats;
   turnIndexRef.current = turnIndex;
@@ -320,6 +329,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   sharedDeckRef.current = sharedDeck;
   isBonusSpinRef.current = isBonusSpin;
   activeContestRef.current = activeContest;
+  pendingJoinRef.current = pendingJoin;
 
   const flashBanner = useCallback((text: string, durationMs = 1700) => {
     setBannerText(text);
@@ -752,21 +762,10 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     return () => clearTimeout(t);
   }, [view, phase, turnIndex, isBonusSpin, seats, triggerRoll]);
 
-  // Start a new match from contest selection
-  const startContestMatch = useCallback(
+  // Initialize seats, 24-move shared deck, and board state for a contest
+  const prepareMatchBoard = useCallback(
     (contest: LudoContest) => {
-      if (contest.entry > 0 && player.balance < contest.entry) {
-        onOpenLobbyModal('add_cash');
-        return;
-      }
-
-      if (contest.entry > 0) {
-        onAdjustBalance(-contest.entry, `Ludo Ninja ${contest.tag} Entry`, contest.entry);
-      }
-
       matchGenRef.current += 1;
-      const gen = matchGenRef.current;
-
       const deck = generateShared24Deck();
       const freshSeats = createInitialSeats(player.playerName, contest.playerCount);
 
@@ -790,17 +789,72 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       setInspectedSeatColor(null);
       setPhase('waiting_roll');
       phaseRef.current = 'waiting_roll';
-      setView('matchmaking');
-
-      setTimeout(() => {
-        if (matchGenRef.current !== gen) return;
-        soundFX.playCoin();
-        setView('playing');
-        flashBanner('24 Shared Moves Ready · Your Turn!', 1800);
-      }, 1050);
     },
-    [player.balance, player.playerName, onAdjustBalance, onOpenLobbyModal, flashBanner]
+    [player.playerName]
   );
+
+  // Join contest: stay in lobby with "Joined" badge until last 5s, then match players & start at 0s
+  const startContestMatch = useCallback(
+    (contest: LudoContest, remainingSec = 15) => {
+      if (pendingJoinRef.current) return;
+
+      if (contest.entry > 0 && player.balance < contest.entry) {
+        onOpenLobbyModal('add_cash');
+        return;
+      }
+
+      if (contest.entry > 0) {
+        onAdjustBalance(-contest.entry, `Ludo Ninja ${contest.tag} Entry`, contest.entry);
+      }
+
+      const initialSec = Math.max(1, remainingSec);
+      setPendingJoin({ contest, secondsLeft: initialSec });
+
+      if (initialSec <= 5) {
+        prepareMatchBoard(contest);
+        setView('matchmaking');
+      }
+    },
+    [player.balance, onAdjustBalance, onOpenLobbyModal, prepareMatchBoard]
+  );
+
+  // 1-second ticker while user has joined a contest and is waiting for timer -> 0
+  const hasPendingJoin = pendingJoin !== null;
+  useEffect(() => {
+    if (!hasPendingJoin) return;
+    const id = setInterval(() => {
+      setPendingJoin((prev) => {
+        if (!prev) return null;
+        return { ...prev, secondsLeft: Math.max(0, prev.secondsLeft - 1) };
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [hasPendingJoin]);
+
+  // Transition: <= 5s enters player-finding matchmaking screen; 0s starts the Ludo match
+  useEffect(() => {
+    if (!pendingJoin) return;
+    const { contest, secondsLeft } = pendingJoin;
+
+    if (secondsLeft > 0 && secondsLeft <= 5) {
+      if (view === 'lobby') {
+        prepareMatchBoard(contest);
+        setView('matchmaking');
+      }
+      soundFX.playWheelTick();
+      return;
+    }
+
+    if (secondsLeft === 0) {
+      if (view === 'lobby') {
+        prepareMatchBoard(contest);
+      }
+      setPendingJoin(null);
+      soundFX.playCoin();
+      setView('playing');
+      flashBanner('24 Shared Moves Ready · Your Turn!', 1800);
+    }
+  }, [pendingJoin, view, prepareMatchBoard, flashBanner]);
 
   // Derived UI state
   const activeSeat = seats[turnIndex] || seats[0];
@@ -856,7 +910,16 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         <LudoLobbyView
           balance={player.balance}
           initialFilter={initialFilter}
+          joinedContestId={pendingJoin?.contest.id ?? null}
+          joinedSecondsLeft={pendingJoin?.secondsLeft ?? null}
           onBack={() => {
+            if (pendingJoinRef.current) {
+              const refundEntry = pendingJoinRef.current.contest.entry;
+              if (refundEntry > 0) {
+                onAdjustBalance(refundEntry, 'Ludo Ninja Entry Refund', 0);
+              }
+              setPendingJoin(null);
+            }
             matchGenRef.current += 1;
             onExit();
           }}
@@ -870,43 +933,117 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     );
   }
 
-  // ---------- 2. MATCHMAKING OVERLAY ----------
+  // ---------- 2. LAST 5 SECONDS PLAYER FINDING / MATCHMAKING OVERLAY ----------
   if (view === 'matchmaking') {
+    const mmSec = pendingJoin?.secondsLeft ?? 0;
+    const oppIndices = seats.map((_, idx) => idx).filter((idx) => idx > 0);
+    const isSeatFound = (seatIdx: number) => {
+      if (seatIdx === 0) return true;
+      if (seats.length === 2) return mmSec <= 3;
+      // 4P: seat 1 found at <=4s, seat 2 at <=3s, seat 3 at <=2s
+      return mmSec <= Math.max(1, 5 - seatIdx);
+    };
+    const foundCount = seats.filter((_, idx) => isSeatFound(idx)).length;
+    const allMatched = foundCount === seats.length;
+    const progressPct = Math.min(100, Math.max(0, ((5 - mmSec) / 5) * 100));
+
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85">
-        <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-indigo-400/30 bg-gradient-to-b from-[#151566] via-[#1c1a7a] to-[#0b0f42] text-white flex flex-col items-center justify-center p-6 text-center shadow-2xl">
+        <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-indigo-400/30 bg-gradient-to-b from-[#151566] via-[#1c1a7a] to-[#0b0f42] text-white flex flex-col items-center justify-center p-6 text-center shadow-2xl overflow-hidden">
           <LudoGoldLogo />
-          <div className="mt-4 px-4 py-1 rounded-full bg-indigo-500/30 border border-indigo-300/40 text-xs font-extrabold text-amber-300 uppercase tracking-wider">
+          <div className="mt-3 px-4 py-1 rounded-full bg-indigo-500/30 border border-indigo-300/40 text-xs font-extrabold text-amber-300 uppercase tracking-wider">
             {activeContest.tag} · Prize ₹{activeContest.prizePool}
           </div>
 
-          <div className="mt-8 flex items-center justify-center gap-4 flex-wrap">
-            {seats.map((s) => (
-              <div key={s.color} className="flex flex-col items-center gap-1.5">
-                <CountdownAvatar
-                  avatarIndex={s.avatarIndex}
-                  isActive={true}
-                  timeLeft={30}
-                  hasLeft={false}
-                  color={s.color}
-                  size={54}
-                />
-                <span className="text-xs font-bold text-white max-w-[82px] truncate">
-                  {s.isHuman ? 'You' : s.name}
-                </span>
-                <span className="text-[10px] font-semibold text-indigo-200">
-                  {COLOR_THEME[s.color].label}
-                </span>
-              </div>
-            ))}
+          {/* Live 5s Countdown Timer Ring/Pill */}
+          <div className="mt-5 flex flex-col items-center">
+            <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0a1045] border-2 border-amber-300/70 shadow-[0_0_20px_rgba(251,191,36,0.35)]">
+              <Clock className="w-4 h-4 text-amber-300 animate-pulse" />
+              <span className="text-xs font-bold uppercase tracking-wider text-sky-100">
+                Starting in
+              </span>
+              <span className="font-black text-xl text-amber-300 tabular-nums leading-none">
+                {mmSec}s
+              </span>
+            </div>
+            <div className="mt-2.5 w-52 h-1.5 rounded-full bg-indigo-950 overflow-hidden border border-indigo-400/30">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-amber-500 transition-all duration-700"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
           </div>
 
-          <div className="mt-8 text-sm font-bold text-sky-200 animate-pulse">
-            Shuffling 24 Shared Moves (1–6 × 4)...
+          {/* Player Slots (Finding -> Matched) */}
+          <div className="mt-6 grid grid-cols-2 gap-4 w-full max-w-[300px]">
+            {seats.map((s, idx) => {
+              const found = isSeatFound(idx);
+              return (
+                <div
+                  key={s.color}
+                  className={`flex flex-col items-center gap-1.5 rounded-2xl p-3 border transition-all ${
+                    found
+                      ? 'bg-[#132169]/90 border-emerald-400/60 shadow-[0_0_16px_rgba(52,211,153,0.2)]'
+                      : 'bg-[#0b1345]/75 border-indigo-400/25'
+                  }`}
+                >
+                  {found ? (
+                    <CountdownAvatar
+                      avatarIndex={s.avatarIndex}
+                      isActive={true}
+                      timeLeft={30}
+                      hasLeft={false}
+                      color={s.color}
+                      size={52}
+                      showTimerBadge={false}
+                    />
+                  ) : (
+                    <div className="w-[52px] h-[52px] rounded-full border-2 border-dashed border-sky-300/60 bg-indigo-950/90 flex items-center justify-center animate-pulse">
+                      <Search className="w-5 h-5 text-sky-300 animate-bounce" />
+                    </div>
+                  )}
+
+                  <span className="text-xs font-extrabold text-white max-w-[110px] truncate">
+                    {found ? (s.isHuman ? 'You' : s.name) : 'Searching...'}
+                  </span>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wide ${
+                      found
+                        ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40'
+                        : 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
+                    }`}
+                  >
+                    {found ? (
+                      <>
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        <span>{s.isHuman ? 'Joined' : 'Matched'}</span>
+                      </>
+                    ) : (
+                      <span>Finding...</span>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
           </div>
-          <p className="mt-1.5 text-[11px] text-indigo-200/80">
-            All players get the exact same 24 dice steps. Cut opponent goti for Bonus Spin!
+
+          <div className="mt-6 flex items-center gap-2 text-sm font-extrabold text-sky-100">
+            <Users className="w-4 h-4 text-emerald-300" />
+            <span>
+              {allMatched
+                ? `All ${seats.length} Players Matched! Starting Board...`
+                : `Finding Players (${foundCount}/${seats.length})...`}
+            </span>
+          </div>
+          <p className="mt-1.5 text-[11px] text-indigo-200/80 max-w-[280px]">
+            Shuffling 24 shared moves (1–6 × 4). Cut opponent goti for a Bonus Spin!
           </p>
+          {oppIndices.length > 0 && !allMatched && (
+            <div className="mt-2 text-[10px] font-semibold text-amber-300/90 animate-pulse">
+              Matching opponents in your contest room...
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1656,7 +1793,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   type="button"
                   onClick={() => {
                     soundFX.playClick();
-                    startContestMatch(activeContest);
+                    startContestMatch(activeContest, 5);
                   }}
                   className="btn-gold-pill-3d py-2.5 rounded-xl text-xs font-black text-[#451a03] flex items-center justify-center gap-1.5 cursor-pointer"
                 >

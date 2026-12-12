@@ -363,35 +363,47 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
 
         {/* 4x4 Bomb Blast Board */}
         <div className="shrink-0 px-3 pt-2 pb-1">
-          <div className="relative grid grid-cols-4 gap-1.5 w-full max-h-[34dvh] aspect-[1.28/1] mx-auto">
+          <div className="relative grid grid-cols-4 grid-rows-4 gap-1.5 w-full h-[216px] min-[390px]:h-[236px] sm:h-[256px] max-h-[34dvh] mx-auto">
             {Array.from({ length: 16 }).map((_, idx) => {
               const openIdx = revealedOrder.indexOf(idx);
-              const isSafe = openIdx !== -1;
+              const isPickedSafe = openIdx !== -1;
               const isMine = mines.has(idx);
               const showAll = status === 'boom' || status === 'cashed';
+              const isUnpickedSafe = showAll && !isMine && !isPickedSafe;
               const isExploded = explodedTile === idx;
-              const tileMult = isSafe ? multiplierForPass(betAmount, openIdx + 1) : null;
+              const tileMult = isPickedSafe ? multiplierForPass(betAmount, openIdx + 1) : null;
 
               return (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => handleTileTap(idx)}
-                  className={`relative rounded-[6px] flex flex-col items-center justify-center overflow-hidden transition cursor-pointer ${
+                  className={`relative w-full h-full min-h-0 rounded-[6px] flex flex-col items-center justify-center overflow-hidden transition cursor-pointer ${
                     isExploded
-                      ? 'bg-gradient-to-b from-amber-200 via-orange-200 to-rose-300 border-2 border-red-600 shadow-[0_0_14px_rgba(239,68,68,0.65),inset_0_0_10px_rgba(249,115,22,0.35)] z-10 scale-[1.03]'
-                      : isSafe
+                      ? 'bg-gradient-to-b from-amber-200 via-orange-200 to-rose-300 border-2 border-red-600 shadow-[inset_0_0_10px_rgba(220,38,38,0.45)]'
+                      : isPickedSafe
                       ? 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-inner'
                       : showAll && isMine
                       ? 'bg-rose-100 border border-rose-400'
+                      : isUnpickedSafe
+                      ? 'bg-emerald-50 border border-emerald-300/80 text-emerald-700'
                       : 'bg-[#a3a3a3] hover:bg-[#969696] active:scale-96 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)]'
                   }`}
                 >
-                  {isSafe && tileMult !== null && (
+                  {isPickedSafe && tileMult !== null && (
                     <>
-                      <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
+                      <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
                       <span className="text-[11px] font-black text-white leading-tight tabular-nums drop-shadow">
                         {formatMult(tileMult)}
+                      </span>
+                    </>
+                  )}
+
+                  {isUnpickedSafe && (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      <span className="text-[9.5px] font-extrabold text-emerald-700 leading-tight uppercase">
+                        SAFE
                       </span>
                     </>
                   )}
@@ -402,13 +414,13 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                         <span className="pointer-events-none absolute inset-1 rounded-full bg-amber-400/40 animate-ping" />
                       )}
                       <GlossySparkBombSvg
-                        className={`relative z-10 w-[86%] h-[86%] drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)] ${
-                          isExploded ? 'scale-110' : 'opacity-95'
+                        className={`relative z-10 w-[82%] h-[82%] drop-shadow-[0_2px_3px_rgba(0,0,0,0.4)] ${
+                          isExploded ? 'scale-105' : 'opacity-95'
                         }`}
                       />
                       {isExploded && (
-                        <span className="absolute z-20 bottom-0.5 px-1.5 py-[1px] rounded bg-red-600 text-[8px] font-black text-white tracking-wider uppercase shadow">
-                          BLAST!
+                        <span className="absolute z-20 bottom-0.5 px-1 py-[1px] rounded bg-red-600 text-[7.5px] font-black text-white leading-none tracking-wider uppercase shadow">
+                          BLAST
                         </span>
                       )}
                     </div>
@@ -417,22 +429,22 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
               );
             })}
 
-            {/* Center Glowing Blue Circular Start / Again Button */}
-            {status !== 'playing' && (
+            {/* Center Glowing Blue Circular Start Button (Idle only, never blocks result cards) */}
+            {status === 'idle' && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <button
                   type="button"
                   onClick={startRound}
                   className="pointer-events-auto w-[80px] h-[80px] rounded-full bg-[#0d7df8] text-white font-black text-[17px] shadow-[0_0_0_9px_rgba(56,152,255,0.35),0_8px_20px_rgba(13,125,248,0.5)] active:scale-92 transition cursor-pointer flex items-center justify-center"
                 >
-                  {status === 'idle' ? 'Start' : 'Again'}
+                  Start
                 </button>
               </div>
             )}
           </div>
 
-          {/* Live Status / Bet Selector */}
-          <div className="text-center mt-2">
+          {/* Live Status / Result Bar / Bet Selector */}
+          <div className="mt-2">
             {status === 'playing' ? (
               <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-xl px-3 py-1.5">
                 <div className="text-left">
@@ -464,12 +476,45 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                 </button>
               </div>
             ) : (
-              <>
-                <p className="text-[13px] font-black leading-snug text-[#f2a01d]">
-                  Open boxes without hitting a bomb! ({bombCount} Bomb{bombCount > 1 ? 's' : ''} · Max 3x)
-                </p>
+              <div className="space-y-1.5">
+                {status === 'idle' ? (
+                  <p className="text-center text-[13px] font-black leading-snug text-[#f2a01d]">
+                    Open boxes without hitting a bomb! ({bombCount} Bomb{bombCount > 1 ? 's' : ''} · Max 3x)
+                  </p>
+                ) : (
+                  <div
+                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 border ${
+                      status === 'boom'
+                        ? 'bg-rose-50 border-rose-300'
+                        : 'bg-emerald-50 border-emerald-300'
+                    }`}
+                  >
+                    <div className="text-left min-w-0">
+                      <div
+                        className={`text-[12.5px] font-black leading-tight ${
+                          status === 'boom' ? 'text-rose-700' : 'text-emerald-700'
+                        }`}
+                      >
+                        {status === 'boom'
+                          ? 'BOOM! Bomb Blast — All Cards Revealed'
+                          : `Cashed Out ₹${currentPayout.toFixed(2)} (${formatMult(currentMult)})!`}
+                      </div>
+                      <div className="text-[10.5px] font-bold text-slate-600 tabular-nums">
+                        Opened: {passCount}/{maxSafeTiles} · {bombCount} Bomb{bombCount > 1 ? 's' : ''} shown
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={startRound}
+                      className="px-3.5 py-1.5 rounded-lg bg-[#0d7df8] hover:bg-blue-600 text-xs font-black text-white shadow active:scale-95 transition cursor-pointer shrink-0"
+                    >
+                      Play Again
+                    </button>
+                  </div>
+                )}
+
                 {/* Bet Selector Row */}
-                <div className="flex items-center justify-center gap-1 mt-1.5 flex-wrap">
+                <div className="flex items-center justify-center gap-1 flex-wrap">
                   <span className="text-[11px] font-bold text-slate-500 mr-0.5">Bet:</span>
                   {BET_OPTIONS.map((b) => (
                     <button
@@ -478,6 +523,12 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                       onClick={() => {
                         soundFX.playClick();
                         setBetAmount(b);
+                        if (status !== 'idle') {
+                          setStatus('idle');
+                          setMines(new Set());
+                          setRevealedOrder([]);
+                          setExplodedTile(null);
+                        }
                       }}
                       className={`px-2 py-0.5 rounded-full text-[11px] font-black border cursor-pointer tabular-nums transition flex items-center gap-1 ${
                         betAmount === b
@@ -496,7 +547,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                     </button>
                   ))}
                 </div>
-              </>
+              </div>
             )}
           </div>
         </div>
