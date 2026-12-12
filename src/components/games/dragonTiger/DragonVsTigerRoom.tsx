@@ -1713,7 +1713,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                     opacity: c.settleFade ? 0 : 1,
                     transition:
                       c.settleDx !== undefined
-                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms ease'
+                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms cubic-bezier(0.65, 0, 1, 1)'
                         : undefined,
                   }}
                 >
@@ -1818,7 +1818,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                     opacity: c.settleFade ? 0 : 1,
                     transition:
                       c.settleDx !== undefined
-                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms ease'
+                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms cubic-bezier(0.65, 0, 1, 1)'
                         : undefined,
                   }}
                 >
@@ -1856,6 +1856,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 />
                 <WinSpriteAnimation
                   sheet={DVT_WIN_SHEETS.dragon}
+                  fallbackSrc="/assets/sprites/dvt/board_dragon_wm.png"
                   className="relative w-[88%] max-w-[160px] h-[94%] max-h-[168px] object-contain"
                   glowColor="rgba(56,189,248,0.9)"
                 />
@@ -1932,7 +1933,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                     opacity: c.settleFade ? 0 : 1,
                     transition:
                       c.settleDx !== undefined
-                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms ease'
+                        ? 'transform 860ms cubic-bezier(0.22, 1, 0.36, 1), opacity 860ms cubic-bezier(0.65, 0, 1, 1)'
                         : undefined,
                   }}
                 >
@@ -1970,6 +1971,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 />
                 <WinSpriteAnimation
                   sheet={DVT_WIN_SHEETS.tiger}
+                  fallbackSrc="/assets/sprites/dvt/board_tiger_wm.png"
                   className="relative w-[88%] max-w-[160px] h-[94%] max-h-[172px] object-contain"
                   glowColor="rgba(251,146,60,0.9)"
                 />

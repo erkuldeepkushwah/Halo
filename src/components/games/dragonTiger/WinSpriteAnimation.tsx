@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export interface SpriteSheetConfig {
   src: string;
@@ -78,14 +78,17 @@ interface WinSpriteAnimationProps {
   sheet: SpriteSheetConfig;
   className?: string;
   glowColor?: string;
+  fallbackSrc?: string;
 }
 
 export const WinSpriteAnimation: React.FC<WinSpriteAnimationProps> = ({
   sheet,
   className = '',
   glowColor,
+  fallbackSrc,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [hasFrame, setHasFrame] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -93,6 +96,7 @@ export const WinSpriteAnimation: React.FC<WinSpriteAnimationProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    setHasFrame(false);
     let rafId = 0;
     let mounted = true;
     const fps = sheet.fps ?? 8;
@@ -145,6 +149,7 @@ export const WinSpriteAnimation: React.FC<WinSpriteAnimationProps> = ({
 
     const tick = (now: number) => {
       if (!mounted) return;
+      if (img.complete && img.naturalWidth === 0) return;
       if (!startTime) startTime = now;
       const elapsed = now - startTime;
       const rawIdx = startFrame + Math.floor(elapsed / frameDuration);
@@ -155,6 +160,7 @@ export const WinSpriteAnimation: React.FC<WinSpriteAnimationProps> = ({
 
       if (frameIndex !== lastDrawn && img.complete && img.naturalWidth > 0) {
         drawFrame(frameIndex);
+        if (lastDrawn === -1) setHasFrame(true);
         lastDrawn = frameIndex;
       }
 
@@ -172,14 +178,11 @@ export const WinSpriteAnimation: React.FC<WinSpriteAnimationProps> = ({
   }, [sheet]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className={className}
-      style={
-        glowColor
-          ? { filter: `drop-shadow(0 0 16px ${glowColor}) drop-shadow(0 0 6px ${glowColor})` }
-          : undefined
-      }
-    />
+    <div className={`relative ${className}`} style={glowColor ? { filter: `drop-shadow(0 0 12px ${glowColor})` } : undefined}>
+      {!hasFrame && fallbackSrc && (
+        <img src={fallbackSrc} alt="" className="absolute inset-0 w-full h-full object-contain animate-dvt-winner-fallback" />
+      )}
+      <canvas ref={canvasRef} className={`relative w-full h-full object-contain ${hasFrame ? 'visible' : 'invisible'}`} />
+    </div>
   );
 };

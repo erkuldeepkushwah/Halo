@@ -738,7 +738,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
           key={c.id}
           src={CHIP_META[c.denom].sprite}
           alt=""
-          className="pointer-events-none absolute w-6 h-6 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)] transition-all duration-300"
+          className="animate-table-chip-enter pointer-events-none absolute w-6 h-6 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)] transition-all duration-300"
           style={{
             left: `${c.xPct}%`,
             top: `${c.yPct}%`,

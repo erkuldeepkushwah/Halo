@@ -623,7 +623,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
           key={c.id}
           src={CHIP_META[c.denom].sprite}
           alt=""
-          className="pointer-events-none absolute w-7 h-7 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.7)]"
+          className="animate-table-chip-enter pointer-events-none absolute w-7 h-7 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.7)]"
           style={{
             left: `${c.xPct}%`,
             top: `${c.yPct}%`,
