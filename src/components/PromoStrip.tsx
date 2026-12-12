@@ -11,6 +11,10 @@ interface PromoStripProps {
 export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) => {
   const [moreOpen, setMoreOpen] = useState(false);
 
+  const activeCardEntries = Object.values(player.activeDailyCards || {}).filter(Boolean);
+  const needsWeekRewardAction =
+    activeCardEntries.length === 0 || activeCardEntries.some((c) => c && !c.claimedToday);
+
   const items: Array<{
     id: ModalType;
     label: string;
@@ -32,7 +36,7 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
       id: 'daily_bonus',
       label: 'Week Reward',
       sprite: '/assets/sprites/promo_week.png',
-      redDot: !player.activeDailyCard || !player.dailyCardClaimedToday,
+      redDot: needsWeekRewardAction,
     },
     {
       id: 'bonus_pot',

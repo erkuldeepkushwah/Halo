@@ -2,17 +2,18 @@ import React, { useState } from 'react';
 import {
   Check,
   Copy,
+  Gamepad2,
   Gift,
   Headphones,
   MailOpen,
-  RotateCcw,
+  ReceiptText,
   Share2,
   Volume2,
   VolumeX,
   Wallet,
   X,
 } from 'lucide-react';
-import { ModalType, PlayerState } from '../../types/app';
+import { ModalType, PlayerState, TransactionRecord } from '../../types/app';
 import { soundFX } from '../../utils/sound';
 
 interface UtilityModalsProps {
@@ -25,10 +26,18 @@ interface UtilityModalsProps {
   onMarkMailRead: (mailId: string) => void;
   onToggleSound: () => void;
   onUpdateName: (name: string) => void;
-  onResetAccount: () => void;
   onOpenModal: (modal: ModalType) => void;
   onReferBonus: () => void;
 }
+
+const TX_TYPE_LABELS: Record<TransactionRecord['type'], string> = {
+  win: 'Game Win',
+  bet: 'Wallet Bet',
+  recharge: 'Add Cash',
+  withdraw: 'Withdraw',
+  bonus: 'Bonus',
+  purchase: 'Reward Purchase',
+};
 
 const Shell: React.FC<{
   title: string;
@@ -74,7 +83,6 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   onMarkMailRead,
   onToggleSound,
   onUpdateName,
-  onResetAccount,
   onOpenModal,
   onReferBonus,
 }) => {
@@ -405,6 +413,9 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   }
 
   if (modal === 'settings') {
+    const gameHistory = player.gameHistory || [];
+    const transactions = player.transactions || [];
+
     return (
       <Shell title="SETTINGS" onClose={onClose}>
         <div className="flex items-center gap-3 rounded-lg bg-black/35 border border-emerald-400/25 p-3 mb-3">
@@ -412,7 +423,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             src="/assets/sprites/avatar.png"
             alt={player.playerName}
             referrerPolicy="no-referrer"
-            className="w-12 h-12 rounded-full border-2 border-amber-300"
+            className="w-12 h-12 rounded-full border-2 border-amber-300 object-cover object-center shrink-0"
           />
           <div className="flex-1 min-w-0">
             <div className="text-xs text-emerald-200/75">ID: {player.playerId}</div>
@@ -466,7 +477,8 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
           </div>
         </div>
 
-        <div className="space-y-2 mb-4">
+        {/* Sound Effects Toggle */}
+        <div className="mb-3.5">
           <button
             type="button"
             onClick={() => {
@@ -490,23 +502,109 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
               {player.soundEnabled ? 'ON' : 'OFF'}
             </span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundFX.playClick();
-              onResetAccount();
-              onClose();
-            }}
-            className="w-full flex items-center justify-between rounded-lg bg-rose-950/50 border border-rose-400/30 px-3 py-2.5 text-xs font-bold text-rose-200 cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <RotateCcw className="w-4 h-4" />
-              Reset Balance to ₹8.72
-            </span>
-            <span className="text-[10px] uppercase">Reset</span>
-          </button>
         </div>
+
+        {/* Section 1: Game Play History */}
+        <section aria-label="Game Play History" className="mb-3.5">
+          <div className="flex items-center justify-between mb-1.5 px-0.5">
+            <h3 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-amber-300">
+              <Gamepad2 className="w-3.5 h-3.5" />
+              <span>Game Play History</span>
+            </h3>
+            <span className="text-[10px] font-bold text-emerald-200/70 tabular-nums">
+              {gameHistory.length} {gameHistory.length === 1 ? 'record' : 'records'}
+            </span>
+          </div>
+
+          <div className="rounded-lg bg-black/35 border border-emerald-400/25 p-2 max-h-[168px] overflow-y-auto modal-scroll space-y-1.5">
+            {gameHistory.length === 0 ? (
+              <p className="text-center text-[11px] text-emerald-200/70 py-4">
+                No matches played yet. Play any game to view results here.
+              </p>
+            ) : (
+              gameHistory.map((item) => {
+                const isWin = item.result === 'win';
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 rounded-md bg-black/35 border border-emerald-400/15 px-2.5 py-1.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11.5px] font-bold text-white truncate">
+                        {item.gameName}
+                      </div>
+                      <div className="text-[10px] text-emerald-200/75 truncate tabular-nums">
+                        {item.betAmount > 0 ? `Bet ₹${item.betAmount.toFixed(2)} · ` : ''}
+                        {item.timestamp}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div
+                        className={`text-[9.5px] font-black uppercase tracking-wider ${
+                          isWin ? 'text-lime-300' : 'text-rose-400'
+                        }`}
+                      >
+                        {isWin ? 'WIN' : 'LOSS'}
+                      </div>
+                      <div
+                        className={`text-[12px] font-black tabular-nums ${
+                          isWin ? 'text-lime-300' : 'text-rose-400'
+                        }`}
+                      >
+                        {item.netAmount >= 0 ? '+' : '-'}₹{Math.abs(item.netAmount).toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        {/* Section 2: Transaction History */}
+        <section aria-label="Transaction History">
+          <div className="flex items-center justify-between mb-1.5 px-0.5">
+            <h3 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-amber-300">
+              <ReceiptText className="w-3.5 h-3.5" />
+              <span>Transaction History</span>
+            </h3>
+            <span className="text-[10px] font-bold text-emerald-200/70 tabular-nums">
+              {transactions.length} {transactions.length === 1 ? 'entry' : 'entries'}
+            </span>
+          </div>
+
+          <div className="rounded-lg bg-black/35 border border-emerald-400/25 p-2 max-h-[168px] overflow-y-auto modal-scroll space-y-1.5">
+            {transactions.length === 0 ? (
+              <p className="text-center text-[11px] text-emerald-200/70 py-4">
+                No wallet transactions yet.
+              </p>
+            ) : (
+              transactions.map((tx) => {
+                const positive = tx.amount >= 0;
+                return (
+                  <div
+                    key={tx.id}
+                    className="flex items-center justify-between gap-2 rounded-md bg-black/35 border border-emerald-400/15 px-2.5 py-1.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11.5px] font-bold text-white truncate">{tx.title}</div>
+                      <div className="text-[10px] text-emerald-200/75 truncate">
+                        {TX_TYPE_LABELS[tx.type] || 'Balance Update'} · {tx.timestamp}
+                      </div>
+                    </div>
+                    <div
+                      className={`text-[12px] font-black tabular-nums shrink-0 ${
+                        positive ? 'text-lime-300' : 'text-rose-400'
+                      }`}
+                    >
+                      {positive ? '+' : '-'}₹{Math.abs(tx.amount).toFixed(2)}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
       </Shell>
     );
   }

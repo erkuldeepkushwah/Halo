@@ -8,6 +8,18 @@ export const LOBBY_ORDER: LobbyCategory[] = [
   'lottery',
 ];
 
+export const DISABLED_GAME_IDS = new Set<string>([
+  'carrom',
+  'rummy',
+  'jack-pot',
+  'plinko',
+  'call-break',
+  'gold-train',
+  'golden-fever',
+  'three-wishes',
+  'win-go',
+]);
+
 export const CATEGORY_META: Record<
   LobbyCategory,
   { label: string; headerTitle: string }
@@ -357,6 +369,11 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   activeDailyCard: null,
   dailyCardDaysLeft: 0,
   dailyCardClaimedToday: false,
+  activeDailyCards: {
+    silver: null,
+    gold: null,
+    diamond: null,
+  },
   freeGiftShares: 0,
   freeGiftPacksBought: [],
   vipClaimedDays: [],
@@ -374,6 +391,7 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   totalMatches: 0,
   totalWins: 0,
   totalLosses: 0,
+  gameHistory: [],
   transactions: [
     {
       id: 'tx-init-1',

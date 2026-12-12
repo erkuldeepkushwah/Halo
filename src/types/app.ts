@@ -46,11 +46,30 @@ export interface GameItem {
 
 export interface TransactionRecord {
   id: string;
-  type: 'win' | 'bet' | 'recharge' | 'withdraw' | 'bonus';
+  type: 'win' | 'bet' | 'recharge' | 'withdraw' | 'bonus' | 'purchase';
   title: string;
   amount: number;
   timestamp: string;
 }
+
+export interface GamePlayRecord {
+  id: string;
+  gameName: string;
+  detail: string;
+  betAmount: number;
+  netAmount: number;
+  result: 'win' | 'loss';
+  timestamp: string;
+}
+
+export type DailyCardId = 'silver' | 'gold' | 'diamond';
+
+export interface ActiveDailyCardInfo {
+  daysLeft: number;
+  claimedToday: boolean;
+}
+
+export type ActiveDailyCardsMap = Record<DailyCardId, ActiveDailyCardInfo | null>;
 
 export interface LuckySpinRecord {
   id: string;
@@ -86,9 +105,10 @@ export interface PlayerState {
   scratchReloadProgress: number;
   scratchCardsUnlocked: number;
   scratchCardsUsed: number;
-  activeDailyCard: 'silver' | 'gold' | 'diamond' | null;
+  activeDailyCard: DailyCardId | null;
   dailyCardDaysLeft: number;
   dailyCardClaimedToday: boolean;
+  activeDailyCards: ActiveDailyCardsMap;
   freeGiftShares: number;
   freeGiftPacksBought: string[];
   vipClaimedDays: number[];
@@ -106,6 +126,7 @@ export interface PlayerState {
   totalMatches: number;
   totalWins: number;
   totalLosses: number;
+  gameHistory: GamePlayRecord[];
   transactions: TransactionRecord[];
   mails: MailMessage[];
 }

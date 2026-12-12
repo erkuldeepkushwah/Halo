@@ -26,8 +26,22 @@ import { ScratchCardModal } from './components/modals/ScratchCardModal';
 import { UtilityModals } from './components/modals/UtilityModals';
 import { VipModal } from './components/modals/VipModal';
 import { WithdrawKycModal } from './components/modals/WithdrawKycModal';
-import { INITIAL_PLAYER_STATE, LOBBY_ORDER, VIP_TIERS } from './data/lobbyData';
-import { GameItem, LobbyCategory, ModalType, PlayerState } from './types/app';
+import {
+  DAILY_BONUS_CARDS,
+  DISABLED_GAME_IDS,
+  INITIAL_PLAYER_STATE,
+  LOBBY_ORDER,
+  VIP_TIERS,
+} from './data/lobbyData';
+import {
+  ActiveDailyCardsMap,
+  DailyCardId,
+  GameItem,
+  LobbyCategory,
+  ModalType,
+  PlayerState,
+  TransactionRecord,
+} from './types/app';
 import { soundFX } from './utils/sound';
 
 const STORAGE_KEY = 'royal_ludo_multiplay_state_v1';
@@ -57,10 +71,33 @@ function nowTimeLabel(): string {
     .padStart(2, '0')}`;
 }
 
+function extractGameName(label: string): string {
+  const prefixes: Array<[string, string]> = [
+    ['Dragon VS Tiger', 'Dragon VS Tiger'],
+    ['Lucky 3Patti', 'Lucky 3Patti'],
+    ['Cricket Battle', 'Cricket Battle'],
+    ['CRASH', 'CRASH'],
+    ['Car Roulette', 'Car Roulette'],
+    ['Zoo Roulette', 'Zoo Roulette'],
+    ['Andar & Bahar', 'Andar & Bahar'],
+    ['Red VS Black', 'Red VS Black'],
+    ['Ganesha Gold', 'Ganesha Gold'],
+    ['Bomb Blast', 'Mine Sweeper'],
+    ['Teen Patti', 'Teen Patti'],
+    ['Ludo Ninja', 'Ludo Ninja'],
+    ['Lucky Spin', 'Lucky Spin'],
+  ];
+  for (const [prefix, displayName] of prefixes) {
+    if (label.startsWith(prefix)) return displayName;
+  }
+  return label.split('(')[0].trim() || 'Game Match';
+}
+
 export default function App() {
   const [category, setCategory] = useState<LobbyCategory>('multipayer');
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [activeGame, setActiveGame] = useState<GameItem | null>(null);
+  const [unavailableGame, setUnavailableGame] = useState<GameItem | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [vipToast, setVipToast] = useState<{ name: string; vip: number; text: string } | null>(
     null
@@ -71,7 +108,27 @@ export default function App() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as PlayerState;
-        return { ...INITIAL_PLAYER_STATE, ...parsed };
+        const migratedCards: ActiveDailyCardsMap = {
+          silver: parsed.activeDailyCards?.silver ?? null,
+          gold: parsed.activeDailyCards?.gold ?? null,
+          diamond: parsed.activeDailyCards?.diamond ?? null,
+        };
+        if (
+          parsed.activeDailyCard &&
+          !parsed.activeDailyCards &&
+          (parsed.dailyCardDaysLeft ?? 0) > 0
+        ) {
+          migratedCards[parsed.activeDailyCard] = {
+            daysLeft: parsed.dailyCardDaysLeft,
+            claimedToday: Boolean(parsed.dailyCardClaimedToday),
+          };
+        }
+        return {
+          ...INITIAL_PLAYER_STATE,
+          ...parsed,
+          activeDailyCards: migratedCards,
+          gameHistory: Array.isArray(parsed.gameHistory) ? parsed.gameHistory : [],
+        };
       }
     } catch {
       // ignore storage errors
@@ -137,7 +194,7 @@ export default function App() {
 
   const addTx = (
     prev: PlayerState,
-    type: 'win' | 'bet' | 'recharge' | 'withdraw' | 'bonus',
+    type: TransactionRecord['type'],
     title: string,
     amount: number
   ) => [
@@ -148,7 +205,7 @@ export default function App() {
       amount,
       timestamp: `Today ${nowTimeLabel()}`,
     },
-    ...prev.transactions.slice(0, 29),
+    ...(prev.transactions || []).slice(0, 49),
   ];
 
   const handleAdjustBalance = (delta: number, label: string, wagered: number) => {
@@ -161,6 +218,23 @@ export default function App() {
           ? Number((prev.vipCashbackAvailable + Math.abs(delta) * 0.05).toFixed(2))
           : prev.vipCashbackAvailable;
 
+      const isRefund = label.toLowerCase().includes('refund');
+      const shouldLogMatch = !isRefund && delta !== 0;
+      const nextGameHistory = shouldLogMatch
+        ? [
+            {
+              id: `gp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              gameName: extractGameName(label),
+              detail: label,
+              betAmount: wagered > 0 ? wagered : delta < 0 ? Math.abs(delta) : 0,
+              netAmount: delta,
+              result: (delta >= 0 ? 'win' : 'loss') as 'win' | 'loss',
+              timestamp: `Today ${nowTimeLabel()}`,
+            },
+            ...(prev.gameHistory || []).slice(0, 49),
+          ]
+        : prev.gameHistory || [];
+
       return {
         ...prev,
         balance: nextBalance,
@@ -168,6 +242,7 @@ export default function App() {
         bonusPotAvailable: Number((prev.bonusPotAvailable + potIncrease).toFixed(2)),
         vipCashbackAvailable: nextCashback,
         luckySpinWagerTotal: Number((prev.luckySpinWagerTotal + wagered).toFixed(2)),
+        gameHistory: nextGameHistory,
         transactions: addTx(prev, delta >= 0 ? 'win' : 'bet', label, delta),
       };
     });
@@ -258,44 +333,123 @@ export default function App() {
     flashToast(`Claimed ₹${amt.toFixed(2)} from VIP Vault!`);
   };
 
-  const handleBuyDailyCard = (
-    cardId: 'silver' | 'gold' | 'diamond',
-    price: number,
-    dailyBonus: number
-  ) => {
+  const handleBuyDailyCard = (cardId: DailyCardId): { ok: boolean; message: string } => {
+    const card = DAILY_BONUS_CARDS.find((c) => c.id === cardId);
+    if (!card) return { ok: false, message: 'Invalid reward card.' };
+
+    const activeCards = player.activeDailyCards || {
+      silver: null,
+      gold: null,
+      diamond: null,
+    };
+    if (activeCards[cardId]) {
+      return { ok: false, message: `${card.name} is already active.` };
+    }
+    if (player.balance < card.price) {
+      flashToast('Insufficient Balance!');
+      return {
+        ok: false,
+        message: `Insufficient Balance! Need ₹${card.price.toLocaleString('en-IN')}, wallet has ₹${player.balance.toFixed(2)}.`,
+      };
+    }
+
     setPlayer((prev) => {
-      const nextRecharged = prev.totalRecharged + price;
+      const prevCards = prev.activeDailyCards || { silver: null, gold: null, diamond: null };
+      if (prev.balance < card.price || prevCards[cardId]) return prev;
       return {
         ...prev,
-        balance: Number((prev.balance + price + dailyBonus).toFixed(2)),
-        totalRecharged: nextRecharged,
-        vipLevel: computeVipLevel(nextRecharged),
+        balance: Number((prev.balance - card.price).toFixed(2)),
         activeDailyCard: cardId,
         dailyCardDaysLeft: 7,
-        dailyCardClaimedToday: true,
-        transactions: addTx(
-          prev,
-          'recharge',
-          `${cardId.toUpperCase()} Card Activated`,
-          price + dailyBonus
-        ),
+        dailyCardClaimedToday: false,
+        activeDailyCards: {
+          ...prevCards,
+          [cardId]: { daysLeft: 7, claimedToday: false },
+        },
+        transactions: addTx(prev, 'purchase', `${card.name} Purchase`, -card.price),
       };
     });
-    flashToast(`${cardId.toUpperCase()} Card active! +₹${price + dailyBonus} credited.`);
+
+    const msg = `${card.name} purchased! ₹${card.price.toLocaleString('en-IN')} deducted from wallet.`;
+    flashToast(msg);
+    return { ok: true, message: msg };
   };
 
-  const handleClaimDailyCard = () => {
-    const bonusMap = { silver: 30, gold: 200, diamond: 500 };
-    if (!player.activeDailyCard || player.dailyCardClaimedToday) return;
-    const bonus = bonusMap[player.activeDailyCard];
-    setPlayer((prev) => ({
-      ...prev,
-      balance: Number((prev.balance + bonus).toFixed(2)),
-      dailyCardClaimedToday: true,
-      dailyCardDaysLeft: Math.max(0, prev.dailyCardDaysLeft - 1),
-      transactions: addTx(prev, 'bonus', 'Daily Bonus Card Claim', bonus),
-    }));
-    flashToast(`Claimed ₹${bonus} daily card bonus!`);
+  const handleBuyAllDailyCards = (): { ok: boolean; message: string } => {
+    const activeCards = player.activeDailyCards || {
+      silver: null,
+      gold: null,
+      diamond: null,
+    };
+    const unownedCards = DAILY_BONUS_CARDS.filter((c) => !activeCards[c.id]);
+    if (unownedCards.length === 0) {
+      return { ok: false, message: 'All 3 reward cards are already active!' };
+    }
+    const totalPrice = unownedCards.reduce((sum, c) => sum + c.price, 0);
+    if (player.balance < totalPrice) {
+      flashToast('Insufficient Balance!');
+      return {
+        ok: false,
+        message: `Insufficient Balance! Need ₹${totalPrice.toLocaleString('en-IN')}, wallet has ₹${player.balance.toFixed(2)}.`,
+      };
+    }
+
+    setPlayer((prev) => {
+      const prevCards = prev.activeDailyCards || { silver: null, gold: null, diamond: null };
+      const stillUnowned = DAILY_BONUS_CARDS.filter((c) => !prevCards[c.id]);
+      const cost = stillUnowned.reduce((sum, c) => sum + c.price, 0);
+      if (stillUnowned.length === 0 || prev.balance < cost) return prev;
+
+      const updatedCards: ActiveDailyCardsMap = { ...prevCards };
+      for (const c of stillUnowned) {
+        updatedCards[c.id] = { daysLeft: 7, claimedToday: false };
+      }
+
+      const txTitle =
+        stillUnowned.length === 3
+          ? 'All 3 Reward Cards Bundle'
+          : `Reward Cards (${stillUnowned.map((c) => c.id.toUpperCase()).join(' + ')})`;
+
+      return {
+        ...prev,
+        balance: Number((prev.balance - cost).toFixed(2)),
+        activeDailyCard: stillUnowned[stillUnowned.length - 1].id,
+        dailyCardDaysLeft: 7,
+        dailyCardClaimedToday: false,
+        activeDailyCards: updatedCards,
+        transactions: addTx(prev, 'purchase', txTitle, -cost),
+      };
+    });
+
+    const msg = `Activated ${unownedCards.length} reward card${
+      unownedCards.length > 1 ? 's' : ''
+    }! ₹${totalPrice.toLocaleString('en-IN')} deducted.`;
+    flashToast(msg);
+    return { ok: true, message: msg };
+  };
+
+  const handleClaimDailyCard = (cardId: DailyCardId) => {
+    const card = DAILY_BONUS_CARDS.find((c) => c.id === cardId);
+    if (!card) return;
+    const status = player.activeDailyCards?.[cardId];
+    if (!status || status.claimedToday || status.daysLeft <= 0) return;
+
+    setPlayer((prev) => {
+      const prevCards = prev.activeDailyCards || { silver: null, gold: null, diamond: null };
+      const current = prevCards[cardId];
+      if (!current || current.claimedToday || current.daysLeft <= 0) return prev;
+      const nextDays = current.daysLeft - 1;
+      return {
+        ...prev,
+        balance: Number((prev.balance + card.dailyBonus).toFixed(2)),
+        activeDailyCards: {
+          ...prevCards,
+          [cardId]: nextDays > 0 ? { daysLeft: nextDays, claimedToday: true } : null,
+        },
+        transactions: addTx(prev, 'bonus', `${card.name} Daily Bonus`, card.dailyBonus),
+      };
+    });
+    flashToast(`Claimed ₹${card.dailyBonus} from ${card.name}!`);
   };
 
   const handleShareInvite = () => {
@@ -539,7 +693,17 @@ export default function App() {
         <PromoStrip player={player} onOpenModal={setActiveModal} />
 
         {/* Dynamic Center Lobby Grid (LUDO / MULTIPAYER / COMPETITION / SLOTS / LOTTERY) */}
-        <LobbyStage category={category} onSelectGame={setActiveGame} />
+        <LobbyStage
+          category={category}
+          onSelectGame={(game) => {
+            if (DISABLED_GAME_IDS.has(game.id)) {
+              setUnavailableGame(game);
+              flashToast('Currently Not Available');
+              return;
+            }
+            setActiveGame(game);
+          }}
+        />
 
         {/* Bottom Category Switcher (<<<< [Badge] >>>>) + Docked Lucky Spin Shortcut */}
         <CategorySwitcher
@@ -559,6 +723,46 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {/* Disabled Game Alert Popup */}
+      {unavailableGame && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="unavailable-title"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-[2px] p-4"
+          onClick={() => setUnavailableGame(null)}
+        >
+          <div
+            className="w-full max-w-[310px] rounded-2xl border-2 border-[#e5b34b] bg-gradient-to-b from-[#115e42] via-[#0b422f] to-[#06261b] p-5 text-center shadow-[0_20px_44px_rgba(0,0,0,0.85)] select-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-2.5 w-11 h-11 rounded-full bg-amber-500/20 border border-amber-300/60 flex items-center justify-center text-amber-300 text-xl font-black">
+              !
+            </div>
+            <h2
+              id="unavailable-title"
+              className="font-arcade text-[20px] tracking-wide text-[#ffe87a] mb-1"
+            >
+              Currently Not Available
+            </h2>
+            <p className="text-xs font-semibold text-emerald-100/90 leading-relaxed mb-4">
+              {unavailableGame.title} is currently not available. Please try another game from the
+              lobby.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setUnavailableGame(null);
+              }}
+              className="btn-gold-pill-3d w-full py-2.5 rounded-xl text-sm font-black text-amber-950 active:scale-95 transition cursor-pointer"
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Exact Replica Reward Modals */}
       {activeModal === 'bonus_pot' && (
@@ -584,6 +788,7 @@ export default function App() {
           player={player}
           onClose={() => setActiveModal(null)}
           onBuyCard={handleBuyDailyCard}
+          onBuyAllCards={handleBuyAllDailyCards}
           onClaimDailyCard={handleClaimDailyCard}
         />
       )}
@@ -746,10 +951,6 @@ export default function App() {
             onUpdateName={(name) => {
               setPlayer((prev) => ({ ...prev, playerName: name }));
               flashToast('Player name updated!');
-            }}
-            onResetAccount={() => {
-              setPlayer(INITIAL_PLAYER_STATE);
-              flashToast('Account reset to ₹8.72!');
             }}
             onOpenModal={setActiveModal}
             onReferBonus={() => {
