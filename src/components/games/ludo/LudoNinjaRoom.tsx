@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
+import { pickBestAiToken } from './ludoBot';
 import { LudoBoard } from './LudoBoard';
 import { LudoLobbyView } from './LudoLobbyView';
 import { CountdownAvatar, DiceFace, SkipDots } from './LudoPieces';
@@ -60,106 +61,6 @@ interface MatchRecordStats {
 
 type RoomView = 'lobby' | 'matchmaking' | 'playing';
 type TurnPhase = 'waiting_roll' | 'rolling' | 'choose_token' | 'animating' | 'finished';
-
-/** Smart AI token chooser: prioritizes captures, reaching home, safe stars, escaping danger, and progress */
-function pickBestAiToken(
-  seats: LudoSeat[],
-  myColor: LudoColor,
-  diceVal: number
-): LudoToken | null {
-  const me = seats.find((s) => s.color === myColor);
-  if (!me) return null;
-  const legal = me.tokens.filter((t) => canTokenMove(t, diceVal));
-  if (legal.length === 0) return null;
-  if (legal.length === 1) return legal[0];
-
-  const opponents = seats.filter((s) => s.color !== myColor && !s.hasLeft);
-
-  let bestToken = legal[0];
-  let bestWeight = -Infinity;
-
-  for (const token of legal) {
-    const destStep = token.step + diceVal;
-    let weight = 0;
-
-    // 1. Reaching Home (+56 bonus + Bonus Spin!)
-    if (destStep === HOME_STEP) {
-      weight += 500;
-    }
-
-    // 2. Entering safe colored Home Stretch
-    if (token.step <= 50 && destStep >= 51 && destStep < HOME_STEP) {
-      weight += 140;
-    }
-
-    // 3. Cutting an opponent token (+Bonus Spin + drops opponent score!)
-    const destPerim = getPerimeterIndex(myColor, destStep);
-    if (destPerim !== null && !SAFE_PERIMETER_INDICES.has(destPerim)) {
-      for (const opp of opponents) {
-        for (const ot of opp.tokens) {
-          if (ot.step <= 50 && getPerimeterIndex(opp.color, ot.step) === destPerim) {
-            weight += 360 + ot.step * 3;
-          }
-        }
-      }
-    }
-
-    // 4. Landing on a Safe Star / Start tile
-    if (destPerim !== null && SAFE_PERIMETER_INDICES.has(destPerim)) {
-      weight += 95;
-    }
-
-    // 5. Leaving a dangerous tile where opponent is 1..6 steps behind
-    const currPerim = getPerimeterIndex(myColor, token.step);
-    if (currPerim !== null && !SAFE_PERIMETER_INDICES.has(currPerim)) {
-      let inDanger = false;
-      for (const opp of opponents) {
-        for (const ot of opp.tokens) {
-          const op = getPerimeterIndex(opp.color, ot.step);
-          if (op !== null) {
-            const dist = (currPerim - op + 52) % 52;
-            if (dist >= 1 && dist <= 6) {
-              inDanger = true;
-            }
-          }
-        }
-      }
-      if (inDanger) weight += 110 + token.step * 1.5;
-    }
-
-    // 6. Mild penalty for stepping off a safe square if opponent is close behind destination
-    if (destPerim !== null && !SAFE_PERIMETER_INDICES.has(destPerim)) {
-      for (const opp of opponents) {
-        for (const ot of opp.tokens) {
-          const op = getPerimeterIndex(opp.color, ot.step);
-          if (op !== null) {
-            const dist = (destPerim - op + 52) % 52;
-            if (dist >= 1 && dist <= 6) {
-              weight -= 45 + destStep * 0.5;
-            }
-          }
-        }
-      }
-    }
-
-    // 7. Spread out vs advance progressed pawn
-    if (token.step === 0) {
-      weight += 35;
-    } else {
-      weight += token.step * 1.2;
-    }
-
-    // Tiny jitter for natural variety
-    weight += Math.random() * 4;
-
-    if (weight > bestWeight) {
-      bestWeight = weight;
-      bestToken = token;
-    }
-  }
-
-  return bestToken;
-}
 
 function createInitialSeats(playerName: string, playerCount: 2 | 4): LudoSeat[] {
   const otherBots = BOT_NAMES.filter((n) => n !== 'Neha').sort(() => Math.random() - 0.5);
@@ -659,7 +560,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         phaseRef.current = 'choose_token';
         setTimeout(() => {
           if (matchGenRef.current !== gen) return;
-          const chosen = pickBestAiToken(seatsRef.current, activeSeat.color, diceVal);
+          const chosen = pickBestAiToken(
+            seatsRef.current, activeSeat.color, diceVal, sharedDeckRef.current, bonusRoll
+          );
           if (chosen) {
             executeTokenMove(activeSeat.color, chosen.id, diceVal);
           } else {
