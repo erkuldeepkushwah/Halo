@@ -315,28 +315,6 @@ export default function App() {
     }));
   };
 
-  const handleAddCash = (amount: number, bonus: number) => {
-    setPlayer((prev) => {
-      const totalAdd = amount + bonus;
-      const nextRecharged = prev.totalRecharged + amount;
-      const nextVip = computeVipLevel(nextRecharged);
-      const nextScratchProgress = prev.scratchReloadProgress + amount;
-      const newlyUnlocked =
-        prev.scratchCardsUnlocked === 0 && nextScratchProgress >= 100 ? 30 : 0;
-
-      return {
-        ...prev,
-        balance: Number((prev.balance + totalAdd).toFixed(2)),
-        totalRecharged: nextRecharged,
-        vipLevel: nextVip,
-        scratchReloadProgress: Math.min(100, nextScratchProgress),
-        scratchCardsUnlocked: prev.scratchCardsUnlocked + newlyUnlocked,
-        transactions: addTx(prev, 'recharge', `Add Cash +₹${bonus} Bonus`, totalAdd),
-      };
-    });
-    flashToast(`Added ₹${amount + bonus} to wallet!`);
-  };
-
   const handleWithdraw = (amount: number, upiId: string): boolean => {
     if (player.balance < amount) return false;
     setPlayer((prev) => ({
@@ -1160,7 +1138,6 @@ export default function App() {
                 modal={activeModal}
                 player={player}
                 onClose={() => setActiveModal(null)}
-                onAddCash={handleAddCash}
                 onWithdraw={handleWithdraw}
                 onClaimMail={(mailId) => {
                   const target = player.mails.find((m) => m.id === mailId);
