@@ -47,11 +47,6 @@ class AppErrorBoundary extends React.Component<
           <button
             type="button"
             onClick={() => {
-              try {
-                localStorage.clear();
-              } catch {
-                // ignore
-              }
               window.location.reload();
             }}
             style={{

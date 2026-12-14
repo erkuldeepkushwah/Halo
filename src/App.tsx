@@ -1,3 +1,7 @@
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { accountKey, auth } from './firebase';
+import { GUEST_SESSION, guestActive, selectGuest } from './guest';
+import { usePlayer } from './usePlayer';
 import React, { useEffect, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { CategorySwitcher } from './components/CategorySwitcher';
@@ -56,16 +60,6 @@ import {
 import { startAppImagePreloader } from './utils/imagePreloader';
 import { soundFX } from './utils/sound';
 
-const STORAGE_KEY = 'royal_ludo_multiplay_state_v1';
-const EVENT_STORAGE_KEY = 'royal_ludo_events_v1';
-const SESSION_STORAGE_KEY = 'royal_ludo_session_v1';
-
-interface AuthSessionState {
-  loggedIn: boolean;
-  mode: 'guest' | 'mobile';
-  phone?: string;
-}
-
 interface EventProgressState {
   redeemedCodes: string[];
   freeCashInvites: number;
@@ -113,18 +107,49 @@ function extractGameName(label: string): string {
 }
 
 export default function App() {
-  const [session, setSession] = useState<AuthSessionState>(() => {
+  const [user, setUser] = useState<User | null>();
+  const [guest, setGuest] = useState(guestActive);
+  const changeGuest = (active: boolean) => {
+    selectGuest(active);
+    setGuest(active);
+  };
+  useEffect(() => {
     try {
-      const saved = localStorage.getItem(SESSION_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as AuthSessionState;
-        if (typeof parsed.loggedIn === 'boolean') return parsed;
+      // Legacy login stored plaintext passwords. Never upload those credentials.
+      localStorage.removeItem('royal_ludo_accounts_v1');
+      localStorage.removeItem('royal_ludo_remember_v1');
+      localStorage.removeItem('royal_ludo_session_v1');
+    } catch { /* Browser storage may be disabled. */ }
+    const syncGuest = (event: StorageEvent) => {
+      if (event.key === GUEST_SESSION || event.key === null) setGuest(guestActive());
+    };
+    window.addEventListener('storage', syncGuest);
+    const unsubscribe = onAuthStateChanged(auth, current => {
+      if (current?.isAnonymous) {
+        void auth.signOut();
+        return;
       }
-    } catch {
-      // ignore storage errors
-    }
-    return { loggedIn: false, mode: 'guest' };
-  });
+      if (current) changeGuest(false);
+      setUser(current);
+    });
+    return () => {
+      window.removeEventListener('storage', syncGuest);
+      unsubscribe();
+    };
+  }, []);
+  if (user === undefined) return <div className="lobby-felt-bg h-[100dvh] grid place-items-center text-white">Restoring session…</div>;
+  const local = !user && guest;
+  return <Lobby key={user?.uid ?? (local ? 'guest' : 'signed-out')}
+    user={user} guest={local} changeGuest={changeGuest} />;
+}
+
+function Lobby({ user, guest, changeGuest }: {
+  user: User | null;
+  guest: boolean;
+  changeGuest: (active: boolean) => void;
+}) {
+  const { player, setPlayer, ready, saving, error, logout, temporary } = usePlayer(user, guest);
+  const EVENT_STORAGE_KEY = accountKey('royal_ludo_events_v1');
   const [authSupportOpen, setAuthSupportOpen] = useState(false);
 
   const [tigerKingEntries, setTigerKingEntries] = useState<TigerKingEntry[]>([]);
@@ -148,42 +173,9 @@ export default function App() {
     setCategory(nextCategory);
   };
 
-  const [player, setPlayer] = useState<PlayerState>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as PlayerState;
-        const migratedCards: ActiveDailyCardsMap = {
-          silver: parsed.activeDailyCards?.silver ?? null,
-          gold: parsed.activeDailyCards?.gold ?? null,
-          diamond: parsed.activeDailyCards?.diamond ?? null,
-        };
-        if (
-          parsed.activeDailyCard &&
-          !parsed.activeDailyCards &&
-          (parsed.dailyCardDaysLeft ?? 0) > 0
-        ) {
-          migratedCards[parsed.activeDailyCard] = {
-            daysLeft: parsed.dailyCardDaysLeft,
-            claimedToday: Boolean(parsed.dailyCardClaimedToday),
-          };
-        }
-        return {
-          ...INITIAL_PLAYER_STATE,
-          ...parsed,
-          activeDailyCards: migratedCards,
-          gameHistory: Array.isArray(parsed.gameHistory) ? parsed.gameHistory : [],
-        };
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return INITIAL_PLAYER_STATE;
-  });
-
   const [eventState, setEventState] = useState<EventProgressState>(() => {
     try {
-      const saved = localStorage.getItem(EVENT_STORAGE_KEY);
+      const saved = (guest || user) && localStorage.getItem(EVENT_STORAGE_KEY);
       if (saved) return JSON.parse(saved) as EventProgressState;
     } catch {
       // ignore storage errors
@@ -199,28 +191,16 @@ export default function App() {
 
   useEffect(() => {
     soundFX.enabled = player.soundEnabled;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(player));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [player]);
+  }, [player.soundEnabled]);
 
   useEffect(() => {
+    if (!user && !guest) return;
     try {
       localStorage.setItem(EVENT_STORAGE_KEY, JSON.stringify(eventState));
     } catch {
       // ignore storage quota errors
     }
   }, [eventState]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [session]);
 
   useEffect(() => {
     startAppImagePreloader();
@@ -757,52 +737,24 @@ export default function App() {
     (player.luckySpinLastFreeDate !== todayKey && player.luckySpinStreak < 7) ||
     player.luckySpinTickets > 0;
 
-  const handleGuestLogin = () => {
-    setSession({ loggedIn: true, mode: 'guest' });
-    flashToast(`Welcome, ${player.playerName}!`);
-  };
-
-  const handleMobileAuthSuccess = (account: {
-    phone: string;
-    playerId?: string;
-    playerName?: string;
-    isNew?: boolean;
-  }) => {
-    setPlayer((prev) => ({
-      ...prev,
-      boundPhone: account.phone,
-      playerId: account.playerId || prev.playerId,
-      playerName: account.playerName || prev.playerName,
-    }));
-    setSession({ loggedIn: true, mode: 'mobile', phone: account.phone });
-    flashToast(
-      account.isNew
-        ? `Registered & logged in with ${account.phone}!`
-        : `Welcome back, ${account.playerName || player.playerName}!`
+  if (user && (!ready || error)) {
+    return (
+      <main className="h-[100dvh] lobby-felt-bg flex flex-col items-center justify-center text-white px-6 text-center gap-4">
+        <p role="status">{error || 'Loading your profile and balance…'}</p>
+        {error && <button className="btn-gold-pill-3d px-6 py-2 text-amber-950" onClick={() => location.reload()}>Retry</button>}
+        {error && <button onClick={async () => {
+          if (await logout()) changeGuest(true);
+        }}>Logout &amp; play as Guest</button>}
+        <button onClick={() => void logout()}>Logout</button>
+      </main>
     );
-  };
+  }
 
-  const handleBindMobileSuccess = (phone: string) => {
-    setPlayer((prev) => ({
-      ...prev,
-      boundPhone: phone,
-    }));
-    setSession((prev) => ({ ...prev, mode: 'mobile', phone }));
-    flashToast(`Mobile ${phone} bound successfully!`);
-  };
-
-  const handleLogout = () => {
-    setActiveGame(null);
-    setActiveModal(null);
-    setSession({ loggedIn: false, mode: 'guest' });
-  };
-
-  if (!session.loggedIn) {
+  if (!user && !guest) {
     return (
       <>
         <AuthLandingPage
-          onGuestLogin={handleGuestLogin}
-          onMobileAuthSuccess={handleMobileAuthSuccess}
+          onGuestLogin={() => changeGuest(true)}
           onOpenSupport={() => setAuthSupportOpen(true)}
         />
         {authSupportOpen && (
@@ -884,6 +836,8 @@ export default function App() {
         {/* Persistent Bottom Nav Bar with Protruding Refer & Earn */}
         <BottomNav unreadMailCount={unreadMailCount} onOpenModal={setActiveModal} />
 
+        {temporary && <span role="alert" className="fixed top-2 left-1/2 -translate-x-1/2 z-[130] rounded-lg bg-black/90 text-white p-2 text-xs">Guest progress can’t be saved on this device.</span>}
+        {saving && <span role="status" className="fixed top-2 left-1/2 -translate-x-1/2 z-[130] rounded-full bg-black/80 text-white px-3 py-1 text-xs">Saving…</span>}
         {/* Floating Feedback Toast */}
         <PresenceOverlay
           show={Boolean(toastMsg)}
@@ -1232,7 +1186,6 @@ export default function App() {
                 }
                 onUpdateName={(name) => {
                   setPlayer((prev) => ({ ...prev, playerName: name }));
-                  flashToast('Player name updated!');
                 }}
                 onChangeLanguage={(lang) => {
                   setPlayer((prev) => ({ ...prev, language: lang }));
@@ -1240,8 +1193,7 @@ export default function App() {
                 onChangeAvatar={(avatar) => {
                   setPlayer((prev) => ({ ...prev, avatarUrl: avatar }));
                 }}
-                onBindMobileSuccess={handleBindMobileSuccess}
-                onLogout={handleLogout}
+                onLogout={() => guest ? changeGuest(false) : void logout()}
                 onToast={flashToast}
               />
             )}
@@ -1291,7 +1243,6 @@ export default function App() {
                 }}
                 onUpdateName={(name) => {
                   setPlayer((prev) => ({ ...prev, playerName: name }));
-                  flashToast('Player name updated!');
                 }}
                 onOpenModal={setActiveModal}
                 onReferBonus={() => {

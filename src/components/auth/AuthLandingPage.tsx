@@ -5,12 +5,6 @@ import { AuthModalMode, AuthModals } from './AuthModals';
 
 interface AuthLandingPageProps {
   onGuestLogin: () => void;
-  onMobileAuthSuccess: (account: {
-    phone: string;
-    playerId?: string;
-    playerName?: string;
-    isNew?: boolean;
-  }) => void;
   onOpenSupport: () => void;
 }
 
@@ -268,7 +262,6 @@ const LudoCrestArtwork: React.FC = () => (
 
 export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
   onGuestLogin,
-  onMobileAuthSuccess,
   onOpenSupport,
 }) => {
   const [authModal, setAuthModal] = useState<AuthModalMode | null>(null);
@@ -325,7 +318,7 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
               type="button"
               onClick={() => {
                 soundFX.playClick();
-                setAuthModal('retrieve');
+                onOpenSupport();
               }}
               className="flex flex-col items-center gap-1 active:scale-92 transition cursor-pointer group"
             >
@@ -344,9 +337,9 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
           <LudoCrestArtwork />
         </div>
 
-        {/* Lower Action Buttons: Bind Mobile & Guest */}
+        {/* Lower Action Buttons: Mobile login and Guest */}
         <div className="relative z-10 flex flex-col items-center gap-4 px-8 mb-14">
-          {/* Yellow Glossy Bind Mobile Button */}
+          {/* Mobile login */}
           <button
             type="button"
             onClick={() => {
@@ -368,19 +361,14 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
               className="relative z-10 text-left text-[21px] font-extrabold text-white leading-[1.08] tracking-tight"
               style={{ textShadow: '0 2px 3px rgba(138,72,0,0.55)' }}
             >
-              Bind
-              <br />
-              Mobile
+              Login / Sign up
             </span>
           </button>
 
-          {/* Purple Glossy Guest Button */}
+          {/* Device-only guest play */}
           <button
             type="button"
-            onClick={() => {
-              soundFX.playWin();
-              onGuestLogin();
-            }}
+            onClick={onGuestLogin}
             className="relative w-full max-w-[244px] h-[68px] rounded-[13px] border-[2.5px] border-white/95 shadow-[0_7px_16px_rgba(0,0,0,0.35),inset_0_2px_0_rgba(255,255,255,0.5)] overflow-hidden flex items-center pl-5 pr-4 gap-4 active:scale-[0.97] hover:brightness-105 transition cursor-pointer"
             style={{
               background:
@@ -418,16 +406,14 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
         )}
       </div>
 
-      {/* Login / Register / Retrieve Password Modal (NO OTP) */}
+      {/* Mobile sign-in and registration */}
       {authModal && (
         <AuthModals
           initialMode={authModal}
           onClose={() => setAuthModal(null)}
-          onAuthSuccess={(acc) => {
+          onAuthSuccess={() => {
             setAuthModal(null);
-            onMobileAuthSuccess(acc);
           }}
-          onToast={flashToast}
         />
       )}
     </div>
