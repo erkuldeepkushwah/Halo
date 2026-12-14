@@ -1,6 +1,6 @@
 class SoundManager {
   private ctx: AudioContext | null = null;
-  private ludoBuffers: Partial<Record<'turn' | 'step' | 'landing' | 'countdown' | 'capture', AudioBuffer>> = {};
+  private ludoBuffers: Partial<Record<'turn' | 'step' | 'landing' | 'countdown' | 'capture' | 'roll', AudioBuffer>> = {};
   private loading = new Set<string>();
   private countdownSource?: AudioBufferSourceNode;
   private landingSource?: AudioBufferSourceNode;
@@ -19,7 +19,7 @@ class SoundManager {
   public preloadLudoSounds() {
     const ctx = this.getContext();
     if (!ctx) return;
-    for (const key of ['turn', 'step', 'landing', 'countdown', 'capture'] as const) {
+    for (const key of ['turn', 'step', 'landing', 'countdown', 'capture', 'roll'] as const) {
       if (this.ludoBuffers[key] || this.loading.has(key)) continue;
       this.loading.add(key);
       const file = key === 'step' ? 'step.wav' : key + '.mp3';
@@ -125,7 +125,7 @@ class SoundManager {
   public playLudo(event: 'roll' | 'step' | 'capture' | 'home' | 'skip' | 'start') {
     const ctx = this.getContext();
     if (!ctx) return;
-    if ((event === 'step' || event === 'capture') && this.ludoBuffers[event]) {
+    if ((event === 'roll' || event === 'step' || event === 'capture') && this.ludoBuffers[event]) {
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
       gain.gain.value = 0.45;
