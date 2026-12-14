@@ -13,7 +13,7 @@ import { ModalType, PlayerState } from '../../../types/app';
 import { formatGullakAmount } from '../../../utils/rewardsLogic';
 import { soundFX } from '../../../utils/sound';
 import { TICKER_MESSAGES } from '../dragonTiger/dvtData';
-import { Lucky3PattiModal } from '../dragonTiger/DvtSubModals';
+import { Lucky3PattiModal, PlayerInfoModal } from '../dragonTiger/DvtSubModals';
 import {
   ChipFlightOverlay,
   useChipFlightController,
@@ -236,6 +236,8 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
   const [guideOpen, setGuideOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [jackpotOpen, setJackpotOpen] = useState(false);
+  const [selectedBotSeatId, setSelectedBotSeatId] = useState<number | null>(null);
+  const [magicFx, setMagicFx] = useState<{ icon: string; seatId: number; text: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const seatsRef = useRef(seats);
@@ -301,7 +303,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
   const humanAvatarRef = useRef<HTMLDivElement | null>(null);
   const potAnchorRef = useRef<HTMLDivElement | null>(null);
   const dealerAnchorRef = useRef<HTMLDivElement | null>(null);
-  const opponentRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const opponentRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
   const throwPotCoins = useCallback(
     (fromEl: HTMLElement | null, count = 1, baseDelay = 0) => {
@@ -316,6 +318,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
           persist: false,
           fadeOutOnLand: true,
           scatter: 0.24,
+          reactOnThrow: true,
         });
       }
     },
@@ -885,6 +888,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         persist: false,
         fadeOutOnLand: true,
         scatter: 0.14,
+        reactOnThrow: true,
       });
     }
     showToast('Thank you for tipping the Dealer! ♥');
@@ -1222,16 +1226,28 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                   isLeft ? 'flex-row' : 'flex-row-reverse'
                 } items-center gap-1.5`}
               >
-                {/* Avatar + Balance */}
-                <div
+                {/* Avatar + Profile Click Trigger (bot balance hidden on table, shown live in profile popup) */}
+                <button
                   ref={(el) => {
                     opponentRefs.current[seat.id] = el;
                   }}
-                  className="relative flex flex-col items-center"
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setSelectedBotSeatId(seat.id);
+                  }}
+                  aria-label={`View ${seat.name} profile`}
+                  data-testid={`tp-seat-${seat.id}`}
+                  className="relative flex flex-col items-center cursor-pointer active:scale-95 transition"
                 >
                   {dealerIdx === seat.id && (
                     <span className="absolute -top-1 -right-1 z-20 w-5 h-5 rounded-full bg-slate-200 border border-slate-700 text-[10px] font-black text-slate-900 flex items-center justify-center shadow">
                       D
+                    </span>
+                  )}
+                  {magicFx && magicFx.seatId === seat.id && (
+                    <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[26px] animate-bounce drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]">
+                      {magicFx.icon}
                     </span>
                   )}
                   <div
@@ -1250,10 +1266,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                       </span>
                     )}
                   </div>
-                  <span className="px-1.5 py-0.2 rounded-full bg-black/65 text-[9.5px] font-black text-amber-200 tabular-nums mt-0.5">
-                    {seat.chips}
-                  </span>
-                  <span className="text-[8.5px] font-bold text-white/80 leading-tight">
+                  <span className="mt-0.5 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[8.5px] font-bold text-white/95 leading-tight">
                     {seat.name}
                   </span>
                   {isWinner && (
@@ -1276,7 +1289,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                       {receivedEmojis[seat.id]}
                     </span>
                   )}
-                </div>
+                </button>
 
                 {/* Opponent 3 Cards */}
                 <div className="relative flex flex-col items-center">
@@ -1656,6 +1669,56 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
             }}
           />
         )}
+
+        {/* Live Bot Player Profile Popup */}
+        {selectedBotSeatId !== null && (() => {
+          const targetSeat = seats.find((s) => s.id === selectedBotSeatId && !s.empty);
+          if (!targetSeat) return null;
+          const profileMeta =
+            targetSeat.id === 0
+              ? {
+                  region: 'Maharashtra',
+                  vip: 4,
+                  ringClass: 'from-sky-300 via-blue-400 to-indigo-600',
+                  badgeBg: 'bg-sky-600',
+                }
+              : targetSeat.id === 1
+              ? {
+                  region: 'Delhi',
+                  vip: 6,
+                  ringClass: 'from-amber-200 via-yellow-400 to-amber-600',
+                  badgeBg: 'bg-amber-600',
+                }
+              : {
+                  region: 'Gujarat',
+                  vip: 7,
+                  ringClass: 'from-rose-300 via-red-400 to-rose-700',
+                  badgeBg: 'bg-rose-600',
+                };
+          return (
+            <PlayerInfoModal
+              target={{
+                id: String(targetSeat.id),
+                name: targetSeat.name,
+                region: profileMeta.region,
+                vip: profileMeta.vip,
+                balance: targetSeat.chips,
+                balanceDisplay: isPractice
+                  ? `🪙 ${Math.round(targetSeat.chips).toLocaleString('en-IN')}`
+                  : `₹ ${Math.round(targetSeat.chips).toLocaleString('en-IN')}`,
+                sprite: targetSeat.avatar,
+                ringClass: profileMeta.ringClass,
+                badgeBg: profileMeta.badgeBg,
+              }}
+              onSendMagic={(icon, label, targetName, targetId) => {
+                setMagicFx({ icon, seatId: Number(targetId), text: label });
+                showToast(`Sent ${icon} ${label} to ${targetName}!`);
+                window.setTimeout(() => setMagicFx(null), 2200);
+              }}
+              onClose={() => setSelectedBotSeatId(null)}
+            />
+          );
+        })()}
       </div>
     </div>
   );

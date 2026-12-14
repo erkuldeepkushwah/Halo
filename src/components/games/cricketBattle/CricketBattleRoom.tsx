@@ -357,6 +357,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                 maxZoneChips: 12,
                 owner: 'seat',
                 seatIndex: idx,
+                reactOnThrow: true,
               });
               continue;
             }
@@ -736,6 +737,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
       zoneKey: teamId,
       maxZoneChips: 14,
       owner: 'self',
+      reactOnThrow: true,
     });
   };
 
@@ -786,6 +788,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
             zoneKey: k,
             maxZoneChips: 14,
             owner: 'self',
+            reactOnThrow: true,
           },
           3,
           55 + zIdx * 10
@@ -875,7 +878,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
         {/* ================= MAIN 24-SLOT GREEN CRICKET BOARD + SIDE VIP SEATS ================= */}
         <div className="relative shrink-0 px-1 flex items-center justify-between gap-1">
           {/* Left 3 VIP Seats — positioned cleanly OUTSIDE the left cricket track */}
-          <div className="w-[46px] sm:w-[50px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+          <div className="w-[50px] min-[390px]:w-[54px] sm:w-[56px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
             {seats
               .filter((s) => s.side === 'left')
               .map((seat) => {
@@ -930,7 +933,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                       src={seat.frameSprite}
                       alt={seat.name}
                       referrerPolicy="no-referrer"
-                      className={`w-[38px] h-[38px] sm:w-[42px] sm:h-[42px] rounded-full object-cover transition ${
+                      className={`w-[44px] h-[44px] min-[390px]:w-[48px] min-[390px]:h-[48px] sm:w-[50px] sm:h-[50px] aspect-square shrink-0 rounded-full object-cover transition ${
                         seatWin
                           ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
                           : isJustJoined
@@ -938,11 +941,8 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                           : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
                       }`}
                     />
-                    <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[7.5px] font-bold text-[#ffdc9c] truncate max-w-[46px] sm:max-w-[50px] shadow">
+                    <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/85 border border-amber-200/20 text-[8px] min-[390px]:text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] min-[390px]:max-w-[54px] sm:max-w-[56px] shadow">
                       {seat.name}
-                    </span>
-                    <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[7px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
-                      ₹{seat.balance.toLocaleString('en-IN')}
                     </span>
                   </button>
                 );
@@ -952,7 +952,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           {/* Center Unobstructed 7x7 Deep Emerald Cricket Board */}
           <div
             data-testid="cricket-battle-board"
-            className="relative flex-1 min-w-0 max-w-[min(calc(100%-96px),314px,42dvh)] aspect-square mx-auto rounded-[13px] bg-[#08121f] p-[3.5px] border border-[#2c3a54] shadow-[0_8px_22px_rgba(0,0,0,0.65)]"
+            className="relative flex-1 min-w-0 max-w-[min(calc(100%-108px),308px,42dvh)] aspect-square mx-auto rounded-[13px] bg-[#08121f] p-[3.5px] border border-[#2c3a54] shadow-[0_8px_22px_rgba(0,0,0,0.65)]"
           >
             <div className="w-full h-full rounded-[10px] bg-[#0c5d49] p-[4px] grid grid-cols-7 grid-rows-7 gap-[3px]">
               {/* 24 Perimeter IPL Team Tiles */}
@@ -1119,7 +1119,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           </div>
 
           {/* Right 3 VIP Seats — positioned cleanly OUTSIDE the right cricket track */}
-          <div className="w-[46px] sm:w-[50px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+          <div className="w-[50px] min-[390px]:w-[54px] sm:w-[56px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
             {seats
               .filter((s) => s.side === 'right')
               .map((seat) => {
@@ -1174,7 +1174,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                       src={seat.frameSprite}
                       alt={seat.name}
                       referrerPolicy="no-referrer"
-                      className={`w-[38px] h-[38px] sm:w-[42px] sm:h-[42px] rounded-full object-cover transition ${
+                      className={`w-[44px] h-[44px] min-[390px]:w-[48px] min-[390px]:h-[48px] sm:w-[50px] sm:h-[50px] aspect-square shrink-0 rounded-full object-cover transition ${
                         seatWin
                           ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
                           : isJustJoined
@@ -1182,11 +1182,8 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                           : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
                       }`}
                     />
-                    <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[7.5px] font-bold text-[#ffdc9c] truncate max-w-[46px] sm:max-w-[50px] shadow">
+                    <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/85 border border-amber-200/20 text-[8px] min-[390px]:text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] min-[390px]:max-w-[54px] sm:max-w-[56px] shadow">
                       {seat.name}
-                    </span>
-                    <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[7px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
-                      ₹{seat.balance.toLocaleString('en-IN')}
                     </span>
                   </button>
                 );

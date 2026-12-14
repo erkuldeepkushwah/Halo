@@ -241,6 +241,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
             persist: false,
             fadeOutOnLand: true,
             owner: 'self',
+            reactOnThrow: true,
           },
           3,
           55
@@ -407,6 +408,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
           persist: false,
           fadeOutOnLand: true,
           owner: 'self',
+          reactOnThrow: true,
         },
         3,
         55

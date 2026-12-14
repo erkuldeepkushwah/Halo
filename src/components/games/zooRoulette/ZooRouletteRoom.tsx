@@ -553,6 +553,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 maxZoneChips: 10,
                 owner: 'seat',
                 seatIndex: idx,
+                reactOnThrow: true,
               });
               continue;
             }
@@ -948,6 +949,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
       zoneKey: betId,
       maxZoneChips: 12,
       owner: 'self',
+      reactOnThrow: true,
     });
   };
 
@@ -996,6 +998,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             zoneKey: k,
             maxZoneChips: 12,
             owner: 'self',
+            reactOnThrow: true,
           },
           3,
           55 + zIdx * 8
@@ -1124,7 +1127,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         {/* ================= MAIN 28-SLOT (9x7) JUNGLE BOARD + SIDE VIP SEATS ================= */}
         <div className="relative shrink-0 px-1 flex items-center justify-between gap-1">
           {/* Left 3 VIP Seats — positioned cleanly OUTSIDE the left zoo track */}
-          <div className="w-[44px] sm:w-[48px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+          <div className="w-[50px] min-[390px]:w-[54px] sm:w-[56px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
             {seats
               .filter((s) => s.side === 'left')
               .map((seat) => {
@@ -1177,7 +1180,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       src={seat.frameSprite}
                       alt={seat.name}
                       referrerPolicy="no-referrer"
-                      className={`w-[36px] h-[36px] sm:w-[40px] sm:h-[40px] rounded-full object-cover transition ${
+                      className={`w-[42px] h-[42px] min-[390px]:w-[46px] min-[390px]:h-[46px] sm:w-[48px] sm:h-[48px] aspect-square shrink-0 rounded-full object-cover transition ${
                         seatWin
                           ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
                           : isJustJoined
@@ -1185,11 +1188,8 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                           : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
                       }`}
                     />
-                    <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[7px] font-bold text-[#ffdc9c] truncate max-w-[44px] sm:max-w-[48px]">
+                    <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/85 border border-amber-200/20 text-[8px] min-[390px]:text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] min-[390px]:max-w-[54px] sm:max-w-[56px] shadow">
                       {seat.name}
-                    </span>
-                    <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[6.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
-                      ₹{seat.balance.toLocaleString('en-IN')}
                     </span>
                   </button>
                 );
@@ -1352,7 +1352,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
           </div>
 
           {/* Right 3 VIP Seats — positioned cleanly OUTSIDE the right zoo track */}
-          <div className="w-[44px] sm:w-[48px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+          <div className="w-[50px] min-[390px]:w-[54px] sm:w-[56px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
             {seats
               .filter((s) => s.side === 'right')
               .map((seat) => {
@@ -1405,7 +1405,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       src={seat.frameSprite}
                       alt={seat.name}
                       referrerPolicy="no-referrer"
-                      className={`w-[36px] h-[36px] sm:w-[40px] sm:h-[40px] rounded-full object-cover transition ${
+                      className={`w-[42px] h-[42px] min-[390px]:w-[46px] min-[390px]:h-[46px] sm:w-[48px] sm:h-[48px] aspect-square shrink-0 rounded-full object-cover transition ${
                         seatWin
                           ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
                           : isJustJoined
@@ -1413,11 +1413,8 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                           : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
                       }`}
                     />
-                    <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[7px] font-bold text-[#ffdc9c] truncate max-w-[44px] sm:max-w-[48px]">
+                    <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/85 border border-amber-200/20 text-[8px] min-[390px]:text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] min-[390px]:max-w-[54px] sm:max-w-[56px] shadow">
                       {seat.name}
-                    </span>
-                    <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[6.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
-                      ₹{seat.balance.toLocaleString('en-IN')}
                     </span>
                   </button>
                 );

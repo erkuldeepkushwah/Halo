@@ -348,6 +348,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
   // DOM refs for identical chip trajectories on mobile and desktop
   const avatarRef = useRef<HTMLDivElement | null>(null);
+  const playerCardRef = useRef<HTMLDivElement | null>(null);
   const dealerRef = useRef<HTMLDivElement | null>(null);
   const onlinePlayersBtnRef = useRef<HTMLButtonElement | null>(null);
   const seatRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -529,6 +530,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               maxZoneChips: 24,
               scatter: zone === 'Tie' ? 0.34 : 0.3,
               owner: 'seat',
+              reactOnThrow: true,
             });
 
             poolDelta[zone] += val;
@@ -1053,6 +1055,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       maxZoneChips: 24,
       scatter: zone === 'Tie' ? 0.34 : 0.3,
       owner: 'self',
+      reactOnThrow: true,
+      reactEl: playerCardRef.current,
     });
 
     setMyBets((prev) => ({ ...prev, [zone]: prev[zone] + selectedChip }));
@@ -1103,6 +1107,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           maxZoneChips: 24,
           scatter: z === 'Tie' ? 0.34 : 0.3,
           owner: 'self',
+          reactOnThrow: true,
+          reactEl: playerCardRef.current,
         });
         zoneOffset += 65;
       }
@@ -1768,9 +1774,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px] shadow">
                 {seat.name}
               </span>
-              <span className="mt-[1px] px-1 rounded-full bg-black/70 text-[7.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
-                ₹{seat.balance.toLocaleString('en-IN')}
-              </span>
             </button>
           );
         })}
@@ -1910,6 +1913,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
           {/* Center Avatar & Balance Pill Aligned inside Painted Curved Arch */}
           <div
+            ref={playerCardRef}
             className={`relative mt-2.5 flex items-center gap-1.5 px-2 py-0.5 rounded-full transition-transform duration-300 ${
               balancePulse ? 'scale-105 ring-2 ring-amber-300 bg-black/40' : ''
             }`}

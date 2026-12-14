@@ -299,6 +299,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
         maxZoneChips: 22,
         scatter: 0.3,
         owner,
+        reactOnThrow: owner === 'self' || owner === 'seat',
       });
     },
     [chipFlight]
@@ -1018,9 +1019,6 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                 />
                 <span className="mt-[-4px] px-1.5 py-0.5 rounded bg-black/80 text-[8.5px] font-bold text-white truncate max-w-[58px]">
                   {seat.name}
-                </span>
-                <span className="mt-[0.5px] px-1 rounded-full bg-black/75 text-[7.5px] font-extrabold text-[#ffe46b] tabular-nums leading-tight">
-                  ₹{seat.balance.toLocaleString('en-IN')}
                 </span>
               </button>
             );

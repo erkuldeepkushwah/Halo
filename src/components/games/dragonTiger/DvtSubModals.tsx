@@ -1085,6 +1085,7 @@ export const PlayerInfoModal: React.FC<{
     sprite: string;
     ringClass: string;
     badgeBg: string;
+    balanceDisplay?: string;
   };
   onSendMagic: (icon: string, label: string, targetName: string, targetId: string) => void;
   onClose: () => void;
@@ -1145,7 +1146,7 @@ export const PlayerInfoModal: React.FC<{
           </div>
 
           <div className="px-3 py-1 rounded-full bg-[#101624] border border-slate-700/80 text-[14px] font-black text-[#ffb830] tabular-nums shrink-0">
-            ₹ {Math.round(target.balance)}
+            {target.balanceDisplay ?? `₹ ${Math.round(target.balance).toLocaleString('en-IN')}`}
           </div>
         </div>
 

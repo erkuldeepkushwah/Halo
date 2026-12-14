@@ -39,6 +39,10 @@ export interface ChipThrowOptions {
   seatIndex?: number;
   /** Optional fade out after landing if persist is false */
   fadeOutOnLand?: boolean;
+  /** Trigger subtle bet-reaction nudge on the source avatar/profile element when chip launches */
+  reactOnThrow?: boolean;
+  /** Optional override element to animate for bet-reaction (defaults to fromEl when reactOnThrow is true) */
+  reactEl?: HTMLElement | null;
 }
 
 export interface ChipSweepOptions {
@@ -86,6 +90,10 @@ interface PooledChip {
   currentX: number;
   currentY: number;
   currentRot: number;
+  reactEl: HTMLElement | null;
+  reactDx: number;
+  reactDy: number;
+  reacted: boolean;
 }
 
 const CHIP_SPRITE_MAP: Record<number, string> = {
@@ -151,6 +159,7 @@ export class ChipFlightController {
   private rafId: number | null = null;
   private nextId = 1;
   private destroyed = false;
+  private reactMap = new WeakMap<HTMLElement, { lastAt: number; anim?: Animation }>();
 
   attachLayer(el: HTMLDivElement | null) {
     this.layerEl = el;
@@ -288,6 +297,10 @@ export class ChipFlightController {
         currentX: 0,
         currentY: 0,
         currentRot: 0,
+        reactEl: null,
+        reactDx: 0,
+        reactDy: 0,
+        reacted: false,
       };
       this.pool.push(chip);
       return chip;
@@ -364,19 +377,86 @@ export class ChipFlightController {
     chip.endY = end.y - half;
     chip.startRot = (Math.random() * 2 - 1) * 45;
     chip.endRot = chip.startRot + (dx >= 0 ? 1 : -1) * (110 + Math.random() * 90);
-    chip.startTime = performance.now() + (opts.delay ?? 0);
+    const reactTarget = opts.reactEl ?? (opts.reactOnThrow ? opts.fromEl ?? null : null);
+    let reactDx = 0;
+    let reactDy = -5.5;
+    if (reactTarget) {
+      const originPt = opts.reactEl
+        ? this.resolvePoint(containerRect, opts.reactEl, undefined, 0)
+        : start;
+      const rdx = end.x - originPt.x;
+      const rdy = end.y - originPt.y;
+      const rdist = Math.hypot(rdx, rdy);
+      if (rdist > 1) {
+        reactDx = (rdx / rdist) * 5.5;
+        reactDy = (rdy / rdist) * 5.5;
+      }
+    }
+
+    const now = performance.now();
+    chip.startTime = now + (opts.delay ?? 0);
     chip.duration = reduced ? 70 : opts.duration ?? Math.min(440, Math.max(290, 230 + dist * 0.42));
     chip.persist = opts.persist ?? true;
     chip.fadeOutOnLand = opts.fadeOutOnLand ?? !chip.persist;
     chip.currentX = chip.startX;
     chip.currentY = chip.startY;
     chip.currentRot = chip.startRot;
+    chip.reactEl = reactTarget;
+    chip.reactDx = reactDx;
+    chip.reactDy = reactDy;
+    chip.reacted = false;
 
     chip.el.style.visibility = 'visible';
     chip.el.style.opacity = opts.delay && opts.delay > 0 ? '0' : '0.92';
     chip.el.style.transform = `translate3d(${chip.startX.toFixed(1)}px,${chip.startY.toFixed(1)}px,0) scale(0.76) rotate(${chip.startRot.toFixed(1)}deg)`;
 
+    if (reactTarget && (!opts.delay || opts.delay <= 0)) {
+      this.triggerAvatarReact(chip, now);
+    }
+
     this.ensureLoop();
+  }
+
+  private triggerAvatarReact(chip: PooledChip, now: number): void {
+    chip.reacted = true;
+    const el = chip.reactEl;
+    if (!el || !el.isConnected || prefersReducedMotion() || typeof el.animate !== 'function') {
+      return;
+    }
+    const prev = this.reactMap.get(el);
+    if (prev && now - prev.lastAt < 130) {
+      return;
+    }
+    if (prev?.anim) {
+      try {
+        prev.anim.cancel();
+      } catch {
+        // ignore
+      }
+    }
+    try {
+      const anim = el.animate(
+        [
+          { transform: 'translate3d(0px, 0px, 0) scale(1)' },
+          {
+            transform: `translate3d(${chip.reactDx.toFixed(1)}px, ${chip.reactDy.toFixed(1)}px, 0) scale(1.06)`,
+            offset: 0.34,
+          },
+          {
+            transform: `translate3d(${(-chip.reactDx * 0.16).toFixed(1)}px, ${(-chip.reactDy * 0.16).toFixed(1)}px, 0) scale(0.985)`,
+            offset: 0.72,
+          },
+          { transform: 'translate3d(0px, 0px, 0) scale(1)' },
+        ],
+        {
+          duration: 240,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        }
+      );
+      this.reactMap.set(el, { lastAt: now, anim });
+    } catch {
+      // ignore on unsupported environments
+    }
   }
 
   /** Throws a staggered cascade of chips (ideal for Rebet / Repeat / multi-chip payouts) */
@@ -469,6 +549,8 @@ export class ChipFlightController {
     chip.active = false;
     chip.phase = 'idle';
     chip.zoneKey = '';
+    chip.reactEl = null;
+    chip.reacted = false;
     chip.el.style.visibility = 'hidden';
     chip.el.style.opacity = '0';
   }
@@ -499,6 +581,10 @@ export class ChipFlightController {
       if (elapsed < 0) {
         hasActiveMotion = true;
         continue;
+      }
+
+      if (chip.phase === 'flying' && chip.reactEl && !chip.reacted) {
+        this.triggerAvatarReact(chip, now);
       }
 
       const rawT = Math.min(1, elapsed / Math.max(1, chip.duration));

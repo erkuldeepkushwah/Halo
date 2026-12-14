@@ -1,5 +1,5 @@
 import React from 'react';
-import { Lock, Volume2 } from 'lucide-react';
+import { Volume2 } from 'lucide-react';
 import { TICKER_ANNOUNCEMENTS } from '../data/lobbyData';
 import { ModalType, PlayerState } from '../types/app';
 import { soundFX } from '../utils/sound';
@@ -68,12 +68,10 @@ export const TopBar: React.FC<TopBarProps> = ({ player, onOpenModal, vipToast })
           </button>
           <button
             type="button"
-            disabled
-            aria-label="Add Cash locked"
-            title="Adding balance is disabled"
-            className="btn-addcash-3d h-[36px] sm:h-[38px] px-2.5 sm:px-3.5 rounded-[8px] flex items-center justify-center text-[#8a3200] text-[11.5px] sm:text-[12.5px] font-black leading-none tracking-tight whitespace-nowrap gap-1 opacity-65 grayscale cursor-not-allowed"
+            onClick={() => handlePress('add_cash')}
+            className="btn-addcash-3d h-[36px] sm:h-[38px] px-2.5 sm:px-3.5 rounded-[8px] flex items-center justify-center text-[#8a3200] text-[11.5px] sm:text-[12.5px] font-black leading-none tracking-tight whitespace-nowrap active:translate-y-[1px] active:scale-[0.97] transition-transform cursor-pointer"
           >
-            <Lock size={12} aria-hidden="true" /> ADD CASH
+            ADD CASH
           </button>
         </div>
       </div>
