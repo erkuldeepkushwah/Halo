@@ -1,6 +1,6 @@
 class SoundManager {
   private ctx: AudioContext | null = null;
-  private ludoBuffers: Partial<Record<'turn' | 'step' | 'landing' | 'countdown', AudioBuffer>> = {};
+  private ludoBuffers: Partial<Record<'turn' | 'step' | 'landing' | 'countdown' | 'capture', AudioBuffer>> = {};
   private loading = new Set<string>();
   private countdownSource?: AudioBufferSourceNode;
   private landingSource?: AudioBufferSourceNode;
@@ -19,7 +19,7 @@ class SoundManager {
   public preloadLudoSounds() {
     const ctx = this.getContext();
     if (!ctx) return;
-    for (const key of ['turn', 'step', 'landing', 'countdown'] as const) {
+    for (const key of ['turn', 'step', 'landing', 'countdown', 'capture'] as const) {
       if (this.ludoBuffers[key] || this.loading.has(key)) continue;
       this.loading.add(key);
       const file = key === 'step' ? 'step.wav' : key + '.mp3';
@@ -125,6 +125,16 @@ class SoundManager {
   public playLudo(event: 'roll' | 'step' | 'capture' | 'home' | 'skip' | 'start') {
     const ctx = this.getContext();
     if (!ctx) return;
+    if ((event === 'step' || event === 'capture') && this.ludoBuffers[event]) {
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      gain.gain.value = 0.45;
+      source.buffer = this.ludoBuffers[event];
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.start();
+      return;
+    }
     const now = ctx.currentTime;
     const tone = (delay: number, from: number, to: number, duration: number, volume = 0.1) => {
       const start = now + delay;
@@ -152,16 +162,6 @@ class SoundManager {
         });
         break;
       case 'step':
-        if (this.ludoBuffers.step) {
-          const source = ctx.createBufferSource();
-          const gain = ctx.createGain();
-          gain.gain.value = 0.45;
-          source.buffer = this.ludoBuffers.step;
-          source.connect(gain);
-          gain.connect(ctx.destination);
-          source.start();
-          break;
-        }
         tone(0, 740, 280, 0.089, 0.14);
         tone(0, 1620, 880, 0.024, 0.055);
         break;
