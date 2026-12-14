@@ -17,11 +17,13 @@ import { MineSweeperRoom } from './components/games/mineSweeper/MineSweeperRoom'
 import { RedVsBlackRoom } from './components/games/redBlack/RedVsBlackRoom';
 import { TeenPattiRoom } from './components/games/teenPatti/TeenPattiRoom';
 import { ZooRouletteRoom } from './components/games/zooRoulette/ZooRouletteRoom';
+import { AuthLandingPage } from './components/auth/AuthLandingPage';
 import { BonusPotModal } from './components/modals/BonusPotModal';
 import { DailyBonusCardModal } from './components/modals/DailyBonusCardModal';
 import { EventRankingModal, FreeCashModal, GiftCodeModal } from './components/modals/EventModals';
 import { FreeGiftPackModal } from './components/modals/FreeGiftPackModal';
 import { LuckySpinPage } from './components/modals/LuckySpinPage';
+import { MyProfilePage } from './components/modals/MyProfilePage';
 import { ReferEarnPage } from './components/modals/ReferEarnPage';
 import { ScratchCardModal } from './components/modals/ScratchCardModal';
 import { UtilityModals } from './components/modals/UtilityModals';
@@ -56,6 +58,13 @@ import { soundFX } from './utils/sound';
 
 const STORAGE_KEY = 'royal_ludo_multiplay_state_v1';
 const EVENT_STORAGE_KEY = 'royal_ludo_events_v1';
+const SESSION_STORAGE_KEY = 'royal_ludo_session_v1';
+
+interface AuthSessionState {
+  loggedIn: boolean;
+  mode: 'guest' | 'mobile';
+  phone?: string;
+}
 
 interface EventProgressState {
   redeemedCodes: string[];
@@ -104,6 +113,20 @@ function extractGameName(label: string): string {
 }
 
 export default function App() {
+  const [session, setSession] = useState<AuthSessionState>(() => {
+    try {
+      const saved = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as AuthSessionState;
+        if (typeof parsed.loggedIn === 'boolean') return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return { loggedIn: false, mode: 'guest' };
+  });
+  const [authSupportOpen, setAuthSupportOpen] = useState(false);
+
   const [tigerKingEntries, setTigerKingEntries] = useState<TigerKingEntry[]>([]);
   const [category, setCategory] = useState<LobbyCategory>('multipayer');
   const [categoryDir, setCategoryDir] = useState<number>(1);
@@ -190,6 +213,14 @@ export default function App() {
       // ignore storage quota errors
     }
   }, [eventState]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [session]);
 
   useEffect(() => {
     startAppImagePreloader();
@@ -726,6 +757,74 @@ export default function App() {
     (player.luckySpinLastFreeDate !== todayKey && player.luckySpinStreak < 7) ||
     player.luckySpinTickets > 0;
 
+  const handleGuestLogin = () => {
+    setSession({ loggedIn: true, mode: 'guest' });
+    flashToast(`Welcome, ${player.playerName}!`);
+  };
+
+  const handleMobileAuthSuccess = (account: {
+    phone: string;
+    playerId?: string;
+    playerName?: string;
+    isNew?: boolean;
+  }) => {
+    setPlayer((prev) => ({
+      ...prev,
+      boundPhone: account.phone,
+      playerId: account.playerId || prev.playerId,
+      playerName: account.playerName || prev.playerName,
+    }));
+    setSession({ loggedIn: true, mode: 'mobile', phone: account.phone });
+    flashToast(
+      account.isNew
+        ? `Registered & logged in with ${account.phone}!`
+        : `Welcome back, ${account.playerName || player.playerName}!`
+    );
+  };
+
+  const handleBindMobileSuccess = (phone: string) => {
+    setPlayer((prev) => ({
+      ...prev,
+      boundPhone: phone,
+    }));
+    setSession((prev) => ({ ...prev, mode: 'mobile', phone }));
+    flashToast(`Mobile ${phone} bound successfully!`);
+  };
+
+  const handleLogout = () => {
+    setActiveGame(null);
+    setActiveModal(null);
+    setSession({ loggedIn: false, mode: 'guest' });
+  };
+
+  if (!session.loggedIn) {
+    return (
+      <>
+        <AuthLandingPage
+          onGuestLogin={handleGuestLogin}
+          onMobileAuthSuccess={handleMobileAuthSuccess}
+          onOpenSupport={() => setAuthSupportOpen(true)}
+        />
+        {authSupportOpen && (
+          <UtilityModals
+            modal="support"
+            player={player}
+            onClose={() => setAuthSupportOpen(false)}
+            onWithdraw={handleWithdraw}
+            onClaimMail={() => {}}
+            onMarkMailRead={() => {}}
+            onToggleSound={() =>
+              setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+            }
+            onUpdateName={(name) => setPlayer((prev) => ({ ...prev, playerName: name }))}
+            onOpenModal={() => {}}
+            onReferBonus={() => {}}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="w-full h-[100dvh] max-h-[100dvh] lobby-felt-bg flex items-center justify-center sm:py-3 sm:px-4 overflow-hidden">
       {/* Main Responsive Lobby Container (fills 100% on phone, balanced arcade dashboard on tablet & desktop) */}
@@ -1119,6 +1218,34 @@ export default function App() {
               />
             )}
 
+            {(activeModal === 'profile' || activeModal === 'settings') && (
+              <MyProfilePage
+                player={player}
+                boundPhone={player.boundPhone || null}
+                language={player.language || 'EN'}
+                avatarUrl={player.avatarUrl || '/assets/sprites/avatar.png'}
+                onClose={() => setActiveModal(null)}
+                onOpenSupport={() => setActiveModal('support')}
+                onOpenVip={() => setActiveModal('vip')}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+                onUpdateName={(name) => {
+                  setPlayer((prev) => ({ ...prev, playerName: name }));
+                  flashToast('Player name updated!');
+                }}
+                onChangeLanguage={(lang) => {
+                  setPlayer((prev) => ({ ...prev, language: lang }));
+                }}
+                onChangeAvatar={(avatar) => {
+                  setPlayer((prev) => ({ ...prev, avatarUrl: avatar }));
+                }}
+                onBindMobileSuccess={handleBindMobileSuccess}
+                onLogout={handleLogout}
+                onToast={flashToast}
+              />
+            )}
+
             {![
               'bonus_pot',
               'vip',
@@ -1132,6 +1259,8 @@ export default function App() {
               'free_cash',
               'refer',
               'withdraw',
+              'profile',
+              'settings',
             ].includes(activeModal) && (
               <UtilityModals
                 modal={activeModal}

@@ -20,14 +20,17 @@ export const TopBar: React.FC<TopBarProps> = ({ player, onOpenModal, vipToast })
     <header className="relative z-[35] shrink-0 select-none">
       {/* Main dark-emerald top header strip */}
       <div className="flex items-center justify-between gap-2 bg-gradient-to-b from-[#0b4b34]/95 via-[#0f5e42]/90 to-[#0d5239]/80 px-3 sm:px-5 pt-2.5 pb-2.5 shadow-[0_3px_12px_rgba(0,0,0,0.35)] border-b border-emerald-400/15">
-        {/* Left: Non-clickable Avatar + Player Pill */}
-        <div
-          className="relative flex items-center text-left rounded-full min-w-0 flex-1 max-w-[184px] sm:max-w-[230px] md:max-w-[260px] pointer-events-none select-none"
+        {/* Left: Clickable Avatar + Player Pill -> Opens "My" Profile Page */}
+        <button
+          type="button"
+          onClick={() => handlePress('profile')}
+          aria-label="Open My Profile"
+          className="relative flex items-center text-left rounded-full min-w-0 flex-1 max-w-[184px] sm:max-w-[230px] md:max-w-[260px] active:scale-[0.98] transition cursor-pointer select-none"
         >
           {/* Silver ornate avatar frame */}
           <div className="relative z-10 w-[46px] h-[46px] sm:w-[52px] sm:h-[52px] aspect-square shrink-0 rounded-full p-[2.5px] bg-gradient-to-b from-slate-100 via-slate-300 to-slate-500 shadow-[0_3px_8px_rgba(0,0,0,0.55)] ring-1 ring-white/50">
             <img
-              src="/assets/sprites/avatar.png"
+              src={player.avatarUrl || '/assets/sprites/avatar.png'}
               alt={player.playerName}
               loading="eager"
               decoding="async"
@@ -55,7 +58,7 @@ export const TopBar: React.FC<TopBarProps> = ({ player, onOpenModal, vipToast })
               </span>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Right: Matched-height WITHDRAW + ADD CASH */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

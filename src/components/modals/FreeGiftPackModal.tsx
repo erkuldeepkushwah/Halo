@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, HelpCircle, X } from 'lucide-react';
 import { FREE_GIFT_PACKS } from '../../data/lobbyData';
 import { PlayerState } from '../../types/app';
 import { soundFX } from '../../utils/sound';
+import { ShareModal } from './ShareModal';
 
 interface FreeGiftPackModalProps {
   player: PlayerState;
@@ -23,6 +24,7 @@ export const FreeGiftPackModal: React.FC<FreeGiftPackModalProps> = ({
   onBuyPack,
 }) => {
   const [showHelp, setShowHelp] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [alertState, setAlertState] = useState<{
     type: 'error' | 'success';
     text: string;
@@ -142,8 +144,8 @@ export const FreeGiftPackModal: React.FC<FreeGiftPackModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    soundFX.playCoin();
-                    onShareInvite();
+                    soundFX.playClick();
+                    setShowShareModal(true);
                   }}
                   className="btn-green-pill-3d w-full py-1 rounded-full text-[12.5px] font-black text-white tracking-wide active:scale-95 transition cursor-pointer"
                 >
@@ -304,6 +306,16 @@ export const FreeGiftPackModal: React.FC<FreeGiftPackModalProps> = ({
           </div>
         </div>
       </div>
+
+      {showShareModal && (
+        <ShareModal
+          earnLink="https://rumy.top/oRiExy"
+          onClose={() => setShowShareModal(false)}
+          onShared={() => {
+            onShareInvite();
+          }}
+        />
+      )}
     </div>
   );
 };

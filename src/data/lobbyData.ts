@@ -351,8 +351,11 @@ export const INITIAL_MAILS: MailMessage[] = [
 ];
 
 export const INITIAL_PLAYER_STATE: PlayerState = {
-  playerName: 'Player_44068..',
-  playerId: '44068219',
+  playerName: 'Player_4406874',
+  playerId: '4406874',
+  boundPhone: null,
+  language: 'EN',
+  avatarUrl: '/assets/sprites/avatar.png',
   balance: 8.72,
   vipLevel: 0,
   vipPoints: 0,

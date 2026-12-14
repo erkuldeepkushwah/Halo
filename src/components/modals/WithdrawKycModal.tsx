@@ -5,7 +5,6 @@ import {
   EyeOff,
   Info,
   Lock,
-  ShieldCheck,
   Smartphone,
   Wallet,
   X,
@@ -60,12 +59,10 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
   );
   const [kycTab, setKycTab] = useState<'mobile' | 'documents'>('mobile');
 
-  // Mobile tab state (screenshot 22-53-43)
-  const [phone, setPhone] = useState(savedKyc.phone);
+  // Mobile tab state (OTP removed)
+  const [phone, setPhone] = useState(savedKyc.phone || player.boundPhone || '');
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
-  const [otpInput, setOtpInput] = useState('');
-  const [generatedOtp, setGeneratedOtp] = useState<string | null>(null);
 
   // Documents tab state (screenshot 22-53-46)
   const [ifsc, setIfsc] = useState(savedKyc.ifsc);
@@ -245,35 +242,7 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
                   </button>
                 </div>
 
-                {/* OTP Input + Orange OTP Button */}
-                <div className="flex items-center gap-1.5">
-                  <div className="flex-1 flex items-center rounded-[5px] border border-[#96a9c4] bg-white px-3 h-[44px]">
-                    <ShieldCheck className="w-5 h-5 text-[#6682a6] shrink-0" />
-                    <span className="mx-2.5 h-5 w-[1px] bg-[#96a9c4]" />
-                    <input
-                      type="text"
-                      placeholder="Password enter OTP"
-                      value={otpInput}
-                      onChange={(e) => setOtpInput(e.target.value)}
-                      className="flex-1 min-w-0 bg-transparent text-[14px] text-slate-800 placeholder:text-slate-500 focus:outline-none"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      const code = String(1000 + Math.floor(Math.random() * 9000));
-                      setGeneratedOtp(code);
-                      setOtpInput(code);
-                      flash(`Demo OTP sent: ${code}`);
-                    }}
-                    className="w-[74px] h-[44px] rounded-[5px] bg-[#f26a1b] hover:bg-[#df5d12] text-white text-[15px] font-semibold active:scale-95 transition cursor-pointer shrink-0"
-                  >
-                    OTP
-                  </button>
-                </div>
-
-                {/* Centered Blue Upgrade Button */}
+                {/* Centered Blue Upgrade Button (OTP removed) */}
                 <div className="pt-4 flex justify-center">
                   <button
                     type="button"
@@ -282,8 +251,8 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
                         flash('Please enter your mobile number.');
                         return;
                       }
-                      if (!otpInput.trim() && !generatedOtp) {
-                        flash('Tap OTP to get your verification code.');
+                      if (password.trim().length < 4) {
+                        flash('Please enter your password (at least 4 characters).');
                         return;
                       }
                       soundFX.playWin();

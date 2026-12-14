@@ -19,7 +19,8 @@ export type ModalType =
   | 'mail'
   | 'records'
   | 'support'
-  | 'settings';
+  | 'settings'
+  | 'profile';
 
 export type GameBadge = 'NEW' | 'HOT' | null;
 
@@ -93,6 +94,9 @@ export interface MailMessage {
 export interface PlayerState {
   playerName: string;
   playerId: string;
+  boundPhone?: string | null;
+  language?: string;
+  avatarUrl?: string;
   balance: number;
   vipLevel: number;
   vipPoints: number;
