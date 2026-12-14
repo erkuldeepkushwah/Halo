@@ -3,7 +3,7 @@ import { validAmount, withdrawWallet } from './wallet';
 
 export const MIN_WITHDRAWAL = 5000;
 const DAY = 86_400_000;
-export const BANK_REVIEW_DAYS = 0;
+export const BANK_REVIEW_DAYS = 6;
 export const WITHDRAW_REVIEW_DAYS = 10;
 
 /** Fictional bank examples, never real bank account credentials. */
@@ -28,27 +28,21 @@ export function matchSampleAccount(form: BankForm): DemoBankVerification['sample
 
 export function startDemoBankReview(player: PlayerState, account: DemoBankVerification['sampleAccount'], now: number): PlayerState {
   if (player.demoBankVerification || !Object.hasOwn(SAMPLE_ACCOUNTS, account)) return player;
-  return {
-    ...player,
-    demoBankVerification: {
-      sampleAccount: account,
-      submittedAt: now,
-      reviewAt: now,
-      status: 'verified',
-    },
-  };
+  return { ...player, demoBankVerification: {
+    sampleAccount: account, submittedAt: now, reviewAt: now + BANK_REVIEW_DAYS * DAY, status: 'pending',
+  } };
 }
 
 /** Advance only persisted simulated reviews, never initiate a payment. */
 export function advanceDemoReviews(player: PlayerState, now: number): PlayerState {
   const bank = player.demoBankVerification;
   const requests = player.demoWithdrawalRequests ?? [];
-  const bankUpgrade = bank?.status === 'pending';
+  const bankDue = bank?.status === 'pending' && now >= bank.reviewAt;
   const requestDue = requests.some(request => request.status === 'pending' && now >= request.reviewAt);
-  if (!bankUpgrade && !requestDue) return player;
+  if (!bankDue && !requestDue) return player;
   return {
     ...player,
-    demoBankVerification: bankUpgrade ? { ...bank!, status: 'verified', reviewAt: Math.min(bank!.reviewAt, now) } : bank,
+    demoBankVerification: bankDue ? { ...bank!, status: 'verified' } : bank,
     demoWithdrawalRequests: requestDue
       ? requests.map(request => request.status === 'pending' && now >= request.reviewAt
         ? { ...request, status: 'demo-complete' } : request)
@@ -61,16 +55,11 @@ export function submitDemoWithdrawal(player: PlayerState, amount: number, id: st
   const current = advanceDemoReviews(player, now);
   const bank = current.demoBankVerification;
   const requests = current.demoWithdrawalRequests ?? [];
-  if (bank?.status !== 'verified' || requests.some(request => request.id === id)) return player;
+  if (bank?.status !== 'verified' || now < bank.reviewAt || requests.some(request => request.id === id)) return player;
   const wallet = withdrawWallet(current, amount);
   if (!wallet) return player;
   const request: DemoWithdrawalRequest = {
-    id,
-    amount,
-    sampleAccount: bank.sampleAccount,
-    submittedAt: now,
-    reviewAt: now + WITHDRAW_REVIEW_DAYS * DAY,
-    status: 'pending',
+    id, amount, sampleAccount: bank.sampleAccount, submittedAt: now, reviewAt: now + WITHDRAW_REVIEW_DAYS * DAY, status: 'pending',
   };
   return { ...current, ...wallet, demoWithdrawalRequests: [request, ...requests] };
 }

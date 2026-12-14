@@ -26,8 +26,6 @@ const date = (time: number) =>
     timeZone: 'Asia/Kolkata',
   });
 
-const QUICK_AMOUNTS = [5000, 10000, 25000];
-
 export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
   player,
   onClose,
@@ -36,6 +34,7 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
   initialStep = 'prompt',
 }) => {
   const bank = player.demoBankVerification;
+  const verified = bank?.status === 'verified';
 
   const [step, setStep] = useState<'prompt' | 'kyc'>(initialStep);
   const [kycTab, setKycTab] = useState<'mobile' | 'documents'>('documents');
@@ -50,13 +49,11 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
   const [mobileVerified, setMobileVerified] = useState(Boolean(player.boundPhone));
   const [mobileMsg, setMobileMsg] = useState('');
 
-  const [selectedAccount, setSelectedAccount] = useState(bank?.sampleAccount ?? '');
+  const [selectedAccount, setSelectedAccount] = useState('');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const [msgTone, setMsgTone] = useState<'error' | 'pending' | 'info'>('info');
 
-  const activeAccount = selectedAccount || bank?.sampleAccount || '';
   const details = bank ? SAMPLE_ACCOUNTS[bank.sampleAccount] : null;
   const numericAmount = Number(amount);
   const enough = player.withdrawableBalance >= MIN_WITHDRAWAL;
@@ -65,7 +62,6 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
     numericAmount >= MIN_WITHDRAWAL &&
     numericAmount <= player.withdrawableBalance;
   const requests = player.demoWithdrawalRequests ?? [];
-  const pendingRequests = requests.filter((request) => request.status === 'pending');
 
   const fillExample = () => {
     soundFX.playClick();
@@ -78,40 +74,20 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
     event.preventDefault();
     if (busy) return;
     setMsg('');
-
-    if (!bank || activeAccount !== bank.sampleAccount) {
-      soundFX.playLoss();
-      setMsgTone('error');
-      setMsg('Please select your linked bank account.');
-      return;
-    }
-
-    if (!validAmount(numericAmount) || numericAmount < MIN_WITHDRAWAL) {
-      soundFX.playLoss();
-      setMsgTone('error');
-      setMsg('Minimum withdrawal amount is ₹5,000.');
-      return;
-    }
-
-    if (numericAmount > player.withdrawableBalance) {
-      soundFX.playLoss();
-      setMsgTone('error');
-      setMsg('Insufficient withdrawable winning balance.');
-      return;
-    }
-
     setBusy(true);
     try {
-      const ok = await onWithdraw(numericAmount);
+      const ok =
+        verified &&
+        selectedAccount === bank?.sampleAccount &&
+        amountValid &&
+        (await onWithdraw(numericAmount));
       if (ok) {
         soundFX.playCoin();
         setAmount('');
-        setMsgTone('pending');
-        setMsg('Withdrawal submitted! Status: Pending (7–14 days).');
+        setMsg('Withdrawal request submitted. Processing: 7–14 days.');
       } else {
         soundFX.playLoss();
-        setMsgTone('error');
-        setMsg('Unable to submit withdrawal. Minimum ₹5,000 winning balance required.');
+        setMsg('Unable to submit. Check the bank status and winning balance.');
       }
     } finally {
       setBusy(false);
@@ -124,7 +100,6 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
     const sample = matchSampleAccount(form);
     if (!sample) {
       soundFX.playLoss();
-      setMsgTone('error');
       setMsg(
         'Demo mode accepts fictional sample details only. Tap "Fill sample details" below to test.'
       );
@@ -136,12 +111,9 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
       const ok = await onBankReview(sample);
       if (ok) {
         soundFX.playCoin();
-        setSelectedAccount(sample);
         setForm({ ifsc: '', name: '', account: '', email: '' });
-        setMsgTone('info');
-        setMsg('KYC saved! Enter withdrawal amount (Min ₹5,000) to submit.');
+        setMsg('Bank details submitted. Verification pending: 5–7 days.');
       } else {
-        setMsgTone('error');
         setMsg('Unable to save. Please refresh and retry.');
       }
     } finally {
@@ -542,8 +514,7 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
                 <div className="p-4 text-[13px] text-[#333333] space-y-2.5 leading-relaxed">
                   <p>
                     KYC (Know Your Customer) verifies your beneficiary name, IFSC code, and account
-                    details before unlocking withdrawal requests (minimum ₹5,000, 7–14 days pending
-                    review).
+                    details before unlocking withdrawal requests.
                   </p>
                   <p className="text-[#5c6470]">
                     This is a demo game wallet with simulated verification only. Do not enter real
@@ -578,116 +549,102 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
     );
   }
 
-  // Step 3: Full-screen Withdrawal page after KYC (Min ₹5,000 -> Submit -> Pending 7-14 days)
   return (
-    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80">
+    <div
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-3"
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Withdrawal"
-        className="relative w-full sm:max-w-[430px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#efefef] flex flex-col overflow-hidden sm:rounded-[22px] sm:border-2 sm:border-slate-700 shadow-2xl"
+        className="w-full max-w-[366px] max-h-[92dvh] rounded-xl border-2 border-[#e5b34b] bg-gradient-to-b from-[#0f5c41] via-[#0a4330] to-[#06291d] shadow-2xl overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
       >
-        {/* Dark Top App Bar matching KYC screen */}
-        <header className="relative h-[56px] bg-[#1a1d26] px-2 flex items-center justify-between shrink-0 select-none">
+        <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-b from-[#147451] to-[#0b4b34] border-b border-amber-300/35">
+          <h2 className="font-arcade text-[21px] text-[#ffe87a]">WITHDRAW</h2>
           <button
             type="button"
-            onClick={() => {
-              soundFX.playClick();
-              onClose();
-            }}
+            onClick={onClose}
             aria-label="Close withdrawal"
-            className="w-11 h-11 flex items-center justify-center text-white hover:bg-white/10 rounded-full active:scale-90 transition cursor-pointer"
+            className="w-8 h-8 rounded-full bg-gradient-to-b from-[#ffe27a] to-[#c77508] text-[#5e2200] flex items-center justify-center cursor-pointer"
           >
-            <ChevronLeft className="w-7 h-7 stroke-[2]" />
+            <X className="w-5 h-5 stroke-[3]" />
           </button>
-          <h1 className="text-[20px] font-normal tracking-wide text-white">Withdraw</h1>
-          <div className="w-11 h-11" aria-hidden="true" />
-        </header>
-
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 bg-[#efefef] text-[#222222]">
-          {/* Active Pending Status Banner (7-14 Days) */}
-          {pendingRequests.length > 0 && (
-            <div
-              role="status"
-              className="rounded-[8px] border border-amber-300 bg-amber-50 p-3.5 space-y-1.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-[14px] font-bold text-amber-900">
-                  <Clock3 className="w-4 h-4 text-amber-600 shrink-0" />
-                  Withdrawal Pending (7–14 Days)
-                </span>
-                <span className="text-[13px] font-bold text-amber-900 tabular-nums">
-                  {money(pendingRequests[0].amount)}
-                </span>
-              </div>
-              <p className="text-[12px] text-amber-800 leading-relaxed">
-                Your withdrawal request is pending review. Estimated processing time: 7–14 days.
-              </p>
-              <p className="text-[11px] text-amber-700">
-                Review due: {date(pendingRequests[0].reviewAt)} IST
-              </p>
-            </div>
-          )}
-
-          {/* Wallet Balance Summary */}
+        </div>
+        <div className="p-4 space-y-3 text-emerald-100">
           <WalletSummary player={player} />
-
-          {/* Linked Bank Account Details */}
-          <form onSubmit={submit} className="space-y-4">
-            <div className="rounded-[8px] bg-white border border-[#d6d8de] p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  className="text-[14px] font-semibold text-[#1f2430] flex items-center gap-2"
-                  htmlFor="withdraw-account"
-                >
-                  <Banknote className="w-4 h-4 text-[#3584f7]" />
-                  Linked Bank Account
-                </label>
-                <span className="text-[12px] font-semibold text-emerald-700 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> KYC Saved
-                </span>
-              </div>
-
+          <div className="rounded-lg bg-black/35 border border-emerald-300/25 p-2.5 flex items-start gap-2 text-[11px] leading-relaxed">
+            <Info className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+            <p>
+              <strong className="text-amber-200">
+                Minimum withdrawal {money(MIN_WITHDRAWAL)}
+              </strong>
+              <br />
+              Demo wallet: verification and processing are simulated; no real bank transfers. Only
+              game winnings qualify.
+            </p>
+          </div>
+          <form onSubmit={submit} className="space-y-3">
+            <div className="rounded-lg bg-emerald-950/60 border border-emerald-400/30 p-3 space-y-2">
+              <label
+                className="font-bold text-amber-200 text-sm flex items-center gap-2"
+                htmlFor="withdraw-account"
+              >
+                <Banknote className="w-4 h-4" /> Select Bank Account
+              </label>
               <select
                 id="withdraw-account"
-                value={activeAccount}
+                value={selectedAccount}
                 onChange={(e) => setSelectedAccount(e.target.value)}
-                disabled={busy}
-                required
-                className="w-full h-[42px] rounded-[6px] bg-[#f4f5f7] border border-[#b9bec9] px-3 text-[14px] text-[#222222] focus:outline-none focus:border-[#3584f7]"
+                disabled={busy || !verified}
+                required={verified}
+                className="w-full rounded-lg bg-[#092e25] border border-emerald-400/40 px-3 py-2 text-sm text-white disabled:opacity-60"
               >
+                <option value="">Select account</option>
                 <option value={bank.sampleAccount}>
                   {details?.bank} · ****{details?.last4}
                 </option>
               </select>
-
-              <dl className="text-[12px] space-y-1 pt-1 border-t border-[#eceef2] text-[#4c5360]">
+              <dl className="text-xs space-y-1.5">
                 <div className="flex justify-between gap-2">
-                  <dt>Account Holder</dt>
-                  <dd className="font-medium text-[#222222]">{details?.name}</dd>
+                  <dt className="text-emerald-200/80">Account Holder</dt>
+                  <dd>{details?.name}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt>IFSC</dt>
-                  <dd className="font-medium text-[#222222] tabular-nums">{details?.ifsc}</dd>
+                  <dt className="text-emerald-200/80">IFSC</dt>
+                  <dd>{details?.ifsc}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt>Account Number</dt>
-                  <dd className="font-medium text-[#222222] tabular-nums">****{details?.last4}</dd>
+                  <dt className="text-emerald-200/80">Account Number</dt>
+                  <dd>****{details?.last4}</dd>
                 </div>
               </dl>
             </div>
-
-            {/* Withdrawal Amount Input (Min ₹5,000) */}
-            <div className="space-y-2">
-              <label className="block text-[15px] font-medium text-[#2b2b2b]">
-                <span className="flex items-center justify-between gap-2 mb-1">
-                  <span>Enter withdrawal amount (₹)</span>
-                  <span className="text-[12px] font-normal text-[#555c68]">Min ₹5,000</span>
-                </span>
-                <div className="flex items-center h-[46px] rounded-[7px] border border-[#9d9d9d] bg-[#ebebeb] px-3 focus-within:border-[#3485f7] focus-within:bg-[#f5f8ff] transition-colors">
-                  <span className="text-[16px] font-semibold text-[#333333] mr-2 select-none">
-                    ₹
-                  </span>
+            {!verified ? (
+              <div
+                role="status"
+                className="rounded-lg border border-amber-400/50 bg-amber-950/60 p-3 space-y-1"
+              >
+                <div className="flex items-center gap-2 text-amber-200 text-sm font-bold">
+                  <Clock3 className="w-5 h-5" /> Bank Verification Pending
+                </div>
+                <p className="text-xs">Estimated verification: 5–7 days</p>
+                <p className="text-xs">Review due: {date(bank.reviewAt)} IST</p>
+                <p className="text-xs text-amber-100/80">
+                  Withdrawal is locked until the simulated verification completes.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div
+                  role="status"
+                  className="rounded-lg border border-emerald-400/50 bg-emerald-900/50 p-2.5 flex items-center gap-2 text-emerald-200 text-sm font-bold"
+                >
+                  <CheckCircle2 className="w-5 h-5 shrink-0" /> Bank Verification Complete
+                </div>
+                <label className="block text-xs font-bold">
+                  Enter withdrawal amount (₹)
                   <input
                     type="number"
                     inputMode="decimal"
@@ -695,139 +652,63 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
                     max={player.withdrawableBalance}
                     step="0.01"
                     value={amount}
-                    onChange={(e) => {
-                      setAmount(e.target.value);
-                      if (msg) setMsg('');
-                    }}
-                    disabled={busy}
+                    onChange={(e) => setAmount(e.target.value)}
+                    disabled={!enough || busy}
                     placeholder="Minimum ₹5,000"
-                    className="min-w-0 flex-1 bg-transparent text-[16px] font-semibold text-[#222222] placeholder:font-normal placeholder:text-[#666666] tabular-nums focus:outline-none"
+                    className="mt-1 w-full rounded-lg bg-black/40 border border-emerald-400/35 px-3 py-2.5 text-sm text-white font-bold tabular-nums focus:outline-none focus:border-amber-300 disabled:opacity-50"
                     required
                   />
-                  {amount && (
-                    <button
-                      type="button"
-                      aria-label="Clear amount"
-                      onClick={() => {
-                        soundFX.playClick();
-                        setAmount('');
-                      }}
-                      className="-mr-1.5 p-2 flex items-center justify-center shrink-0 cursor-pointer"
-                    >
-                      <span className="w-[21px] h-[21px] rounded-full bg-[#9eb0cc] text-white flex items-center justify-center">
-                        <X className="w-3.5 h-3.5 stroke-[2.5]" />
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </label>
-
-              {/* Quick Select Amounts */}
-              <div className="grid grid-cols-4 gap-2">
-                {QUICK_AMOUNTS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      soundFX.playClick();
-                      setAmount(String(preset));
-                      setMsg('');
-                    }}
-                    className={`h-[34px] rounded-[6px] border text-[12px] font-semibold tabular-nums transition cursor-pointer ${
-                      Number(amount) === preset
-                        ? 'bg-[#3584f7] border-[#3584f7] text-white'
-                        : 'bg-white border-[#c8cdd6] text-[#333333] hover:border-[#3584f7]'
-                    }`}
-                  >
-                    ₹{preset.toLocaleString('en-IN')}
-                  </button>
-                ))}
+                </label>
+                {!enough && (
+                  <p className="text-xs text-amber-200">
+                    Minimum winning balance required: ₹5,000. Bonuses cannot be withdrawn.
+                  </p>
+                )}
+                <p className="text-xs">Estimated processing: 7–14 days.</p>
                 <button
-                  type="button"
-                  disabled={busy || !enough}
-                  onClick={() => {
-                    soundFX.playClick();
-                    setAmount(String(Math.floor(player.withdrawableBalance * 100) / 100));
-                    setMsg('');
-                  }}
-                  className="h-[34px] rounded-[6px] border border-[#c8cdd6] bg-white text-[12px] font-semibold text-[#3584f7] hover:border-[#3584f7] disabled:opacity-45 cursor-pointer"
+                  type="submit"
+                  disabled={busy || !amountValid || selectedAccount !== bank.sampleAccount}
+                  className="btn-withdraw-3d w-full py-2.5 rounded-xl text-[15px] font-black text-[#0b4403] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  All
+                  {busy ? 'SUBMITTING…' : 'SUBMIT WITHDRAWAL'}
                 </button>
-              </div>
-
-              {!enough && (
-                <p className="text-[12px] text-amber-800 bg-amber-50 border border-amber-200 rounded-[6px] px-3 py-2">
-                  Minimum winning balance required: ₹5,000. Bonuses cannot be withdrawn.
-                </p>
-              )}
-
-              <p className="text-[12px] text-[#555c68]">
-                Processing time after submit: <strong className="text-[#222222]">7–14 days (Pending)</strong>.
-              </p>
-            </div>
-
-            {msg && (
-              <div
-                role="status"
-                className={`rounded-[6px] border px-3 py-2.5 text-[12px] font-medium leading-relaxed ${
-                  msgTone === 'error'
-                    ? 'border-red-200 bg-red-50 text-red-700'
-                    : msgTone === 'pending'
-                      ? 'border-amber-300 bg-amber-50 text-amber-900'
-                      : 'border-blue-200 bg-blue-50 text-blue-800'
-                }`}
-              >
-                {msg}
-              </div>
+              </>
             )}
-
-            <button
-              type="submit"
-              disabled={busy || !amountValid || activeAccount !== bank.sampleAccount}
-              className="w-full h-[46px] rounded-[6px] bg-[#3584f7] hover:bg-[#2574e6] active:scale-[0.99] text-white text-[16px] font-medium tracking-wide shadow-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {busy ? 'Submitting…' : 'Submit Withdrawal'}
-            </button>
-
-            <p className="text-[11px] text-[#7a7f8a] text-center leading-relaxed">
-              Minimum withdrawal {money(MIN_WITHDRAWAL)}. Demo wallet: verification and 7–14 day
-              pending status are simulated; no real bank transfers.
-            </p>
           </form>
-
-          {/* Withdrawal History */}
+          {msg && (
+            <div
+              role="status"
+              className="rounded-lg bg-black/45 border border-amber-300/40 px-3 py-2 text-xs text-amber-200 font-semibold"
+            >
+              {msg}
+            </div>
+          )}
           {requests.length > 0 && (
-            <section className="space-y-2 pt-1">
-              <h2 className="text-[14px] font-semibold text-[#1f2430]">Withdrawal History</h2>
+            <section className="space-y-2">
+              <h3 className="font-bold text-sm text-amber-200">Withdrawal History</h3>
               {requests.map((request) => (
                 <article
                   key={request.id}
-                  className="rounded-[8px] border border-[#d6d8de] bg-white p-3 space-y-1"
+                  className="rounded-lg border border-emerald-300/25 bg-black/30 p-3 space-y-1"
                 >
-                  <div className="flex items-center justify-between gap-2 text-[14px] font-bold">
-                    <span className="tabular-nums text-[#1a1d26]">{money(request.amount)}</span>
+                  <div className="flex justify-between gap-2 text-sm font-bold">
+                    <span>{money(request.amount)}</span>
                     <span
                       className={
-                        request.status === 'pending' ? 'text-amber-700' : 'text-emerald-700'
+                        request.status === 'pending' ? 'text-amber-200' : 'text-emerald-300'
                       }
                     >
-                      {request.status === 'pending' ? 'Pending (7–14 days)' : 'Review complete'}
+                      {request.status === 'pending' ? 'Pending' : 'Review complete'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#555c68]">
-                    Submitted: {date(request.submittedAt)} IST
-                  </p>
-                  <p className="text-[11px] text-[#555c68]">
+                  <p className="text-[11px]">Submitted: {date(request.submittedAt)} IST</p>
+                  <p className="text-[11px]">
                     {request.status === 'pending'
                       ? 'Estimated processing: 7–14 days'
                       : 'Simulation complete — no payment sent.'}
                   </p>
                   {request.status === 'pending' && (
-                    <p className="text-[11px] text-amber-800">
-                      Review due: {date(request.reviewAt)} IST
-                    </p>
+                    <p className="text-[11px]">Review due: {date(request.reviewAt)} IST</p>
                   )}
                 </article>
               ))}
@@ -841,23 +722,23 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
 
 function WalletSummary({ player }: { player: PlayerState }) {
   return (
-    <div className="rounded-[8px] bg-[#1a1d26] text-white p-3.5 text-left shadow-sm">
-      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+    <div className="rounded-lg bg-black/35 border border-emerald-300/20 p-3 text-left">
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
         <div>
-          <div className="text-[12px] text-slate-300">Withdrawable Winning Balance</div>
-          <div className="text-[24px] font-bold text-[#ffd541] tabular-nums">
+          <div className="text-[11px] text-emerald-200/80">Withdrawable Winning Balance</div>
+          <div className="text-[24px] font-black text-[#ffd541] tabular-nums">
             {money(player.withdrawableBalance)}
           </div>
         </div>
-        <Wallet className="w-8 h-8 text-[#3584f7] shrink-0" />
+        <Wallet className="w-8 h-8 text-amber-300 shrink-0" />
       </div>
-      <div className="flex items-center justify-between gap-2 pt-2 text-[12px] text-slate-300">
+      <div className="flex items-center justify-between gap-2 pt-2 text-xs text-emerald-100">
         <span>Normal / Bonus Balance</span>
-        <strong className="tabular-nums text-white">{money(normalBalance(player))}</strong>
+        <strong className="tabular-nums">{money(normalBalance(player))}</strong>
       </div>
-      <div className="flex items-center justify-between gap-2 pt-1 text-[12px] text-slate-300">
+      <div className="flex items-center justify-between gap-2 pt-1 text-xs text-emerald-100">
         <span>Total Playable Balance</span>
-        <strong className="tabular-nums text-white">{money(player.balance)}</strong>
+        <strong className="tabular-nums">{money(player.balance)}</strong>
       </div>
     </div>
   );
