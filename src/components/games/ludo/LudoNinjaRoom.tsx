@@ -61,6 +61,8 @@ interface MatchRecordStats {
 type RoomView = 'lobby' | 'matchmaking' | 'playing';
 type TurnPhase = 'waiting_roll' | 'rolling' | 'choose_token' | 'animating' | 'finished';
 
+const CAPTURE_ASSIST_CHANCE = 0.3;
+
 /** Return a legal perimeter roll that lands on an opponent outside every safe square. */
 function findTargetCaptureRoll(seats: readonly LudoSeat[], activeColor: LudoColor): number | null {
   const activeSeat = seats.find((seat) => seat.color === activeColor && !seat.hasLeft);
@@ -625,7 +627,10 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     const standardRoll = bonusRoll
       ? Math.floor(Math.random() * 6) + 1
       : sharedDeckRef.current[Math.min(TOTAL_MOVES - 1, activeSeat.movesUsed)];
-    const diceVal = captureRoll ?? standardRoll;
+    const diceVal =
+      captureRoll !== null && Math.random() < CAPTURE_ASSIST_CHANCE
+        ? captureRoll
+        : standardRoll;
 
     setTimeout(() => {
       if (matchGenRef.current !== gen) return;
@@ -886,18 +891,10 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     return keys;
   }, [phase, activeSeat, currentDice]);
 
-  // Show the targeted capture number in the human's next-roll preview when one is available.
-  const humanCapturePreview =
-    phase === 'waiting_roll' && activeSeat.isHuman
-      ? findTargetCaptureRoll(seats, activeSeat.color)
-      : null;
-
-  // Remaining numbers preview for bottom strip (from human's current moveIndex)
+  // The strip shows the fallback sequence. Capture assistance may override an eligible roll.
   const upcomingMoves = useMemo(() => {
-    const moves = sharedDeck.slice(humanSeat.movesUsed, humanSeat.movesUsed + 9);
-    if (humanCapturePreview !== null && moves.length > 0) moves[0] = humanCapturePreview;
-    return moves;
-  }, [sharedDeck, humanSeat.movesUsed, humanCapturePreview]);
+    return sharedDeck.slice(humanSeat.movesUsed, humanSeat.movesUsed + 9);
+  }, [sharedDeck, humanSeat.movesUsed]);
 
   // Count how many of each 1..6 remain for VIEW ALL modal
   const remainingByFace = useMemo(() => {
@@ -1553,7 +1550,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                 <div>
                   <h3 className="font-arcade text-xl text-amber-300">All 24 Shared Moves</h3>
                   <p className="text-[11px] text-indigo-200">
-                    Shared fallback sequence; capture rolls can override it
+                    Fallback sequence; capture assist has a 30% chance when a capture is available
                   </p>
                 </div>
                 <button
