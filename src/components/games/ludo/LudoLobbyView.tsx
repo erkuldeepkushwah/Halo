@@ -71,6 +71,14 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
   const [filter, setFilter] = useState<ContestFilter>(initialFilter);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [firstCountdowns] = useState(() => {
+    const seconds = Array.from({ length: 55 }, (_, index) => index + 5);
+    for (let index = seconds.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [seconds[index], seconds[swapIndex]] = [seconds[swapIndex], seconds[index]];
+    }
+    return Object.fromEntries(LUDO_CONTESTS.map((contest, index) => [contest.id, seconds[index]]));
+  });
 
   // Live 1s countdown ticker for tournament start timers
   useEffect(() => {
@@ -114,9 +122,18 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
           {visibleContests.map((contest) => {
             const isJoinedThis = joinedContestId === contest.id;
             const anotherJoined = Boolean(joinedContestId && !isJoinedThis);
-            const matchRound = Math.floor(tick / MATCH_COUNTDOWN_SECONDS);
-            const elapsedInRound = tick % MATCH_COUNTDOWN_SECONDS;
-            const baseRemSec = MATCH_COUNTDOWN_SECONDS - elapsedInRound;
+            const firstCountdown = firstCountdowns[contest.id] ?? MATCH_COUNTDOWN_SECONDS;
+            const firstMatchStarted = tick >= firstCountdown;
+            const matchElapsed = Math.max(0, tick - firstCountdown);
+            const matchRound = firstMatchStarted
+              ? 1 + Math.floor(matchElapsed / MATCH_COUNTDOWN_SECONDS)
+              : 0;
+            const elapsedInRound = firstMatchStarted
+              ? matchElapsed % MATCH_COUNTDOWN_SECONDS
+              : tick;
+            const baseRemSec = firstMatchStarted
+              ? MATCH_COUNTDOWN_SECONDS - elapsedInRound
+              : firstCountdown - tick;
             const remSec =
               isJoinedThis && joinedSecondsLeft !== null ? joinedSecondsLeft : baseRemSec;
             const joined = getJoinedCount(contest.id, matchRound, elapsedInRound);
