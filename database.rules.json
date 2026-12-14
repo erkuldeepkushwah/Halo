@@ -27,13 +27,16 @@
           }
         },
         "playerState": {
-          ".validate": "newData.hasChildren(['playerId','balance'])",
+          ".validate": "newData.hasChildren(['playerId','balance']) && (!data.child('withdrawableBalance').exists() || newData.child('withdrawableBalance').exists()) && (!newData.child('withdrawableBalance').exists() || (newData.child('withdrawableBalance').isNumber() && newData.child('withdrawableBalance').val() >= 0 && newData.child('withdrawableBalance').val() <= newData.child('balance').val()))",
           "playerId": {
             ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val())"
           },
           "balance": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && (data.exists() || newData.val() === 50)",
             ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && auth.uid !== $uid && data.isNumber() && newData.isNumber() && newData.val() === data.val() + 100 && !root.child('haloPlayers').child(auth.uid).exists() && !root.child('haloReferralClaims').child(auth.uid).exists() && newData.parent().parent().parent().parent().child('haloReferralClaims').child(auth.uid).child('referrerUid').val() === $uid && newData.parent().parent().parent().parent().child('haloReferralClaims').child(auth.uid).child('amount').val() === 100 && root.child('haloReferralCodes').child(newData.parent().parent().parent().parent().child('haloReferralClaims').child(auth.uid).child('code').val()).val() === $uid"
+          },
+          "withdrawableBalance": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('balance').val() && (data.exists() || root.child('haloPlayers').child($uid).exists() || newData.val() === 0)"
           }
         },
         "welcomeBonusClaimed": {

@@ -1,3 +1,4 @@
+import type { GameBalanceAdjuster } from '../../../wallet';
 import './LudoStart.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -44,7 +45,7 @@ interface LudoNinjaRoomProps {
   player: PlayerState;
   initialMode: 'ludo-2p' | 'ludo-4p' | 'ludo-2v2';
   onExit: () => void;
-  onAdjustBalance: (delta: number, label: string, wagered: number) => void;
+  onAdjustBalance: GameBalanceAdjuster;
   onRecordMatchOutcome?: (won: boolean) => void;
   onOpenLobbyModal: (modal: ModalType) => void;
   onToggleSound: () => void;
@@ -310,6 +311,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const [pendingJoin, setPendingJoin] = useState<{
     contest: LudoContest;
     secondsLeft: number;
+    entryId: string;
   } | null>(null);
 
   // Refs for async safety (prevent stale closures or orphaned timers)
@@ -807,10 +809,11 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         return;
       }
 
-      onAdjustBalance(-contest.entry, `Ludo Ninja ${contest.tag} Entry`, contest.entry);
+      const entryId = `ludo-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      onAdjustBalance(-contest.entry, `Ludo Ninja ${contest.tag} Entry`, contest.entry, { entryId });
 
       const initialSec = Math.max(1, remainingSec);
-      setPendingJoin({ contest, secondsLeft: initialSec });
+      setPendingJoin({ contest, secondsLeft: initialSec, entryId });
 
       if (initialSec <= 5) {
         prepareMatchBoard(contest);
@@ -934,7 +937,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
             if (pendingJoinRef.current) {
               const refundEntry = pendingJoinRef.current.contest.entry;
               if (refundEntry > 0) {
-                onAdjustBalance(refundEntry, 'Ludo Ninja Entry Refund', 0);
+                onAdjustBalance(refundEntry, 'Ludo Ninja Entry Refund', 0, { kind: 'refund', entryId: pendingJoinRef.current.entryId });
               }
               setPendingJoin(null);
             }

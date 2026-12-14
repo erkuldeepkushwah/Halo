@@ -1,5 +1,6 @@
 import { INITIAL_PLAYER_STATE } from './data/lobbyData';
 import type { PlayerState } from './types/app';
+import { walletValues } from './wallet';
 
 export const GUEST_SESSION = 'halo_guest_active_v1';
 const GUEST_PLAYER = 'halo_guest_player_v1';
@@ -21,7 +22,7 @@ export function loadGuest(): PlayerState {
     const saved = JSON.parse(localStorage.getItem(GUEST_PLAYER) || 'null');
     if (saved?.playerId?.startsWith('guest-') && Number.isFinite(saved.balance) &&
         saved.balance >= 0 && Array.isArray(saved.transactions) && Array.isArray(saved.mails)) {
-      return { ...INITIAL_PLAYER_STATE, ...saved, boundPhone: null };
+      return { ...INITIAL_PLAYER_STATE, ...saved, ...walletValues(saved.balance, saved.withdrawableBalance), boundPhone: null };
     }
   } catch { /* Storage may be unavailable in private browsing. */ }
   const id = 'guest-' + Math.random().toString(36).slice(2, 10);

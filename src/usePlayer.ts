@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { signOut, type User } from 'firebase/auth';
-import { onValue, ref, update } from 'firebase/database';
+import { onValue, ref, runTransaction, update } from 'firebase/database';
 import { auth, db, playerPath, requirePrivateDatabase } from './firebase';
 import { INITIAL_PLAYER_STATE } from './data/lobbyData';
-import { openAccount, playerChanges, readPlayer } from './playerStore';
+import { openAccount, playerChanges, playerStateChanges, readPlayer } from './playerStore';
 import { loadGuest, saveGuest } from './guest';
 import type { PlayerState } from './types/app';
 
@@ -15,7 +15,7 @@ export function usePlayer(user: User | null, guest: boolean) {
   const [ready, setReady] = useState(guest);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const pending = useRef(new Set<Promise<void>>());
+  const pending = useRef(new Set<Promise<boolean>>());
 
   useEffect(() => {
     if (guest) {
@@ -58,26 +58,50 @@ export function usePlayer(user: User | null, guest: boolean) {
     };
   }, [user, guest]);
 
-  const setPlayer = useCallback((apply: (prev: PlayerState) => PlayerState) => {
+  const setPlayer = useCallback((apply: (prev: PlayerState) => PlayerState): Promise<boolean> => {
     if (guest) {
-      if (auth.currentUser) return;
+      if (auth.currentUser) return Promise.resolve(false);
       const next = apply(latest.current);
+      if (!Object.keys(playerChanges(latest.current, next)).length) return Promise.resolve(false);
       latest.current = next;
       renderPlayer(next);
       setTemporary(!saveGuest(next));
-      return;
+      return Promise.resolve(true);
     }
-    if (!user || !ready || auth.currentUser?.uid !== user.uid) return;
+    if (!user || !ready || auth.currentUser?.uid !== user.uid) return Promise.resolve(false);
     const previous = latest.current;
-    const next = apply(previous);
-    const patch = playerChanges(previous, next);
-    if (!Object.keys(patch).length) return;
-    // onValue delivers local writes immediately and reverts them on a rejected write.
-    const request = update(ref(db, playerPath(user.uid)), patch);
+    const preview = apply(previous);
+    const changes = playerChanges(previous, preview);
+    if (!Object.keys(changes).length) return Promise.resolve(false);
+    const profilePatch = Object.fromEntries(Object.entries(changes)
+      .filter(([key]) => key.startsWith('profile/'))
+      .map(([key, value]) => [key.slice('profile/'.length), value]));
+    const needsState = Object.keys(playerStateChanges(previous, preview)).length > 0;
+    const requests: Promise<boolean>[] = [];
+    if (needsState) {
+      // Recalculate the split against the latest committed wallet on each transaction retry.
+      // This serializes simultaneous bets, wins, bonus claims, referral increments and withdrawals.
+      requests.push(runTransaction(ref(db, playerPath(user.uid) + '/playerState'), current => {
+        if (!current || auth.currentUser?.uid !== user.uid) return;
+        const snapshot = readPlayer({
+          profile: { playerName: latest.current.playerName, avatarUrl: latest.current.avatarUrl || INITIAL_PLAYER_STATE.avatarUrl!, mobile: latest.current.boundPhone || undefined },
+          playerState: current, welcomeBonusClaimed: true,
+        });
+        const next = apply(snapshot);
+        const patch = playerStateChanges(snapshot, next);
+        if (!Object.keys(patch).length) return;
+        return { ...current, ...patch };
+      }).then(result => result.committed));
+    }
+    if (Object.keys(profilePatch).length) {
+      requests.push(update(ref(db, playerPath(user.uid) + '/profile'), profilePatch).then(() => true));
+    }
+    const request = Promise.all(requests).then(results => results.every(Boolean));
     pending.current.add(request);
     setSaving(true);
-    void request.catch(() => {
+    return request.catch(() => {
       setError('A change could not be saved. Reload your saved balance and profile.');
+      return false;
     }).finally(() => {
       pending.current.delete(request);
       setSaving(pending.current.size > 0);

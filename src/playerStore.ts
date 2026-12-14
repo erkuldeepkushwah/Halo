@@ -4,6 +4,7 @@ import { INITIAL_PLAYER_STATE } from './data/lobbyData';
 import type { PlayerState, TransactionRecord } from './types/app';
 import { auth, db, playerPath } from './firebase';
 import { clearSignupIntent, grantSignupReferral, signupIntent } from './referrals';
+import { walletValues } from './wallet';
 
 export interface PlayerRecord {
   profile: { playerName: string; avatarUrl: string; mobile?: string; emailAlias?: string };
@@ -38,7 +39,7 @@ export function initializePlayer(user: User, current: PlayerRecord | null, name?
     },
     playerState: {
       ...state, playerId: id,
-      balance: credited ? oldBalance : Number((oldBalance + 50).toFixed(2)),
+      ...walletValues(credited ? oldBalance : oldBalance + 50, existing?.withdrawableBalance),
       transactions: credited ? history : [bonus, ...history].slice(0, 50),
     },
     welcomeBonusClaimed: true,
@@ -59,6 +60,10 @@ export async function openAccount(user: User) {
   } else if (user.email && initial.profile?.emailAlias !== user.email) {
     await update(ref(db, playerPath(user.uid) + '/profile'), identity(user));
   }
+  // Existing totals predate the winnings ledger. Preserve the total and start unclassified funds as normal balance.
+  if (initial?.welcomeBonusClaimed && typeof initial.playerState?.withdrawableBalance !== 'number') {
+    await runTransaction(ref(db, playerPath(user.uid) + '/playerState/withdrawableBalance'), current => current == null ? 0 : undefined, { applyLocally: false });
+  }
   clearSignupIntent(user.email);
   return account;
 }
@@ -71,7 +76,7 @@ export function readPlayer(record: PlayerRecord): PlayerState {
   return {
     ...INITIAL_PLAYER_STATE, ...state,
     activeDailyCards: { ...INITIAL_PLAYER_STATE.activeDailyCards, ...state.activeDailyCards },
-    balance: Number(state.balance.toFixed(2)),
+    ...walletValues(state.balance, state.withdrawableBalance),
     transactions: state.transactions ?? [],
     playerName: record.profile.playerName,
     avatarUrl: record.profile.avatarUrl || INITIAL_PLAYER_STATE.avatarUrl,
@@ -91,6 +96,16 @@ export function playerChanges(before: PlayerState, after: PlayerState) {
       const section = k === 'playerName' || k === 'avatarUrl' ? 'profile' : 'playerState';
       patch[section + '/' + k] = after[k] ?? null;
     }
+  }
+  return patch;
+}
+
+// Build a patch for a transaction against the latest Firebase state, preserving unknown stored fields.
+export function playerStateChanges(before: PlayerState, after: PlayerState) {
+  const patch: Record<string, unknown> = {};
+  for (const k of Object.keys(after) as (keyof PlayerState)[]) {
+    if (k === 'boundPhone' || k === 'playerName' || k === 'avatarUrl' || Object.is(before[k], after[k])) continue;
+    patch[k] = after[k] ?? null;
   }
   return patch;
 }

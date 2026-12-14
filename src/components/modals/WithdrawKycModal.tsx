@@ -12,11 +12,12 @@ import {
 } from 'lucide-react';
 import { PlayerState } from '../../types/app';
 import { soundFX } from '../../utils/sound';
+import { normalBalance, validAmount } from '../../wallet';
 
 interface WithdrawKycModalProps {
   player: PlayerState;
   onClose: () => void;
-  onWithdraw: (amount: number, destination: string) => boolean;
+  onWithdraw: (amount: number, destination: string) => Promise<boolean>;
 }
 
 const KYC_STORAGE_KEY = 'royal_ludo_kyc_v1';
@@ -74,6 +75,7 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
 
   // Withdraw form state (after KYC completed)
   const [withdrawAmt, setWithdrawAmt] = useState('100');
+  const [withdrawing, setWithdrawing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   const persistKyc = (next: KycSaved) => {
@@ -100,7 +102,7 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
         onClick={onClose}
       >
         <div
-          className="w-full max-w-[355px] rounded-md bg-[#343c4a] shadow-2xl overflow-hidden select-none"
+          className="w-full max-w-[355px] max-h-[90dvh] rounded-md bg-[#343c4a] shadow-2xl overflow-y-auto select-none"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Dark Header Bar */}
@@ -122,9 +124,10 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
           {/* Body Text + Sky-Blue Confirm Button */}
           <div className="px-6 py-7 text-center space-y-6">
             <p className="text-[16px] leading-snug font-medium text-white">
-              Hello, you must upload the correct beneficiary name + correct IFCS + correct card
-              number to withdraw successfully.
+              Only game winnings are eligible for withdrawal. This is a demo wallet and no bank payment is processed.
             </p>
+            <WalletSummary player={player} />
+            <p className="text-xs text-amber-200">Use sample details only. Do not enter real banking information or passwords.</p>
             <button
               type="button"
               onClick={() => {
@@ -380,7 +383,7 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[366px] rounded-xl border-2 border-[#e5b34b] bg-gradient-to-b from-[#0f5c41] via-[#0a4330] to-[#06291d] shadow-2xl overflow-hidden select-none"
+        className="w-full max-w-[366px] max-h-[92dvh] rounded-xl border-2 border-[#e5b34b] bg-gradient-to-b from-[#0f5c41] via-[#0a4330] to-[#06291d] shadow-2xl overflow-y-auto select-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-b from-[#147451] to-[#0b4b34] border-b border-amber-300/35">
@@ -395,15 +398,8 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
         </div>
 
         <div className="p-4 space-y-3">
-          <div className="rounded-lg bg-black/35 border border-emerald-300/20 p-3 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-emerald-200/80">Withdrawable Balance</div>
-              <div className="text-[22px] font-black text-[#ffd541] tabular-nums">
-                ₹{player.balance.toFixed(2)}
-              </div>
-            </div>
-            <Wallet className="w-8 h-8 text-amber-300" />
-          </div>
+          <WalletSummary player={player} />
+          <p className="text-[11px] text-emerald-100/80">Only winnings can be withdrawn. Demo requests do not initiate a bank transfer.</p>
 
           <div className="rounded-lg bg-emerald-950/60 border border-emerald-400/30 px-3 py-2 text-xs text-emerald-100 flex items-center justify-between">
             <div>
@@ -428,7 +424,9 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
             <label className="block text-[11px] font-bold text-emerald-100 mb-1">Amount (₹)</label>
             <input
               type="number"
-              min="1"
+              min="0.01"
+              step="0.01"
+              max={player.withdrawableBalance}
               value={withdrawAmt}
               onChange={(e) => setWithdrawAmt(e.target.value)}
               className="w-full rounded-lg bg-black/40 border border-emerald-400/35 px-3 py-2 text-sm text-white font-bold tabular-nums focus:outline-none focus:border-amber-300"
@@ -443,27 +441,45 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
 
           <button
             type="button"
-            onClick={() => {
+            disabled={withdrawing || player.withdrawableBalance <= 0}
+            onClick={async () => {
+              if (withdrawing) return;
               const val = Number(withdrawAmt);
-              if (!val || val <= 0) {
-                flash('Enter a valid amount.');
+              if (!validAmount(val) || val > player.withdrawableBalance) {
+                flash('Enter an amount within your winning balance. Bonuses cannot be withdrawn.');
                 return;
               }
-              const ok = onWithdraw(val, `${savedKyc.holderName} (${savedKyc.ifsc})`);
-              if (ok) {
-                soundFX.playCoin();
-                flash(`Withdrawal of ₹${val.toFixed(2)} submitted!`);
-              } else {
-                soundFX.playLoss();
-                flash('Insufficient balance. Try Add Cash or win a game first!');
-              }
+              setWithdrawing(true);
+              try {
+                const ok = await onWithdraw(val, 'demo');
+                if (ok) {
+                  soundFX.playCoin();
+                  flash(`Demo withdrawal of ₹${val.toFixed(2)} recorded.`);
+                } else {
+                  soundFX.playLoss();
+                  flash('Withdrawal not recorded. Check your current winning balance.');
+                }
+              } finally { setWithdrawing(false); }
             }}
-            className="btn-withdraw-3d w-full py-2.5 rounded-xl text-[15px] font-black text-[#0b4403] active:scale-97 transition cursor-pointer"
+            className="btn-withdraw-3d w-full py-2.5 rounded-xl text-[15px] font-black text-[#0b4403] active:scale-97 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            CONFIRM WITHDRAW
+            {withdrawing ? 'SAVING…' : 'CONFIRM WITHDRAW'}
           </button>
         </div>
       </div>
     </div>
   );
 };
+
+function WalletSummary({ player }: { player: PlayerState }) {
+  return (
+    <div className="rounded-lg bg-black/35 border border-emerald-300/20 p-3 text-left">
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+        <div><div className="text-[11px] text-emerald-200/80">Withdrawable Winning Balance</div><div className="text-[24px] font-black text-[#ffd541] tabular-nums">₹{player.withdrawableBalance.toFixed(2)}</div></div>
+        <Wallet className="w-8 h-8 text-amber-300 shrink-0" />
+      </div>
+      <div className="flex items-center justify-between gap-2 pt-2 text-xs text-emerald-100"><span>Normal / Bonus Balance</span><strong className="tabular-nums">₹{normalBalance(player).toFixed(2)}</strong></div>
+      <div className="flex items-center justify-between gap-2 pt-1 text-xs text-emerald-100"><span>Total Playable Balance</span><strong className="tabular-nums">₹{player.balance.toFixed(2)}</strong></div>
+    </div>
+  );
+}

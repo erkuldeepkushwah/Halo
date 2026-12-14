@@ -47,10 +47,12 @@ export interface GameItem {
 
 export interface TransactionRecord {
   id: string;
-  type: 'win' | 'bet' | 'recharge' | 'withdraw' | 'bonus' | 'purchase';
+  type: 'win' | 'bet' | 'recharge' | 'withdraw' | 'bonus' | 'purchase' | 'refund';
   title: string;
   amount: number;
   timestamp: string;
+  withdrawableDelta?: number;
+  entryId?: string;
 }
 
 export interface GamePlayRecord {
@@ -98,6 +100,7 @@ export interface PlayerState {
   language?: string;
   avatarUrl?: string;
   balance: number;
+  withdrawableBalance: number;
   vipLevel: number;
   vipPoints: number;
   totalRecharged: number;

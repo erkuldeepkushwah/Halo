@@ -2,6 +2,7 @@ import { accountKey } from '../../firebase';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Gift, Headphones, Info, Sparkles, Trophy, X } from 'lucide-react';
 import { PlayerState } from '../../types/app';
+import type { GameBalanceAdjuster } from '../../wallet';
 import { soundFX } from '../../utils/sound';
 
 type SpinTab = 'spin' | 'challenge' | 'convert' | 'record';
@@ -95,7 +96,7 @@ interface LuckySpinPageProps {
   onClose: () => void;
   onOpenSupport: () => void;
   onOpenAddCash: () => void;
-  onAdjustBalance: (delta: number, label: string, wagered: number) => void;
+  onAdjustBalance: GameBalanceAdjuster;
 }
 
 export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
@@ -303,7 +304,7 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
       if (slice.type === 'cash') {
         const cashWon = slice.baseAmount * activeMult;
         rewardLabel = `₹${cashWon} Cash`;
-        onAdjustBalance(cashWon, `Lucky Spin Win (${activeTier.toUpperCase()})`, 0);
+        onAdjustBalance(cashWon, `Lucky Spin Win (${activeTier.toUpperCase()})`, 0, activeTier === 'free' ? { kind: 'bonus' } : undefined);
       } else if (slice.type === 'puzzle') {
         rewardLabel = `x${activePuzzleCount} Phone Puzzle`;
         saveState((prev) => ({ ...prev, puzzles: prev.puzzles + activePuzzleCount }));
@@ -365,7 +366,7 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
       iphones: isIphone ? prev.iphones + 1 : prev.iphones,
     }));
     if (cashReward > 0) {
-      onAdjustBalance(cashReward, 'Lucky Spin Puzzle Convert', 0);
+      onAdjustBalance(cashReward, 'Lucky Spin Puzzle Convert', 0, { kind: 'bonus' });
       flash(`Converted ${cost} puzzles into ₹${cashReward} Cash!`);
     } else {
       flash('Redeemed 1x iPhone 15 Pro Max voucher!');

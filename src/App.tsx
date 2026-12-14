@@ -3,6 +3,7 @@ import { accountKey, auth } from './firebase';
 import { GUEST_SESSION, guestActive, selectGuest } from './guest';
 import { usePlayer } from './usePlayer';
 import { useReferrals } from './useReferrals';
+import { creditWallet, spendWallet, withdrawWallet, refundEntryWallet, validAmount, type GameBalanceAdjuster } from './wallet';
 import React, { useEffect, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { CategorySwitcher } from './components/CategorySwitcher';
@@ -244,7 +245,8 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
     prev: PlayerState,
     type: TransactionRecord['type'],
     title: string,
-    amount: number
+    amount: number,
+    details?: Pick<TransactionRecord, 'withdrawableDelta' | 'entryId'>
   ) => [
     {
       id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -252,13 +254,24 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
       title,
       amount,
       timestamp: `Today ${nowTimeLabel()}`,
+      ...details,
     },
     ...(prev.transactions || []).slice(0, 49),
   ];
 
-  const handleAdjustBalance = (delta: number, label: string, wagered: number) => {
-    setPlayer((prev) => {
-      const nextBalance = Math.max(0, Number((prev.balance + delta).toFixed(2)));
+  const handleAdjustBalance: GameBalanceAdjuster = (delta, label, wagered, options) => {
+    delta = Number(delta.toFixed(2));
+    if (!validAmount(Math.abs(delta))) return;
+    void setPlayer((prev) => {
+      const isRefund = options?.kind === 'refund' || label.toLowerCase().includes('refund');
+      const isBonus = options?.kind === 'bonus';
+      const winningCredit = delta > 0 && !isRefund && !isBonus ? delta : 0;
+      const wallet = delta < 0
+        ? spendWallet(prev, -delta)
+        : isRefund && options?.entryId
+          ? refundEntryWallet(prev, prev.transactions || [], options.entryId, delta)
+          : creditWallet(prev, delta, winningCredit);
+      if (!wallet) return prev;
       const safeWagered = Number.isFinite(wagered) && wagered > 0 ? wagered : 0;
       const gullakUpdate = accumulateGullakBalance(prev.gullakBalance || 0, safeWagered);
       const nextCashback =
@@ -266,8 +279,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
           ? Number((prev.vipCashbackAvailable + Math.abs(delta) * 0.05).toFixed(2))
           : prev.vipCashbackAvailable;
 
-      const isRefund = label.toLowerCase().includes('refund');
-      const shouldLogMatch = !isRefund && delta !== 0;
+      const shouldLogMatch = !isRefund && !isBonus && delta !== 0;
       const nextGameHistory = shouldLogMatch
         ? [
             {
@@ -292,8 +304,11 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
             )
           : null;
       const tkBonus = tkMilestone ? tkMilestone.bonusAwarded : 0;
-      const finalBalance = Number((nextBalance + tkBonus).toFixed(2));
-      let nextTransactions = addTx(prev, delta >= 0 ? 'win' : 'bet', label, delta);
+      const finalWallet = creditWallet(wallet, tkBonus);
+      let nextTransactions = addTx(prev, isRefund ? 'refund' : isBonus ? 'bonus' : delta > 0 ? 'win' : 'bet', label, delta, {
+        withdrawableDelta: Number((wallet.withdrawableBalance - prev.withdrawableBalance).toFixed(2)),
+        ...(options?.entryId ? { entryId: options.entryId } : {}),
+      });
       if (tkBonus > 0) {
         nextTransactions = [
           {
@@ -305,14 +320,11 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
           },
           ...nextTransactions.slice(0, 49),
         ];
-        window.setTimeout(() => {
-          flashToast(`Tiger King Bet Bonus: +₹${tkBonus} credited for ₹1,000 bet!`);
-        }, 0);
       }
 
       return {
         ...prev,
-        balance: finalBalance,
+        ...finalWallet,
         gullakBalance: gullakUpdate.nextGullakBalance,
         gullakTotalWagered: Number(((prev.gullakTotalWagered || 0) + safeWagered).toFixed(2)),
         vipCashbackAvailable: nextCashback,
@@ -328,6 +340,16 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
     });
   };
 
+  const lastMilestone = useRef<number | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const count = player.tigerKingBetMilestonesClaimed || 0;
+    if (lastMilestone.current !== null && count > lastMilestone.current) {
+      flashToast('Tiger King Bet Bonus credited to your normal game balance!');
+    }
+    lastMilestone.current = count;
+  }, [ready, player.tigerKingBetMilestonesClaimed]);
+
   const handleRecordMatchOutcome = (won: boolean) => {
     setPlayer((prev) => ({
       ...prev,
@@ -337,15 +359,19 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
     }));
   };
 
-  const handleWithdraw = (amount: number, upiId: string): boolean => {
-    if (player.balance < amount) return false;
-    setPlayer((prev) => ({
-      ...prev,
-      balance: Number((prev.balance - amount).toFixed(2)),
-      transactions: addTx(prev, 'withdraw', `Withdraw to ${upiId}`, -amount),
-    }));
-    flashToast(`Withdrawal ₹${amount.toFixed(2)} submitted!`);
-    return true;
+  const handleWithdraw = async (amount: number, _destination: string): Promise<boolean> => {
+    if (!validAmount(amount)) return false;
+    const ok = await setPlayer((prev) => {
+      const wallet = withdrawWallet(prev, amount);
+      if (!wallet) return prev;
+      return {
+        ...prev,
+        ...wallet,
+        transactions: addTx(prev, 'withdraw', 'Demo withdrawal', -amount, { withdrawableDelta: -amount }),
+      };
+    });
+    if (ok) flashToast(`Demo withdrawal ₹${amount.toFixed(2)} recorded.`);
+    return ok;
   };
 
   const handleCollectGullak = () => {
@@ -421,7 +447,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
       if (prev.balance < card.price || prevCards[cardId]) return prev;
       return {
         ...prev,
-        balance: Number((prev.balance - card.price).toFixed(2)),
+        ...spendWallet(prev, card.price)!,
         activeDailyCard: cardId,
         dailyCardDaysLeft: 7,
         dailyCardClaimedToday: false,
@@ -475,7 +501,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
 
       return {
         ...prev,
-        balance: Number((prev.balance - cost).toFixed(2)),
+        ...spendWallet(prev, cost)!,
         activeDailyCard: stillUnowned[stillUnowned.length - 1].id,
         dailyCardDaysLeft: 7,
         dailyCardClaimedToday: false,
@@ -550,7 +576,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
 
       return {
         ...prev,
-        balance: liveCheck.nextWalletBalance,
+        ...spendWallet(prev, price)!,
         totalRecharged: nextRecharged,
         vipPoints: prev.vipPoints + vip,
         vipLevel: computeVipLevel(nextRecharged),
@@ -606,7 +632,9 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
       if (result.usedTicket && prev.luckySpinTickets <= 0) return prev;
       const cashWin = result.rewardType === 'cash' ? result.amount : 0;
       const netDelta = Number((cashWin - result.cost).toFixed(2));
-      const nextBalance = Math.max(0, Number((prev.balance + netDelta).toFixed(2)));
+      const debited = result.cost > 0 ? spendWallet(prev, result.cost) : prev;
+      if (!debited) return prev;
+      const wallet = creditWallet(debited, cashWin, result.cost > 0 ? cashWin : 0);
       const record = {
         id: `spin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         mode: result.mode,
@@ -617,7 +645,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
       };
       return {
         ...prev,
-        balance: nextBalance,
+        ...wallet,
         luckySpinTickets: result.usedTicket
           ? Math.max(0, prev.luckySpinTickets - 1)
           : prev.luckySpinTickets,
@@ -638,9 +666,10 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
           netDelta !== 0
             ? addTx(
                 prev,
-                netDelta >= 0 ? 'win' : 'bet',
+                result.cost === 0 ? 'bonus' : netDelta >= 0 ? 'win' : 'bet',
                 `Lucky Spin (${result.mode}): ${result.prizeLabel}`,
-                netDelta
+                netDelta,
+                { withdrawableDelta: Number((wallet.withdrawableBalance - prev.withdrawableBalance).toFixed(2)) }
               )
             : prev.transactions,
       };

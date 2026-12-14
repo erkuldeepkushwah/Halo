@@ -11,12 +11,13 @@ import {
 } from 'lucide-react';
 import { ModalType, PlayerState } from '../../types/app';
 import { soundFX } from '../../utils/sound';
+import { normalBalance, validAmount } from '../../wallet';
 
 interface UtilityModalsProps {
   modal: ModalType;
   player: PlayerState;
   onClose: () => void;
-  onWithdraw: (amount: number, upiId: string) => boolean;
+  onWithdraw: (amount: number, upiId: string) => Promise<boolean>;
   onClaimMail: (mailId: string) => void;
   onMarkMailRead: (mailId: string) => void;
   onToggleSound: () => void;
@@ -70,6 +71,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   onOpenModal,
 }) => {
   const [withdrawAmt, setWithdrawAmt] = useState('100');
+  const [withdrawing, setWithdrawing] = useState(false);
   const [upiId, setUpiId] = useState('player44068@upi');
   const [withdrawMsg, setWithdrawMsg] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState(player.playerName);
@@ -95,12 +97,15 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
           <div>
             <div className="text-[11px] text-emerald-200/80 font-semibold">Withdrawable Balance</div>
             <div className="text-[22px] font-black text-[#ffd541] tabular-nums">
-              ₹{player.balance.toFixed(2)}
+              ₹{player.withdrawableBalance.toFixed(2)}
             </div>
+            <div className="text-[11px] text-emerald-100/80">Normal / Bonus: ₹{normalBalance(player).toFixed(2)}</div>
+            <div className="text-[11px] text-emerald-100/80">Total Playable: ₹{player.balance.toFixed(2)}</div>
           </div>
           <Wallet className="w-8 h-8 text-amber-300" />
         </div>
 
+        <p className="text-[11px] text-emerald-100/80 mb-3">Only game winnings can be withdrawn. Demo requests do not process bank payments.</p>
         <div className="space-y-2.5 mb-3">
           <div>
             <label className="block text-[11px] font-bold text-emerald-100 mb-1">
@@ -119,7 +124,9 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             </label>
             <input
               type="number"
-              min="1"
+              min="0.01"
+              step="0.01"
+              max={player.withdrawableBalance}
               value={withdrawAmt}
               onChange={(e) => setWithdrawAmt(e.target.value)}
               className="w-full rounded-lg bg-black/40 border border-emerald-400/35 px-3 py-2 text-sm text-white font-bold tabular-nums focus:outline-none focus:border-amber-300"
@@ -135,24 +142,29 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
 
         <button
           type="button"
-          onClick={() => {
+          disabled={withdrawing || player.withdrawableBalance <= 0}
+          onClick={async () => {
+            if (withdrawing) return;
             const val = Number(withdrawAmt);
-            if (!val || val <= 0) {
-              setWithdrawMsg('Enter a valid amount.');
+            if (!validAmount(val) || val > player.withdrawableBalance) {
+              setWithdrawMsg('Enter an amount within your winning balance. Bonuses cannot be withdrawn.');
               return;
             }
-            const ok = onWithdraw(val, upiId.trim() || 'demo@upi');
-            if (ok) {
-              soundFX.playCoin();
-              setWithdrawMsg(`Demo withdrawal of ₹${val.toFixed(2)} recorded!`);
-            } else {
-              soundFX.playLoss();
-              setWithdrawMsg('Insufficient wallet balance. Try Add Cash or win a game first!');
-            }
+            setWithdrawing(true);
+            try {
+              const ok = await onWithdraw(val, 'demo');
+              if (ok) {
+                soundFX.playCoin();
+                setWithdrawMsg(`Demo withdrawal of ₹${val.toFixed(2)} recorded!`);
+              } else {
+                soundFX.playLoss();
+                setWithdrawMsg('Withdrawal not recorded. Check your winning balance.');
+              }
+            } finally { setWithdrawing(false); }
           }}
-          className="btn-withdraw-3d w-full py-2.5 rounded-xl text-[15px] font-black text-[#0b4403] active:scale-97 transition cursor-pointer"
+          className="btn-withdraw-3d w-full py-2.5 rounded-xl text-[15px] font-black text-[#0b4403] active:scale-97 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          CONFIRM WITHDRAW
+          {withdrawing ? 'SAVING…' : 'CONFIRM WITHDRAW'}
         </button>
       </Shell>
     );
