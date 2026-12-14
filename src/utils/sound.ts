@@ -18,6 +18,56 @@ class SoundManager {
     return this.ctx;
   }
 
+  public playLudo(event: 'roll' | 'step' | 'capture' | 'home' | 'skip' | 'start') {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const tone = (delay: number, from: number, to: number, duration: number, volume = 0.1) => {
+      const start = now + delay;
+      const end = start + duration;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(from, start);
+      osc.frequency.exponentialRampToValueAtTime(to, end);
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(volume, start + 0.002);
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(end);
+    };
+
+    switch (event) {
+      case 'roll':
+        // Slowing impacts follow the 360 ms dice animation.
+        [0, 0.032, 0.071, 0.12, 0.18, 0.25, 0.33].forEach((time, i) => {
+          tone(time, i % 2 ? 1250 : 860, 320, 0.03);
+          tone(time + 0.008, 460, 190, 0.042, 0.07);
+        });
+        break;
+      case 'step':
+        tone(0, 740, 280, 0.089, 0.14);
+        tone(0, 1620, 880, 0.024, 0.055);
+        break;
+      case 'capture':
+        tone(0, 390, 100, 0.15, 0.16);
+        tone(0.045, 1180, 140, 0.36);
+        break;
+      case 'skip':
+        tone(0, 330, 260, 0.12);
+        tone(0.11, 247, 196, 0.16);
+        break;
+      case 'home':
+      case 'start': {
+        const notes = event === 'home' ? [659, 988, 1319, 1568] : [392, 523, 784];
+        notes.forEach((hz, i) => tone(i * 0.085, hz, hz, 0.29));
+        break;
+      }
+    }
+  }
+
   public playClick() {
     const ctx = this.getContext();
     if (!ctx) return;

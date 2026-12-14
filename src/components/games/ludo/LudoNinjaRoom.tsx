@@ -503,7 +503,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       const doHop = () => {
         if (matchGenRef.current !== gen) return;
         hopsDone += 1;
-        soundFX.playChip();
+        soundFX.playLudo('step');
 
         const updated = seatsRef.current.map((s) => {
           if (s.color !== color) return s;
@@ -538,7 +538,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         // 1. Check Home reached (+56 bonus points + Bonus Spin!)
         if (movedToken.step === HOME_STEP) {
           earnedBonusSpin = true;
-          soundFX.playWin();
+          soundFX.playLudo('home');
           finalSeats = finalSeats.map((s) =>
             s.color === color ? { ...s, homesReached: s.homesReached + 1 } : s
           );
@@ -573,7 +573,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
           if (cutCount > 0) {
             earnedBonusSpin = true;
-            soundFX.playWin();
+            soundFX.playLudo('capture');
             finalSeats = finalSeats.map((s) =>
               s.color === color ? { ...s, cutsMade: s.cutsMade + cutCount } : s
             );
@@ -620,7 +620,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     if (!activeSeat || activeSeat.hasLeft) return;
 
     const gen = matchGenRef.current;
-    soundFX.playClick();
+    soundFX.playLudo('roll');
     setPhase('rolling');
     phaseRef.current = 'rolling';
 
@@ -641,6 +641,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
       const legal = activeSeat.tokens.filter((t) => canTokenMove(t, diceVal));
       if (legal.length === 0) {
+        soundFX.playLudo('skip');
         // No legal token can move by diceVal (e.g., needs exact roll to enter Home)
         const updated = seatsRef.current.map((s) =>
           s.color === activeSeat.color && !bonusRoll
@@ -855,7 +856,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         prepareMatchBoard(contest);
       }
       setPendingJoin(null);
-      soundFX.playCoin();
+      soundFX.playLudo('start');
       setView('playing');
       flashBanner('24 Shared Moves Ready · Your Turn!', 1800);
     }
