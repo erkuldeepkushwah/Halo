@@ -4,27 +4,35 @@ import { onValue, ref, update } from 'firebase/database';
 import { auth, db, playerPath, requirePrivateDatabase } from './firebase';
 import { INITIAL_PLAYER_STATE } from './data/lobbyData';
 import { openAccount, playerChanges, readPlayer } from './playerStore';
+import { loadGuest, saveGuest } from './guest';
 import type { PlayerState } from './types/app';
 
 // The parent remounts this hook on UID changes so timers and pending edits stay with their owner.
-export function usePlayer(user: User | null) {
-  const [player, renderPlayer] = useState(INITIAL_PLAYER_STATE);
+export function usePlayer(user: User | null, guest: boolean) {
+  const [player, renderPlayer] = useState(() => guest ? loadGuest() : INITIAL_PLAYER_STATE);
+  const [temporary, setTemporary] = useState(false);
   const latest = useRef(player);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(guest);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const pending = useRef(new Set<Promise<void>>());
 
   useEffect(() => {
+    if (guest) {
+      setTemporary(!saveGuest(latest.current));
+      return;
+    }
     if (!user) return;
     let disposed = false;
     let unsubscribe: (() => void) | undefined;
     const slow = window.setTimeout(() => {
       if (!disposed) setError('Connection is taking longer than expected. Check your network.');
     }, 25000);
-    const fail = () => {
+    const fail = (reason?: unknown) => {
       clearTimeout(slow);
-      if (!disposed) setError('Unable to load your player account. Please retry.');
+      if (!disposed) setError(reason instanceof Error && reason.message.startsWith('Player data protection')
+        ? 'Signed in. Your online wallet and profile are paused until the database is private.'
+        : 'Unable to load your player account. Please retry.');
     };
     async function connect() {
       await requirePrivateDatabase();
@@ -48,9 +56,17 @@ export function usePlayer(user: User | null) {
       clearTimeout(slow);
       unsubscribe?.();
     };
-  }, [user]);
+  }, [user, guest]);
 
   const setPlayer = useCallback((apply: (prev: PlayerState) => PlayerState) => {
+    if (guest) {
+      if (auth.currentUser) return;
+      const next = apply(latest.current);
+      latest.current = next;
+      renderPlayer(next);
+      setTemporary(!saveGuest(next));
+      return;
+    }
     if (!user || !ready || auth.currentUser?.uid !== user.uid) return;
     const previous = latest.current;
     const next = apply(previous);
@@ -66,13 +82,18 @@ export function usePlayer(user: User | null) {
       pending.current.delete(request);
       setSaving(pending.current.size > 0);
     });
-  }, [user, ready]);
+  }, [user, ready, guest]);
 
   const logout = async () => {
     try {
       await Promise.all(pending.current);
-      if (auth.currentUser?.uid === user?.uid) await signOut(auth);
-    } catch { setError('Could not finish signing out. Please retry.'); }
+      if (!user || auth.currentUser?.uid !== user.uid) return false;
+      await signOut(auth);
+      return true;
+    } catch {
+      setError('Could not finish signing out. Please retry.');
+      return false;
+    }
   };
-  return { player, setPlayer, ready, saving, error, logout };
+  return { player, setPlayer, ready, saving, error, logout, temporary };
 }

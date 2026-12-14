@@ -2,9 +2,8 @@ import { initializeApp } from 'firebase/app';
 import {
   initializeAuth, indexedDBLocalPersistence, browserLocalPersistence,
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  signInAnonymously, EmailAuthProvider, linkWithCredential,
 } from 'firebase/auth';
-import { getDatabase, ref, update } from 'firebase/database';
+import { getDatabase } from 'firebase/database';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyB4AuvcCqXYvXSfqVSwNNzJvqfDborf1F0',
@@ -42,7 +41,6 @@ export function playerPath(uid: string) {
 }
 
 export function authError(error: unknown) {
-  if (error instanceof Error && error.message.startsWith('Player data protection')) return error.message;
   if (error instanceof Error && error.message.startsWith('Valid 10-digit')) return error.message;
   const code = (error as { code?: string }).code;
   switch (code) {
@@ -60,7 +58,7 @@ export function authError(error: unknown) {
   }
 }
 
-// Never sign in a player against a publicly readable database.
+// Account authentication is independent of the private wallet.
 let verifiedUntil = 0;
 export async function requirePrivateDatabase() {
   if (Date.now() < verifiedUntil) return;
@@ -74,21 +72,10 @@ export async function requirePrivateDatabase() {
   verifiedUntil = Date.now() + 30000;
 }
 
-export async function guestLogin() {
-  await requirePrivateDatabase();
-  await signInAnonymously(auth);
-}
-
-export async function mobileAuth(phone: string, password: string, mode: 'login' | 'register' | 'bind') {
+export async function mobileAuth(phone: string, password: string, mode: 'login' | 'register') {
   const mobile = normalizeIndianMobile(phone);
   const email = mobileToFirebaseEmail(mobile);
-  await requirePrivateDatabase();
-  if (mode === 'bind') {
-    const guest = auth.currentUser;
-    if (!guest?.isAnonymous) throw new Error('Guest session expired.');
-    await linkWithCredential(guest, EmailAuthProvider.credential(email, password));
-    await update(ref(db, playerPath(guest.uid) + '/profile'), { mobile, emailAlias: email });
-  } else if (mode === 'register') {
+  if (mode === 'register') {
     await createUserWithEmailAndPassword(auth, email, password);
   } else {
     await signInWithEmailAndPassword(auth, email, password);
@@ -97,5 +84,5 @@ export async function mobileAuth(phone: string, password: string, mode: 'login' 
 }
 
 export function accountKey(key: string) {
-  return key + ':' + (auth.currentUser?.uid ?? 'signed-out');
+  return key + ':' + (auth.currentUser?.uid ?? 'local-guest');
 }

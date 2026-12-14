@@ -13,18 +13,12 @@ function rememberedNumber() {
 
 interface AuthModalsProps {
   initialMode: AuthModalMode;
-  bindOnly?: boolean;
   onClose: () => void;
-  onAuthSuccess: (account: {
-    phone: string;
-    isNew?: boolean;
-    isBind?: boolean;
-  }) => void;
+  onAuthSuccess: () => void;
 }
 
 export const AuthModals: React.FC<AuthModalsProps> = ({
   initialMode,
-  bindOnly = false,
   onClose,
   onAuthSuccess,
 }) => {
@@ -54,12 +48,12 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
     setBusy(true);
     setErrorMsg('');
     try {
-      const mobile = await mobileAuth(phone, password, bindOnly ? 'bind' : mode);
+      const mobile = await mobileAuth(phone, password, mode);
       try {
         if (remember) localStorage.setItem(REMEMBER_KEY, mobile.slice(-10));
         else localStorage.removeItem(REMEMBER_KEY);
       } catch { /* Remembering the number is optional. */ }
-      onAuthSuccess({ phone: mobile, isBind: bindOnly, isNew: mode === 'register' });
+      onAuthSuccess();
     } catch (error) {
       setErrorMsg(authError(error));
     } finally {
@@ -67,7 +61,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
     }
   };
 
-  const title = bindOnly ? 'Bind Mobile' : mode === 'login' ? 'Account Login' : 'Register';
+  const title = mode === 'login' ? 'Account Login' : 'Register';
 
   return (
     <div
@@ -108,7 +102,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
           onSubmit={submit}
           className="px-7 pt-7 pb-6 space-y-5"
         >
-          {mode === 'register' && !bindOnly && (
+          {mode === 'register' && (
             <p className="text-center text-sm text-amber-200">₹50 welcome bonus on your first sign-up</p>
           )}
           <div className="flex items-center h-[46px] rounded-[5px] bg-[#242327] border border-[#8e7a5e]/85 px-3 focus-within:border-[#e6bc7c] transition">
@@ -200,7 +194,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
             type="submit" disabled={busy}
             className="w-full h-[46px] rounded-[5px] bg-[#d9ac71] hover:bg-[#e4ba82] active:scale-[0.98] text-[#3a1904] text-[18px] font-bold tracking-wide shadow-[0_3px_10px_rgba(0,0,0,0.35)] transition cursor-pointer"
           >
-            {busy ? 'Please wait…' : bindOnly ? 'Bind Mobile' : mode === 'login' ? 'Login' : 'Register'}
+            {busy ? 'Please wait…' : mode === 'login' ? 'Login' : 'Register'}
           </button>
 
           {/* Bottom Switch Links */}
@@ -217,7 +211,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
             </div>
           )}
 
-          {mode === 'register' && !bindOnly && (
+          {mode === 'register' && (
             <div className="flex items-center justify-center gap-1.5 pt-1 text-[14px]">
               <span className="text-[#e4c38e]">Already a member?</span>
               <button

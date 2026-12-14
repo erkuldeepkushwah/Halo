@@ -1,5 +1,6 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { accountKey, auth, guestLogin } from './firebase';
+import { accountKey, auth } from './firebase';
+import { GUEST_SESSION, guestActive, selectGuest } from './guest';
 import { usePlayer } from './usePlayer';
 import React, { useEffect, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
@@ -107,6 +108,11 @@ function extractGameName(label: string): string {
 
 export default function App() {
   const [user, setUser] = useState<User | null>();
+  const [guest, setGuest] = useState(guestActive);
+  const changeGuest = (active: boolean) => {
+    selectGuest(active);
+    setGuest(active);
+  };
   useEffect(() => {
     try {
       // Legacy login stored plaintext passwords. Never upload those credentials.
@@ -114,14 +120,35 @@ export default function App() {
       localStorage.removeItem('royal_ludo_remember_v1');
       localStorage.removeItem('royal_ludo_session_v1');
     } catch { /* Browser storage may be disabled. */ }
-    return onAuthStateChanged(auth, setUser);
+    const syncGuest = (event: StorageEvent) => {
+      if (event.key === GUEST_SESSION || event.key === null) setGuest(guestActive());
+    };
+    window.addEventListener('storage', syncGuest);
+    const unsubscribe = onAuthStateChanged(auth, current => {
+      if (current?.isAnonymous) {
+        void auth.signOut();
+        return;
+      }
+      if (current) changeGuest(false);
+      setUser(current);
+    });
+    return () => {
+      window.removeEventListener('storage', syncGuest);
+      unsubscribe();
+    };
   }, []);
   if (user === undefined) return <div className="lobby-felt-bg h-[100dvh] grid place-items-center text-white">Restoring session…</div>;
-  return <Lobby key={user?.uid ?? 'signed-out'} user={user} />;
+  const local = !user && guest;
+  return <Lobby key={user?.uid ?? (local ? 'guest' : 'signed-out')}
+    user={user} guest={local} changeGuest={changeGuest} />;
 }
 
-function Lobby({ user }: { user: User | null }) {
-  const { player, setPlayer, ready, saving, error, logout } = usePlayer(user);
+function Lobby({ user, guest, changeGuest }: {
+  user: User | null;
+  guest: boolean;
+  changeGuest: (active: boolean) => void;
+}) {
+  const { player, setPlayer, ready, saving, error, logout, temporary } = usePlayer(user, guest);
   const EVENT_STORAGE_KEY = accountKey('royal_ludo_events_v1');
   const [authSupportOpen, setAuthSupportOpen] = useState(false);
 
@@ -148,7 +175,7 @@ function Lobby({ user }: { user: User | null }) {
 
   const [eventState, setEventState] = useState<EventProgressState>(() => {
     try {
-      const saved = localStorage.getItem(EVENT_STORAGE_KEY);
+      const saved = (guest || user) && localStorage.getItem(EVENT_STORAGE_KEY);
       if (saved) return JSON.parse(saved) as EventProgressState;
     } catch {
       // ignore storage errors
@@ -167,6 +194,7 @@ function Lobby({ user }: { user: User | null }) {
   }, [player.soundEnabled]);
 
   useEffect(() => {
+    if (!user && !guest) return;
     try {
       localStorage.setItem(EVENT_STORAGE_KEY, JSON.stringify(eventState));
     } catch {
@@ -714,16 +742,19 @@ function Lobby({ user }: { user: User | null }) {
       <main className="h-[100dvh] lobby-felt-bg flex flex-col items-center justify-center text-white px-6 text-center gap-4">
         <p role="status">{error || 'Loading your profile and balance…'}</p>
         {error && <button className="btn-gold-pill-3d px-6 py-2 text-amber-950" onClick={() => location.reload()}>Retry</button>}
-        <button onClick={logout}>Logout</button>
+        {error && <button onClick={async () => {
+          if (await logout()) changeGuest(true);
+        }}>Logout &amp; play as Guest</button>}
+        <button onClick={() => void logout()}>Logout</button>
       </main>
     );
   }
 
-  if (!user) {
+  if (!user && !guest) {
     return (
       <>
         <AuthLandingPage
-          onGuestLogin={guestLogin}
+          onGuestLogin={() => changeGuest(true)}
           onOpenSupport={() => setAuthSupportOpen(true)}
         />
         {authSupportOpen && (
@@ -805,6 +836,7 @@ function Lobby({ user }: { user: User | null }) {
         {/* Persistent Bottom Nav Bar with Protruding Refer & Earn */}
         <BottomNav unreadMailCount={unreadMailCount} onOpenModal={setActiveModal} />
 
+        {temporary && <span role="alert" className="fixed top-2 left-1/2 -translate-x-1/2 z-[130] rounded-lg bg-black/90 text-white p-2 text-xs">Guest progress can’t be saved on this device.</span>}
         {saving && <span role="status" className="fixed top-2 left-1/2 -translate-x-1/2 z-[130] rounded-full bg-black/80 text-white px-3 py-1 text-xs">Saving…</span>}
         {/* Floating Feedback Toast */}
         <PresenceOverlay
@@ -1161,8 +1193,7 @@ function Lobby({ user }: { user: User | null }) {
                 onChangeAvatar={(avatar) => {
                   setPlayer((prev) => ({ ...prev, avatarUrl: avatar }));
                 }}
-                onBindMobileSuccess={() => flashToast('Mobile linked to this account')}
-                onLogout={logout}
+                onLogout={() => guest ? changeGuest(false) : void logout()}
                 onToast={flashToast}
               />
             )}

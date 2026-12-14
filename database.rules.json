@@ -2,8 +2,8 @@
   "rules": {
     "haloPlayers": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid && newData.exists()",
+        ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && newData.exists()",
         ".validate": "newData.hasChildren(['playerState','profile','welcomeBonusClaimed']) && newData.child('welcomeBonusClaimed').val() === true",
         "profile": {
           ".validate": "newData.hasChildren(['playerName','avatarUrl','createdAt'])",

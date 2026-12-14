@@ -1,11 +1,10 @@
-import { authError } from '../../firebase';
 import React, { useState } from 'react';
 import { Headphones, Smartphone, User, Wrench } from 'lucide-react';
 import { soundFX } from '../../utils/sound';
 import { AuthModalMode, AuthModals } from './AuthModals';
 
 interface AuthLandingPageProps {
-  onGuestLogin: () => Promise<void>;
+  onGuestLogin: () => void;
   onOpenSupport: () => void;
 }
 
@@ -265,7 +264,6 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
   onGuestLogin,
   onOpenSupport,
 }) => {
-  const [busy, setBusy] = useState(false);
   const [authModal, setAuthModal] = useState<AuthModalMode | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -339,14 +337,14 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
           <LudoCrestArtwork />
         </div>
 
-        {/* Lower Action Buttons: Bind Mobile & Guest */}
+        {/* Lower Action Buttons: Mobile login and Guest */}
         <div className="relative z-10 flex flex-col items-center gap-4 px-8 mb-14">
-          {/* Yellow Glossy Bind Mobile Button */}
+          {/* Mobile login */}
           <button
             type="button"
             onClick={() => {
               soundFX.playClick();
-              if (!busy) setAuthModal('login');
+              setAuthModal('login');
             }}
             className="relative w-full max-w-[244px] h-[68px] rounded-[13px] border-[2.5px] border-white/95 shadow-[0_7px_16px_rgba(0,0,0,0.35),inset_0_2px_0_rgba(255,255,255,0.6)] overflow-hidden flex items-center pl-5 pr-4 gap-4 active:scale-[0.97] hover:brightness-105 transition cursor-pointer"
             style={{
@@ -367,16 +365,10 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
             </span>
           </button>
 
-          {/* Purple Glossy Guest Button */}
+          {/* Device-only guest play */}
           <button
             type="button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try { await onGuestLogin(); }
-              catch (error) { flashToast(authError(error)); }
-              finally { setBusy(false); }
-            }}
+            onClick={onGuestLogin}
             className="relative w-full max-w-[244px] h-[68px] rounded-[13px] border-[2.5px] border-white/95 shadow-[0_7px_16px_rgba(0,0,0,0.35),inset_0_2px_0_rgba(255,255,255,0.5)] overflow-hidden flex items-center pl-5 pr-4 gap-4 active:scale-[0.97] hover:brightness-105 transition cursor-pointer"
             style={{
               background:
@@ -392,7 +384,7 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
               className="relative z-10 text-left text-[24px] font-extrabold text-white leading-none tracking-tight"
               style={{ textShadow: '0 2px 3px rgba(48,32,125,0.55)' }}
             >
-              {busy ? 'Please wait…' : 'Guest'}
+              Guest
             </span>
           </button>
         </div>

@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { PlayerState } from '../../types/app';
 import { soundFX } from '../../utils/sound';
-import { AuthModals } from '../auth/AuthModals';
 
 interface MyProfilePageProps {
   player: PlayerState;
@@ -28,7 +27,6 @@ interface MyProfilePageProps {
   onUpdateName: (name: string) => void;
   onChangeLanguage: (lang: string) => void;
   onChangeAvatar: (avatar: string) => void;
-  onBindMobileSuccess: (phone: string) => void;
   onLogout: () => void;
   onToast: (msg: string) => void;
 }
@@ -61,13 +59,11 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
   onUpdateName,
   onChangeLanguage,
   onChangeAvatar,
-  onBindMobileSuccess,
   onLogout,
   onToast,
 }) => {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(player.playerName);
-  const [showBindModal, setShowBindModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -193,33 +189,9 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
             )}
           </div>
 
-          {/* Green Bind Mobile Pill Button */}
-          <div className="mt-1.5">
-            {boundPhone ? (
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.playClick();
-                  setShowBindModal(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-b from-[#33cf47] to-[#119a21] border border-[#198c24] text-white text-[13px] font-bold shadow-sm active:scale-95 transition cursor-pointer"
-              >
-                <Smartphone className="w-3.5 h-3.5 stroke-[2.4]" />
-                <span className="tabular-nums">{boundPhone}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.playClick();
-                  setShowBindModal(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-b from-[#35d34b] to-[#129b22] border border-[#1a8a24] text-white text-[13.5px] font-bold shadow-[0_2px_6px_rgba(18,155,34,0.35)] active:scale-95 transition cursor-pointer"
-              >
-                <Smartphone className="w-4 h-4 stroke-[2.3]" />
-                <span>Bind Mobile</span>
-              </button>
-            )}
+          <div className="mt-1.5 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-green-700 text-white text-[13px] font-bold">
+            <Smartphone className="w-4 h-4" />
+            <span>{boundPhone || 'Guest · Saved on this device'}</span>
           </div>
 
           {/* Brushed Dark Metallic VIP Card matching Screenshot 5 */}
@@ -376,19 +348,6 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
           </div>
         </div>
 
-        {/* Sub-Modal: Bind Mobile (Register without OTP) */}
-        {showBindModal && (
-          <AuthModals
-            initialMode="register"
-            bindOnly
-            onClose={() => setShowBindModal(false)}
-            onAuthSuccess={(acc) => {
-              setShowBindModal(false);
-              onBindMobileSuccess(acc.phone);
-            }}
-          />
-        )}
-
         {/* Sub-Modal: Language Picker */}
         {showLanguageModal && (
           <div
@@ -456,8 +415,7 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
               </div>
               <div className="p-4 space-y-2.5 text-[13px] leading-relaxed text-slate-700">
                 <p>
-                  <strong>1. Account Security:</strong> Bind your mobile number and password to
-                  protect your profile, coins, and VIP progress.
+                  <strong>1. Account Security:</strong> Keep your password private. Guest progress stays on this device and is separate from your mobile account.
                 </p>
                 <p>
                   <strong>2. Fair Play:</strong> All Ludo, Multiplayer, Slots, and Card rooms follow
@@ -559,7 +517,7 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
               </div>
               <div className="p-5 text-center space-y-5">
                 <p className="text-[14px] text-slate-200">
-                  {boundPhone ? 'Are you sure you want to log out?' : 'Bind your mobile first to keep access to this guest profile and balance. Log out anyway?'}
+                  {boundPhone ? 'Are you sure you want to log out?' : 'Leave Guest mode? Your guest profile and balance will stay on this device.'}
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <button
