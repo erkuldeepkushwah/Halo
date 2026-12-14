@@ -1,27 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Copy,
   Headphones,
   RefreshCw,
-  X,
 } from 'lucide-react';
 import { ModalType, PlayerState } from '../../types/app';
 import { soundFX } from '../../utils/sound';
 
 export type AddCashMode = 'add_cash' | 'chip_dealer';
-
-export interface AddCashPayload {
-  mode: AddCashMode;
-  amount: number;
-  cashBonus: number;
-  extraBonus: number;
-  totalGet: number;
-  utr?: string;
-}
 
 interface AddCashOption {
   amount: number;
@@ -52,13 +40,11 @@ const CHIP_DEALER_OPTIONS: AddCashOption[] = [
 ];
 
 const QR_COUNTDOWN_SECONDS = 5 * 60;
-const UPI_ID = 'z-walk@ptyes';
 
 interface AddCashModalProps {
   player: PlayerState;
   onClose: () => void;
   onOpenModal: (modal: ModalType) => void;
-  onAddCash: (payload: AddCashPayload) => Promise<boolean>;
 }
 
 function formatCountdown(seconds: number): string {
@@ -72,16 +58,14 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
   player,
   onClose,
   onOpenModal,
-  onAddCash,
 }) => {
   const [tab, setTab] = useState<AddCashMode>('add_cash');
   const [selectedAddCashAmount, setSelectedAddCashAmount] = useState<number>(1000);
   const [selectedChipDealerAmount, setSelectedChipDealerAmount] = useState<number>(100);
   const [showQrStep, setShowQrStep] = useState(false);
   const [countdown, setCountdown] = useState<number>(QR_COUNTDOWN_SECONDS);
-  const [utrInput, setUtrInput] = useState('');
-  const [copiedUpi, setCopiedUpi] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [expiresAt, setExpiresAt] = useState<number>(0);
+  const [submitted, setSubmitted] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
 
@@ -93,15 +77,14 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
   const totalGet =
     selectedOption.amount + selectedOption.cashBonus + selectedOption.extraBonus;
 
+  // Absolute deadline keeps the timer accurate when the mobile browser is backgrounded.
   useEffect(() => {
-    if (!showQrStep) return;
-    setCountdown(QR_COUNTDOWN_SECONDS);
-    setStatusMsg(null);
-    const interval = window.setInterval(() => {
-      setCountdown((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
+    if (!showQrStep || !expiresAt || submitted) return;
+    const tick = () => setCountdown(Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)));
+    tick();
+    const interval = window.setInterval(tick, 250);
     return () => window.clearInterval(interval);
-  }, [showQrStep]);
+  }, [showQrStep, expiresAt, submitted]);
 
   const handleSelectOption = (amount: number) => {
     soundFX.playClick();
@@ -112,46 +95,24 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
     }
   };
 
+  const resetSession = () => {
+    setStatusMsg(null);
+    setSubmitted(false);
+    setCountdown(QR_COUNTDOWN_SECONDS);
+    setExpiresAt(Date.now() + QR_COUNTDOWN_SECONDS * 1000);
+  };
+
   const handleOpenQr = () => {
     soundFX.playClick();
-    setUtrInput('');
-    setStatusMsg(null);
-    setCountdown(QR_COUNTDOWN_SECONDS);
+    resetSession();
     setShowQrStep(true);
   };
 
-  const handleCopyUpi = () => {
+  const handleSubmit = () => {
+    if (submitted || countdown <= 0 || Date.now() >= expiresAt) return;
     soundFX.playClick();
-    try {
-      void navigator.clipboard?.writeText(UPI_ID);
-    } catch {
-      // ignore clipboard errors in restricted iframes
-    }
-    setCopiedUpi(true);
-    window.setTimeout(() => setCopiedUpi(false), 1800);
-  };
-
-  const handleConfirmPayment = async () => {
-    if (submitting || countdown <= 0) return;
-    setSubmitting(true);
-    setStatusMsg(null);
-    try {
-      const ok = await onAddCash({
-        mode: tab,
-        amount: selectedOption.amount,
-        cashBonus: selectedOption.cashBonus,
-        extraBonus: selectedOption.extraBonus,
-        totalGet,
-        utr: utrInput.trim() || undefined,
-      });
-      if (ok) {
-        onClose();
-      } else {
-        setStatusMsg('Could not add balance right now. Please try again.');
-      }
-    } finally {
-      setSubmitting(false);
-    }
+    setSubmitted(true);
+    setStatusMsg('Test submitted. No payment was taken and your balance is unchanged.');
   };
 
   return (
@@ -234,6 +195,7 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
           /* ================= ACCOUNT / AMOUNT SELECTION VIEW ================= */
           <div className="flex-1 flex flex-col overflow-y-auto">
             {/* Red Pill Banner: Total Withdraw */}
+            <div role="status" className="mx-2.5 mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-center text-xs font-bold text-amber-900">Demo only · Payments disabled. No balance will be added.</div>
             <div className="px-2.5 pt-2 pb-2 shrink-0">
               <div className="w-full rounded-full bg-[#b62018] px-2 py-1.5 flex items-center gap-2.5 shadow-xs">
                 <div className="w-8 h-8 rounded-full bg-[#6d0d08] flex items-center justify-center shrink-0">
@@ -301,10 +263,10 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
 
               {/* Warm Peach / Gold Breakdown Strip */}
               <div className="rounded-[5px] bg-[#fbe0a6] px-2 py-2.5 flex items-center">
-                {/* Left Total Get */}
+                {/* Left Preview Total */}
                 <div className="w-[31%] text-center border-r border-[#deb058] pr-1.5 shrink-0">
                   <div className="text-[13px] font-normal text-[#5e503c] leading-tight">
-                    Total Get
+                    Preview Total
                   </div>
                   <div className="mt-1 text-[18px] font-semibold text-[#42382b] tabular-nums leading-tight">
                     ₹ {totalGet.toLocaleString('en-IN')}
@@ -316,7 +278,7 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
                   <div className="flex-1 flex items-center justify-around pl-1.5 text-center">
                     <div>
                       <div className="text-[12.5px] font-normal text-[#5e503c] leading-tight whitespace-nowrap">
-                        Cash Amount
+                        Test Amount
                       </div>
                       <div className="mt-1 text-[17px] font-semibold text-[#42382b] tabular-nums leading-tight">
                         ₹ {selectedOption.amount.toLocaleString('en-IN')}
@@ -412,7 +374,7 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
               {tab === 'chip_dealer' && (
                 <>
                   <p className="text-center text-[15px] font-extrabold text-[#1a1a1a] leading-snug mb-6 px-2">
-                    Tip:&quot;Chip Dealer&quot; will not upgrade the VIP
+                    Tip:&quot;Chip Dealer&quot; preview will not upgrade the VIP
                     <br />
                     and Scratch Card level!
                   </p>
@@ -446,9 +408,9 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
                   </button>
                   {showHowTo && (
                     <div className="mb-2.5 rounded-[6px] bg-white border border-[#e3d9d6] p-3 text-[12.5px] text-[#4c4543] leading-relaxed shadow-xs">
-                      1. Choose your amount and tap <strong>Add Cash</strong>.<br />
-                      2. Scan the <strong>Halo Ludo Fund</strong> UPI QR code within 5 minutes.<br />
-                      3. Tap <strong>Confirm Payment</strong> to credit your wallet balance.
+                      1. Choose a test amount and tap <strong>Add Cash</strong>.<br />
+                      2. Preview the non-payment QR and timer.<br />
+                      3. Tap <strong>Submit</strong>. No funds are accepted or credited.
                     </div>
                   )}
                 </>
@@ -464,22 +426,22 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
             </div>
           </div>
         ) : (
-          /* ================= HALO LUDO FUND QR PAYMENT VIEW ================= */
+          /* ================= QR PREVIEW ================= */
           <div className="flex-1 flex flex-col overflow-y-auto px-3 py-3">
             {/* Order Summary Strip */}
             <div className="rounded-[8px] bg-[#fbe0a6] border border-[#ebd08f] px-3 py-2 flex items-center justify-between mb-3 shrink-0">
               <div>
                 <div className="text-[11.5px] font-semibold text-[#6b5532]">
-                  {tab === 'add_cash' ? 'Add Cash Payment' : 'Chip Dealer Payment'}
+                  {tab === 'add_cash' ? 'Add Cash Preview' : 'Chip Dealer Preview'}
                 </div>
                 <div className="text-[17px] font-extrabold text-[#2e2418] tabular-nums">
-                  Pay ₹{selectedOption.amount.toLocaleString('en-IN')}
+                  Test ₹{selectedOption.amount.toLocaleString('en-IN')}
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[11.5px] font-semibold text-[#6b5532]">Total Get</div>
+                <div className="text-[11.5px] font-semibold text-[#6b5532]">Preview Total</div>
                 <div className="text-[17px] font-extrabold text-[#1c8f22] tabular-nums">
-                  +₹{totalGet.toLocaleString('en-IN')}
+                  ₹{totalGet.toLocaleString('en-IN')}
                 </div>
               </div>
             </div>
@@ -489,37 +451,37 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
               {/* Heading ABOVE QR */}
               <div className="text-center mb-2.5">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-[#b62018] px-4 py-1 text-[15px] font-extrabold tracking-wide text-[#ffdc26] shadow-xs">
-                  Halo Ludo Fund
+                  Halo Add Balance
                 </div>
                 <p className="mt-1 text-[12px] font-medium text-[#6e6460]">
-                  Scan QR with any UPI App (PhonePe, GPay, Paytm, BHIM)
+                  Demo QR — cannot receive payments. Do not send money.
                 </p>
               </div>
 
-              {/* QR Image from /public/assets/sprites/teenpatti/qr.png */}
-              <div className="relative w-[260px] h-[236px] rounded-[10px] border-2 border-[#f0e4c8] bg-white overflow-hidden shadow-inner flex items-center justify-center">
+              {/* Non-payment sample QR: full image, no cropping */}
+              <div className="relative w-full max-w-[280px] rounded-[10px] border-2 border-[#f0e4c8] bg-white overflow-hidden shadow-inner flex items-center justify-center">
                 <img
-                  src="/assets/sprites/teenpatti/qr.png"
-                  alt="Halo Ludo Fund UPI QR Code"
-                  className={`w-[260px] h-[236px] object-cover object-[50%_52%] block transition-opacity ${
+                  src="/assets/sprites/teenpatti/demo-qr.png"
+                  alt="Halo demo QR preview — no payment"
+                  className={`w-full h-auto object-contain block transition-opacity ${
                     countdown <= 0 ? 'opacity-25 grayscale' : 'opacity-100'
                   }`}
                 />
                 {countdown <= 0 && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 p-4 text-center">
                     <div className="text-[15px] font-extrabold text-[#b62018] mb-2">
-                      QR Code Expired
+                      Preview Session Expired
                     </div>
                     <button
                       type="button"
                       onClick={() => {
                         soundFX.playClick();
-                        setCountdown(QR_COUNTDOWN_SECONDS);
+                        resetSession();
                       }}
                       className="inline-flex items-center gap-1.5 rounded-md bg-[#3ec43f] px-4 py-2 text-xs font-bold text-white shadow active:scale-95 transition cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      Refresh QR (05:00)
+                      Restart Preview (05:00)
                     </button>
                   </div>
                 )}
@@ -537,7 +499,7 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
               >
                 <span className="flex items-center gap-1.5 text-[12.5px] font-bold">
                   <Clock className="w-4 h-4 shrink-0" />
-                  <span>{countdown > 0 ? 'Time Remaining' : 'Session Expired'}</span>
+                  <span>{submitted ? 'Submitted' : countdown > 0 ? 'Time Remaining' : 'Session Expired'}</span>
                 </span>
                 <span className="text-[19px] font-black tabular-nums tracking-wider">
                   {formatCountdown(countdown)}
@@ -554,65 +516,23 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
                 />
               </div>
 
-              {/* Copy UPI ID Helper */}
-              <button
-                type="button"
-                onClick={handleCopyUpi}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#e3d9d6] bg-[#faf7f6] px-3 py-1 text-[12px] font-bold text-[#4a4240] active:scale-95 transition cursor-pointer"
-              >
-                {copiedUpi ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[#36be3a]" />
-                    <span className="text-[#238f27]">Copied {UPI_ID}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-[#8a7d78]" />
-                    <span>UPI ID: {UPI_ID}</span>
-                  </>
-                )}
-              </button>
             </div>
 
-            {/* Optional UTR & Confirm Payment CTA */}
+            {/* Submit preview without any wallet or payment mutation */}
             <div className="mt-3 space-y-2.5">
-              <div className="rounded-[8px] bg-white border border-[#e3d9d6] px-3 py-2 flex items-center gap-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={16}
-                  placeholder="Enter 12-digit UTR / Ref No. (optional)"
-                  value={utrInput}
-                  onChange={(e) => setUtrInput(e.target.value)}
-                  className="flex-1 bg-transparent text-[13.5px] font-medium text-[#2d2624] placeholder:text-[#9c928e] focus:outline-none"
-                />
-                {utrInput && (
-                  <button
-                    type="button"
-                    onClick={() => setUtrInput('')}
-                    aria-label="Clear UTR"
-                    className="text-[#9c928e] hover:text-[#554c49] cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-
               {statusMsg && (
-                <div className="rounded-md bg-red-50 border border-red-200 px-3 py-2 text-xs font-semibold text-[#b62018] text-center">
+                <div className="rounded-md bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800 text-center">
                   {statusMsg}
                 </div>
               )}
 
               <button
                 type="button"
-                disabled={submitting || countdown <= 0}
-                onClick={handleConfirmPayment}
+                disabled={submitted || countdown <= 0}
+                onClick={handleSubmit}
                 className="w-full h-[50px] rounded-[6px] bg-[#3ec43f] hover:bg-[#35b436] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[17px] font-bold tracking-wide active:scale-[0.99] transition cursor-pointer shadow-xs"
               >
-                {submitting
-                  ? 'Adding Balance…'
-                  : `I Have Paid · Add ₹${totalGet.toLocaleString('en-IN')}`}
+                {submitted ? 'Submitted' : 'Submit'}
               </button>
 
               <button
@@ -632,3 +552,4 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
     </div>
   );
 };
+

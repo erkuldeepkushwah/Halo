@@ -25,7 +25,7 @@ import { TeenPattiRoom } from './components/games/teenPatti/TeenPattiRoom';
 import { ZooRouletteRoom } from './components/games/zooRoulette/ZooRouletteRoom';
 import { AuthLandingPage } from './components/auth/AuthLandingPage';
 import { AuthProgress, type AuthModalMode } from './components/auth/AuthModals';
-import { AddCashModal, type AddCashPayload } from './components/modals/AddCashModal';
+import { AddCashModal } from './components/modals/AddCashModal';
 import { BonusPotModal } from './components/modals/BonusPotModal';
 import { DailyBonusCardModal } from './components/modals/DailyBonusCardModal';
 import { EventRankingModal, FreeCashModal, GiftCodeModal } from './components/modals/EventModals';
@@ -372,40 +372,6 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
       };
     });
     if (ok) flashToast(`Demo withdrawal ₹${amount.toFixed(2)} recorded.`);
-    return ok;
-  };
-
-  const handleAddCash = async (payload: AddCashPayload): Promise<boolean> => {
-    if (!validAmount(payload.amount) || !validAmount(payload.totalGet)) return false;
-    const ok = await setPlayer((prev) => {
-      const wallet = creditWallet(prev, payload.totalGet, 0);
-      const isOfficial = payload.mode === 'add_cash';
-      const nextRecharged = isOfficial
-        ? Number((prev.totalRecharged + payload.amount).toFixed(2))
-        : prev.totalRecharged;
-      const nextVipLevel = isOfficial ? computeVipLevel(nextRecharged) : prev.vipLevel;
-      const nextScratchReload = isOfficial
-        ? Number(((prev.scratchReloadProgress || 0) + payload.amount).toFixed(2))
-        : prev.scratchReloadProgress || 0;
-      const extraTotal = payload.cashBonus + payload.extraBonus;
-      const label = isOfficial ? 'Add Cash' : 'Chip Dealer';
-      const title =
-        extraTotal > 0
-          ? `${label} ₹${payload.amount.toLocaleString('en-IN')} (+₹${extraTotal.toLocaleString('en-IN')})`
-          : `${label} ₹${payload.amount.toLocaleString('en-IN')}`;
-      return {
-        ...prev,
-        ...wallet,
-        totalRecharged: nextRecharged,
-        vipLevel: nextVipLevel,
-        scratchReloadProgress: nextScratchReload,
-        transactions: addTx(prev, 'recharge', title, payload.totalGet),
-      };
-    });
-    if (ok) {
-      soundFX.playCoin();
-      flashToast(`₹${payload.totalGet.toLocaleString('en-IN')} added to your balance!`);
-    }
     return ok;
   };
 
@@ -1159,7 +1125,6 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 player={player}
                 onClose={() => setActiveModal(null)}
                 onOpenModal={setActiveModal}
-                onAddCash={handleAddCash}
               />
             )}
 
@@ -1366,3 +1331,4 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
     </div>
   );
 }
+
