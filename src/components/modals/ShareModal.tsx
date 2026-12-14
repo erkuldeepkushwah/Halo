@@ -1,28 +1,24 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
+import { APK_URL, copyShareText, referralShareText, shareOnPlatform } from '../../referrals';
 import { soundFX } from '../../utils/sound';
 
 interface ShareModalProps {
-  earnLink?: string;
+  referralCode?: string | null;
   onClose: () => void;
-  onShared?: (channel: 'copy' | 'telegram' | 'whatsapp') => void;
 }
 
 export const ShareModal: React.FC<ShareModalProps> = ({
-  earnLink = 'https://rumy.top/oRiExy',
+  referralCode,
   onClose,
-  onShared,
 }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const triggerShare = (channel: 'copy' | 'telegram' | 'whatsapp', label: string) => {
-    soundFX.playCoin();
-    navigator.clipboard?.writeText(earnLink).catch(() => {});
-    onShared?.(channel);
-    setFeedback(label);
-    window.setTimeout(() => {
-      setFeedback((curr) => (curr === label ? null : curr));
-    }, 1800);
+  const triggerShare = async (channel: 'copy' | 'telegram' | 'whatsapp') => {
+    soundFX.playClick();
+    if (channel !== 'copy') { shareOnPlatform(channel, referralCode); return; }
+    try { await copyShareText(referralShareText(referralCode)); setFeedback('Download link and referral code copied!'); }
+    catch { setFeedback('Unable to copy. Select the link manually.'); }
   };
 
   return (
@@ -59,7 +55,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             {/* Orange Copy Link Tile */}
             <button
               type="button"
-              onClick={() => triggerShare('copy', 'Earn Link copied!')}
+              onClick={() => triggerShare('copy')}
               className="w-[74px] h-[74px] rounded-[10px] bg-gradient-to-b from-[#ffb43b] to-[#ff981a] shadow-[0_4px_10px_rgba(0,0,0,0.35)] flex flex-col items-center justify-center text-white font-extrabold text-[15px] leading-[1.15] active:scale-92 transition cursor-pointer"
             >
               <span>Copy</span>
@@ -69,7 +65,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             {/* Sky-Blue Telegram Tile */}
             <button
               type="button"
-              onClick={() => triggerShare('telegram', 'Shared on Telegram!')}
+              onClick={() => triggerShare('telegram')}
               className="w-[74px] h-[74px] rounded-[10px] bg-gradient-to-b from-[#2fd0ff] to-[#1ab5ee] shadow-[0_4px_10px_rgba(0,0,0,0.35)] flex flex-col items-center justify-center gap-1 text-white active:scale-92 transition cursor-pointer pt-1"
             >
               <span className="w-10 h-10 rounded-full border-2 border-white flex items-center justify-center">
@@ -83,7 +79,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             {/* Bright-Green Whatsapp Tile */}
             <button
               type="button"
-              onClick={() => triggerShare('whatsapp', 'Shared on Whatsapp!')}
+              onClick={() => triggerShare('whatsapp')}
               className="w-[74px] h-[74px] rounded-[10px] bg-gradient-to-b from-[#39e254] to-[#23c43b] shadow-[0_4px_10px_rgba(0,0,0,0.35)] flex flex-col items-center justify-center gap-1 text-white active:scale-92 transition cursor-pointer pt-1"
             >
               <svg viewBox="0 0 32 32" className="w-10 h-10" fill="none">
@@ -110,7 +106,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
           {/* Bottom Earn Link */}
           <div className="mt-10 text-left text-[13.5px] font-normal text-white/95 break-all">
-            Earn Link:{earnLink}
+            {referralCode && <div className="mb-2 font-bold text-amber-300">Referral Code: {referralCode}</div>}
+            <a href={APK_URL} download="Halo Ludo.apk" className="text-amber-200 underline">Download Halo APK</a>
+            <p className="mt-1 select-all">{APK_URL}</p>
           </div>
         </div>
       </div>

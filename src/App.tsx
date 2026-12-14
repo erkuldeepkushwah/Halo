@@ -2,6 +2,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { accountKey, auth } from './firebase';
 import { GUEST_SESSION, guestActive, selectGuest } from './guest';
 import { usePlayer } from './usePlayer';
+import { useReferrals } from './useReferrals';
 import React, { useEffect, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { CategorySwitcher } from './components/CategorySwitcher';
@@ -155,6 +156,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
   changeGuest: (active: boolean) => void;
 }) {
   const { player, setPlayer, ready, saving, error, logout, temporary } = usePlayer(user, guest);
+  const referral = useReferrals(user, ready);
   useEffect(() => {
     if (user && ready && pendingMode) onAuthPending(null);
   }, [user, ready, pendingMode, onAuthPending]);
@@ -513,27 +515,6 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
     flashToast(`Claimed ₹${card.dailyBonus} from ${card.name}!`);
   };
 
-  const handleShareInvite = () => {
-    setPlayer((prev) => {
-      const nextShares = prev.freeGiftShares + 1;
-      const reward = nextShares === 1 ? 50 : nextShares === 2 ? 100 : 150;
-      const capped = prev.freeGiftShares >= 3;
-      return {
-        ...prev,
-        freeGiftShares: Math.min(3, nextShares),
-        balance: capped ? prev.balance : Number((prev.balance + reward).toFixed(2)),
-        transactions: capped
-          ? prev.transactions
-          : addTx(prev, 'bonus', `Invite Friend #${nextShares} Reward`, reward),
-      };
-    });
-    flashToast(
-      player.freeGiftShares >= 3
-        ? 'All 3 invite milestones claimed!'
-        : 'Invite shared! Reward credited to wallet!'
-    );
-  };
-
   const handleBuyGiftPack = (
     packId: string,
     price: number,
@@ -782,7 +763,6 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
             }
             onUpdateName={(name) => setPlayer((prev) => ({ ...prev, playerName: name }))}
             onOpenModal={() => {}}
-            onReferBonus={() => {}}
           />
         )}
       </>
@@ -1083,7 +1063,8 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
               <FreeGiftPackModal
                 player={player}
                 onClose={() => setActiveModal(null)}
-                onShareInvite={handleShareInvite}
+                referralCode={referral.code}
+                referralsCount={Object.keys(referral.claims).length}
                 onBuyPack={handleBuyGiftPack}
               />
             )}
@@ -1101,14 +1082,11 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 player={player}
                 onClose={() => setActiveModal(null)}
                 onOpenModal={setActiveModal}
-                onConvertToWallet={(amount) => {
-                  setPlayer((prev) => ({
-                    ...prev,
-                    balance: Number((prev.balance + amount).toFixed(2)),
-                    transactions: addTx(prev, 'bonus', 'Refer & Earn Convert to Wallet', amount),
-                  }));
-                  flashToast(`Converted ₹${amount} from Refer & Earn to wallet!`);
-                }}
+                code={referral.code}
+                claims={referral.claims}
+                error={referral.error}
+                guest={guest}
+                onRetry={referral.retry}
               />
             )}
 
@@ -1257,14 +1235,6 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                   setPlayer((prev) => ({ ...prev, playerName: name }));
                 }}
                 onOpenModal={setActiveModal}
-                onReferBonus={() => {
-                  setPlayer((prev) => ({
-                    ...prev,
-                    balance: Number((prev.balance + 25).toFixed(2)),
-                    transactions: addTx(prev, 'bonus', 'Refer & Earn Share Bonus', 25),
-                  }));
-                  flashToast('Referral shared! +₹25.00 bonus credited!');
-                }}
               />
             )}
           </>

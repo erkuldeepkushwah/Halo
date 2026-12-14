@@ -3,6 +3,7 @@ import { get, increment, ref, runTransaction, serverTimestamp, update } from 'fi
 import { INITIAL_PLAYER_STATE } from './data/lobbyData';
 import type { PlayerState, TransactionRecord } from './types/app';
 import { auth, db, playerPath } from './firebase';
+import { clearSignupIntent, grantSignupReferral, signupIntent } from './referrals';
 
 export interface PlayerRecord {
   profile: { playerName: string; avatarUrl: string; mobile?: string; emailAlias?: string };
@@ -16,7 +17,7 @@ function identity(user: User) {
   return mobile ? { mobile, emailAlias: email } : {};
 }
 
-export function initializePlayer(user: User, current: PlayerRecord | null) {
+export function initializePlayer(user: User, current: PlayerRecord | null, name?: string) {
   const existing = current?.playerState;
   const id = existing?.playerId ?? user.uid.slice(0, 10);
   const oldBalance = existing?.balance ?? 0;
@@ -32,7 +33,7 @@ export function initializePlayer(user: User, current: PlayerRecord | null) {
     ...current,
     profile: {
       createdAt: serverTimestamp(),
-      playerName: existing?.playerName || 'Player_' + id.slice(-6),
+      playerName: name || existing?.playerName || 'Player_' + id.slice(-6),
       avatarUrl, ...current?.profile, ...identity(user),
     },
     playerState: {
@@ -49,13 +50,16 @@ export async function openAccount(user: User) {
   const initial = (await get(account)).val() as PlayerRecord | null;
   if (auth.currentUser?.uid !== user.uid) throw new Error('Session changed');
   if (!initial?.welcomeBonusClaimed) {
+    const intent = signupIntent(user.email);
+    if (!initial && intent?.code) await grantSignupReferral(user, intent);
     await runTransaction(account, current => {
       if (current?.welcomeBonusClaimed) return;
-      return initializePlayer(user, current);
+      return initializePlayer(user, current, intent?.name);
     }, { applyLocally: false });
   } else if (user.email && initial.profile?.emailAlias !== user.email) {
     await update(ref(db, playerPath(user.uid) + '/profile'), identity(user));
   }
+  clearSignupIntent(user.email);
   return account;
 }
 

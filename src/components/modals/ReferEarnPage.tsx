@@ -1,478 +1,70 @@
 import React, { useState } from 'react';
-import {
-  Check,
-  ChevronLeft,
-  Copy,
-  Headphones,
-  HelpCircle,
-  Send,
-  ShoppingCart,
-  Volume2,
-  X,
-} from 'lucide-react';
-import { ModalType, PlayerState } from '../../types/app';
-import { soundFX } from '../../utils/sound';
+import { ChevronLeft, Copy, Download, Headphones, Send, X } from 'lucide-react';
+import type { ModalType, PlayerState } from '../../types/app';
+import { APK_URL, REFERRAL_BONUS, copyShareText, referralShareText, shareOnPlatform, type ReferralClaim } from '../../referrals';
 
 interface ReferEarnPageProps {
   player: PlayerState;
+  code: string | null;
+  claims: Record<string, ReferralClaim>;
+  guest: boolean;
+  error: boolean;
+  onRetry: () => void;
   onClose: () => void;
   onOpenModal: (modal: ModalType) => void;
-  onConvertToWallet: (amount: number) => void;
 }
 
-export const ReferEarnPage: React.FC<ReferEarnPageProps> = ({
-  player,
-  onClose,
-  onOpenModal,
-  onConvertToWallet,
-}) => {
-  const [activeTab, setActiveTab] = useState<'rules' | 'commission' | 'affiliates'>('rules');
-  const [referBalance, setReferBalance] = useState(0);
-  const [referrals, setReferrals] = useState(0);
-  const [lifetimeIncome, setLifetimeIncome] = useState(0);
-  const [copied, setCopied] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-  const [termsOpen, setTermsOpen] = useState(false);
-
-  const earnLink = 'https://rumy.top/oRiExy';
-
-  const flash = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((c) => (c === msg ? null : c));
-    }, 2400);
-  };
-
-  const handleCopy = () => {
-    soundFX.playClick();
-    navigator.clipboard?.writeText(earnLink).catch(() => {});
-    setCopied(true);
-    flash('Earn Link copied to clipboard!');
-    window.setTimeout(() => setCopied(false), 1800);
-  };
-
-  const handleShare = (platform: string) => {
-    soundFX.playWin();
-    navigator.clipboard?.writeText(earnLink).catch(() => {});
-    setReferrals((r) => r + 1);
-    setReferBalance((b) => b + 45);
-    setLifetimeIncome((i) => i + 45);
-    flash(`Shared on ${platform}! +₹45 demo referral bonus added.`);
-  };
-
-  const handleConvert = () => {
-    if (referBalance <= 0) {
-      soundFX.playLoss();
-      flash('Share your link first to earn commission balance!');
-      return;
-    }
-    const amt = referBalance;
-    soundFX.playCoin();
-    setReferBalance(0);
-    onConvertToWallet(amt);
-    flash(`Converted ₹${amt} to Game Wallet!`);
+export const ReferEarnPage: React.FC<ReferEarnPageProps> = ({ player, code, claims, guest, error, onRetry, onClose, onOpenModal }) => {
+  const [tab, setTab] = useState<'rules' | 'commission' | 'affiliates'>('rules');
+  const [feedback, setFeedback] = useState('');
+  const [terms, setTerms] = useState(false);
+  const entries = Object.entries(claims).sort((a, b) => b[1].createdAt - a[1].createdAt);
+  const total = entries.reduce((sum, [, entry]) => sum + entry.amount, 0);
+  const copy = async (value: string, label: string) => {
+    try { await copyShareText(value); setFeedback(label); }
+    catch { setFeedback('Copy unavailable. Select the link or code manually.'); }
   };
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80">
-      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#a30b0d] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-amber-400/50 shadow-2xl">
-        {/* Top Crimson Header */}
-        <div className="bg-gradient-to-b from-[#a8080c] to-[#7d0407] px-3 py-2.5 flex items-center justify-between border-b border-red-950/60">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                onClose();
-              }}
-              className="p-1 text-[#ffe97d] active:scale-90 cursor-pointer"
-            >
-              <ChevronLeft className="w-6 h-6 stroke-[2.5]" />
-            </button>
-            <h1 className="text-[21px] font-black italic text-[#fff26b] tracking-tight drop-shadow">
-              Refer &amp; Earn
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                setTermsOpen(true);
-              }}
-              className="px-2 py-0.5 rounded-lg border-2 border-[#ffe259] text-[12px] font-black text-[#ffe259] cursor-pointer active:scale-90"
-            >
-              T&amp;C
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                onClose();
-                onOpenModal('support');
-              }}
-              className="text-[#ffe259] cursor-pointer active:scale-90"
-            >
-              <Headphones className="w-6 h-6" />
-            </button>
-          </div>
-        </div>
-
-        {/* Live Withdrawal Ticker */}
-        <div className="bg-[#8c070a] px-3 py-1 flex items-center gap-2 text-[11px] font-semibold text-amber-100 overflow-hidden whitespace-nowrap">
-          <Volume2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-          <span className="truncate">
-            Rahul_902 just withdrawn 500Rs. &nbsp;&nbsp; Sanket7071 just withdrawn 1000Rs.
-          </span>
-        </div>
-
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-2 pt-1.5 pb-3 space-y-2 modal-scroll">
-          {/* Cream Player Summary Card */}
-          <div className="rounded-xl bg-[#fff8dc] border border-amber-300/70 shadow-lg overflow-hidden">
-            {/* Player Name + Rookie Star Badge */}
-            <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-amber-800/15">
-              <span className="text-[14px] font-semibold text-[#5a2210] truncate">
-                Player_{player.playerId.slice(0, 7)}
-              </span>
-
-              <div className="flex items-center gap-1.5 flex-1 max-w-[195px]">
-                <img
-                  src="/assets/sprites/refer/rookie_medal.png"
-                  alt="Rookie Star"
-                  referrerPolicy="no-referrer"
-                  className="w-7 aspect-[81/101] object-contain shrink-0 block"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between text-[9.5px] font-bold text-[#6e3a1e]">
-                    <span>Rookie Star</span>
-                    <span className="text-amber-700/70">{Math.min(100, referrals * 20)}%</span>
-                    <span className="text-amber-700/60">▸ Rookie Star</span>
-                  </div>
-                  <div className="h-1.5 mt-0.5 rounded-full bg-amber-900/15 overflow-hidden">
-                    <div
-                      className="h-full bg-amber-500 rounded-full transition-all"
-                      style={{ width: `${Math.min(100, referrals * 20)}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setTermsOpen(true)}
-                className="text-amber-800/60 cursor-pointer"
-              >
-                <HelpCircle className="w-5 h-5" />
-              </button>
+      <div className="relative w-full sm:max-w-[420px] h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#a30b0d] flex flex-col overflow-hidden sm:rounded-[22px] sm:border-2 sm:border-amber-400/50 shadow-2xl">
+        <header className="bg-gradient-to-b from-[#a8080c] to-[#7d0407] px-3 py-3 flex items-center justify-between text-[#fff26b]">
+          <div className="flex items-center gap-1.5"><button type="button" aria-label="Back" onClick={onClose} className="p-1 cursor-pointer"><ChevronLeft className="w-6 h-6" /></button><h1 className="text-[21px] font-black italic">Refer &amp; Earn</h1></div>
+          <div className="flex items-center gap-3"><button type="button" onClick={() => setTerms(true)} className="border border-amber-300 rounded-lg px-2 py-1 font-black text-xs">T&amp;C</button><button type="button" aria-label="Support" onClick={() => { onClose(); onOpenModal('support'); }}><Headphones className="w-6 h-6" /></button></div>
+        </header>
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3 modal-scroll">
+          <div className="rounded-xl bg-[#fff8dc] border border-amber-300/70 shadow-lg p-3 text-[#5a2210]">
+            <div className="font-bold text-sm truncate">{player.playerName}</div>
+            <div className="grid grid-cols-2 mt-3 gap-2 text-center">
+              <div className="bg-amber-100 border border-amber-300 rounded-lg p-2"><p className="text-[11px]">Successful Referrals</p><strong className="text-2xl tabular-nums">{entries.length}</strong></div>
+              <div className="bg-amber-100 border border-amber-300 rounded-lg p-2"><p className="text-[11px]">Lifetime Referral Bonus</p><strong className="text-2xl tabular-nums text-emerald-800">₹{total}</strong></div>
             </div>
-
-            {/* 4-Column Stat Table */}
-            <div className="grid grid-cols-4 divide-x divide-amber-800/20 border-b border-amber-800/20 text-center">
-              {[
-                ['Lifetime referrals', String(referrals)],
-                ['Effective player', String(referrals)],
-                ['Subsidiaries', '0'],
-                ['lifetime income', `₹${lifetimeIncome}`],
-              ].map(([label, val]) => (
-                <div key={label} className="py-1.5 px-1 flex flex-col justify-between">
-                  <span className="text-[10.5px] leading-tight text-[#8f6736] font-medium">
-                    {label}
-                  </span>
-                  <span className="text-[13px] font-bold text-[#4a2b13] mt-1 pt-1 border-t border-amber-800/15 tabular-nums">
-                    {val}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            {/* Balance + WITHDRAW + CONVERT GAME + Big Orange Shop Button */}
-            <div className="p-3 flex items-center justify-between gap-2">
-              <div className="flex-1">
-                <div className="text-[12px] text-[#9e7640] font-medium">Current Balance</div>
-                <div className="text-[26px] font-black text-black leading-tight tabular-nums">
-                  ₹{referBalance}
-                </div>
-                <div className="flex items-center gap-2 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      onClose();
-                      onOpenModal('withdraw');
-                    }}
-                    className="px-3.5 py-1.5 rounded-md bg-gradient-to-b from-[#6ce02b] via-[#3cb814] to-[#1e7a06] border border-lime-200/70 text-[12px] font-black text-[#083002] shadow active:scale-95 cursor-pointer"
-                  >
-                    WITHDRAW
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleConvert}
-                    className="px-3 py-1.5 rounded-md bg-gradient-to-b from-[#ffad3b] via-[#f27112] to-[#c94a04] border border-amber-200/70 text-[11.5px] font-black text-white shadow active:scale-95 cursor-pointer"
-                  >
-                    CONVERT GAME
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.playClick();
-                  onClose();
-                  onOpenModal('add_cash');
-                }}
-                className="w-[82px] h-[82px] rounded-2xl bg-gradient-to-b from-[#ff981a] via-[#f25c05] to-[#d93800] border-2 border-yellow-300 shadow-lg flex flex-col items-center justify-center active:scale-92 transition cursor-pointer shrink-0"
-              >
-                <ShoppingCart className="w-10 h-10 text-[#fff394] stroke-[2.2]" />
-                <span className="text-[12px] font-black text-[#fff394] -mt-1">Shop</span>
-              </button>
+            <div className="mt-3 border-t border-amber-800/20 pt-3 flex justify-between items-center gap-2">
+              <div><p className="text-xs">Wallet Balance</p><p className="text-2xl font-black tabular-nums">₹{player.balance.toFixed(2)}</p></div>
+              <p className="text-[11px] max-w-[135px] text-right">Bonus credited directly to game wallet.</p>
             </div>
           </div>
-
-          {/* 3 Folder Tabs: Rules | My Commission | My Affiliates */}
-          <div className="grid grid-cols-3 gap-1 pt-1">
-            {[
-              { id: 'rules' as const, label: 'Rules' },
-              { id: 'commission' as const, label: 'My Commission' },
-              { id: 'affiliates' as const, label: 'My Affiliates' },
-            ].map((t) => {
-              const active = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    soundFX.playClick();
-                    setActiveTab(t.id);
-                  }}
-                  className={`py-2 rounded-t-lg text-[12.5px] font-black cursor-pointer transition ${
-                    active
-                      ? 'bg-[#fff200] text-[#9e0808] shadow'
-                      : 'bg-[#6b0608] text-[#e0936d] hover:bg-[#7d0a0c]'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+          <div className="rounded-xl bg-[#fff8dc] border border-amber-300 p-3 text-[#5a2210] space-y-2">
+            <p className="text-xs font-bold">Your Referral Code</p>
+            {code ? <div className="flex items-center justify-between gap-2"><strong className="text-3xl tracking-[.18em] font-black select-all">{code}</strong><button type="button" onClick={() => void copy(code, 'Referral code copied!')} className="rounded-lg bg-[#f3c84a] px-3 py-2 text-xs font-black flex items-center gap-1"><Copy className="w-4 h-4" /> Copy</button></div> : <div role="status" className="text-sm">{guest ? 'Sign up or log in to get your referral code.' : error ? 'Referral service is unavailable.' : 'Loading your referral code…'}{error && !guest && <button type="button" onClick={onRetry} className="ml-2 underline font-bold">Retry</button>}</div>}
           </div>
-
-          {/* Active Tab Panel */}
-          <div className="rounded-b-xl bg-[#fff8dc] p-2 space-y-2.5 shadow-lg">
-            {activeTab === 'rules' && (
-              <>
-                {/* Pink-Magenta Invite & Earn Banner */}
-                <div className="rounded-xl bg-gradient-to-b from-[#ff165d] via-[#ff0c6c] to-[#f00894] p-2.5 shadow">
-                  <div className="flex items-center justify-between gap-1 mb-2.5 px-1">
-                    <div className="text-[15px] font-black text-[#fff5c2] leading-tight drop-shadow-[0_2px_1px_rgba(120,0,20,0.75)]">
-                      Invite and Earn up to
-                      <br />
-                      From Each Friend
-                    </div>
-                    <div className="text-[36px] font-black text-[#fff500] leading-none drop-shadow-[0_2px_2px_rgba(120,0,20,0.6)]">
-                      ₹3000
-                    </div>
-                  </div>
-
-                  {/* 3 Numbered White Step Cards */}
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {[
-                      {
-                        num: 1,
-                        title: 'Share the Game',
-                        sub: 'to Your Friends',
-                        img: '/assets/sprites/refer/step_1.png',
-                      },
-                      {
-                        num: 2,
-                        title: 'Get ₹45',
-                        sub: "after Friend's Installation",
-                        img: '/assets/sprites/refer/step_2.png',
-                      },
-                      {
-                        num: 3,
-                        title: 'Get up to 30%',
-                        sub: "Commission after Friend's Recharge",
-                        img: '/assets/sprites/refer/step_3.png',
-                      },
-                    ].map((card) => (
-                      <div
-                        key={card.num}
-                        className="relative rounded-lg bg-white p-1.5 flex flex-col justify-between overflow-hidden shadow"
-                      >
-                        <span className="absolute top-0 right-0 w-6 h-6 rounded-bl-xl bg-[#ff8c1a] text-white text-[11px] font-black flex items-center justify-center">
-                          {card.num}
-                        </span>
-                        <div className="pr-4">
-                          <div className="text-[11px] font-black text-slate-900 leading-tight">
-                            {card.title}
-                          </div>
-                          <div className="text-[9px] font-medium text-slate-600 leading-tight mt-0.5">
-                            {card.sub}
-                          </div>
-                        </div>
-                        <img
-                          src={card.img}
-                          alt={card.title}
-                          referrerPolicy="no-referrer"
-                          className="w-full aspect-[266/176] object-contain mt-1 block"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Yellow Discounts up to 25% Banner */}
-                <div className="rounded-xl overflow-hidden shadow">
-                  <img
-                    src="/assets/sprites/refer/discount_banner.jpg"
-                    alt="Discounts up to 25%"
-                    className="w-full h-auto object-cover"
-                  />
-                </div>
-              </>
-            )}
-
-            {activeTab === 'commission' && (
-              <div className="p-3 text-center space-y-2">
-                <div className="text-sm font-black text-[#8f0b0d]">Commission Summary</div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-lg bg-amber-100/80 border border-amber-300 p-2.5">
-                    <div className="text-[10px] text-amber-900/70 font-bold">Total Commission</div>
-                    <div className="text-lg font-black text-amber-950">₹{lifetimeIncome}</div>
-                  </div>
-                  <div className="rounded-lg bg-amber-100/80 border border-amber-300 p-2.5">
-                    <div className="text-[10px] text-amber-900/70 font-bold">Commission Tier</div>
-                    <div className="text-lg font-black text-emerald-700">30% Max</div>
-                  </div>
-                </div>
-                <p className="text-[11px] text-amber-900/75">
-                  Share your link via Telegram, Facebook, or WhatsApp below to earn instant ₹45
-                  install rewards!
-                </p>
-              </div>
-            )}
-
-            {activeTab === 'affiliates' && (
-              <div className="p-4 text-center space-y-2">
-                <div className="text-sm font-black text-[#8f0b0d]">
-                  My Affiliates ({referrals})
-                </div>
-                {referrals === 0 ? (
-                  <p className="text-xs text-amber-900/70 py-4">
-                    No invited friends yet. Tap Telegram, Facebook, or WhatsApp below to invite!
-                  </p>
-                ) : (
-                  <div className="space-y-1.5 text-left">
-                    {Array.from({ length: Math.min(5, referrals) }).map((_, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center justify-between rounded-lg bg-amber-100/80 px-3 py-2 text-xs"
-                      >
-                        <span className="font-bold text-amber-950">Invited Friend #{i + 1}</span>
-                        <span className="font-black text-emerald-700">+₹45.00</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+          <nav className="grid grid-cols-3 gap-1" aria-label="Referral details">
+            {([['rules', 'Rules'], ['commission', 'My Commission'], ['affiliates', 'My Affiliates']] as const).map(([key, label]) => <button key={key} type="button" onClick={() => setTab(key)} className={`py-2 rounded-lg text-xs font-black ${tab === key ? 'bg-[#fff200] text-[#9e0808]' : 'bg-[#6b0608] text-[#ffe2aa]'}`}>{label}</button>)}
+          </nav>
+          <div className="rounded-xl bg-[#fff8dc] p-3 text-[#5a2210] space-y-3 shadow-lg">
+            {tab === 'rules' && <><div className="rounded-xl bg-gradient-to-b from-[#ff165d] to-[#d90070] text-amber-100 p-4 text-center"><p className="text-sm font-bold">Invite a new player</p><p className="text-4xl font-black text-[#fff500]">₹{REFERRAL_BONUS}</p><p className="text-sm font-bold">for each successful referral</p></div><ol className="list-decimal pl-5 text-sm space-y-2"><li>Share the APK download link and your code.</li><li>Your friend enters your code during a new Sign Up.</li><li>₹100 bonus goes directly to your game wallet.</li></ol></>}
+            {tab === 'commission' && <div className="text-center py-3"><p className="text-sm font-bold">Total credited</p><p className="text-3xl font-black text-emerald-800">₹{total}</p><p className="text-xs mt-2">₹100 per successful signup.</p></div>}
+            {tab === 'affiliates' && <><h2 className="font-black text-sm">Successful Referrals ({entries.length})</h2>{entries.length === 0 ? <p className="text-xs py-3 text-center">No successful referrals yet.</p> : entries.map(([uid, entry], i) => <div key={uid} className="rounded-lg bg-amber-100 p-2 flex justify-between items-center text-xs"><div><strong>Invited Friend #{entries.length - i}</strong><p className="mt-1">{new Date(entry.createdAt).toLocaleDateString('en-IN')}</p></div><strong className="text-emerald-700">+₹{entry.amount.toFixed(2)}</strong></div>)}</>}
           </div>
         </div>
-
-        {/* Fixed Bottom Crimson Share Bar */}
-        <div className="bg-gradient-to-b from-[#9c0b0c] to-[#630305] border-t border-amber-400/35 px-3 pt-2 pb-2.5 space-y-2">
-          {/* Earn Link + Copy Link */}
-          <div className="rounded-lg bg-[#6e0507] border border-red-950/60 px-2.5 py-1.5 flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-amber-100 truncate">
-              Earn Link: &nbsp;{earnLink}
-            </span>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="px-2 py-1 rounded bg-[#ffe259] text-[#5e1702] text-[10px] font-black leading-none flex items-center gap-1 shrink-0 active:scale-90 cursor-pointer"
-            >
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy Link'}</span>
-            </button>
-          </div>
-
-          {/* Telegram | Facebook | Whatsapp */}
-          <div className="grid grid-cols-3 gap-2 pt-0.5">
-            <button
-              type="button"
-              onClick={() => handleShare('Telegram')}
-              className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition"
-            >
-              <span className="w-11 h-11 rounded-full bg-[#2ca5e0] border-2 border-sky-200 flex items-center justify-center text-white shadow-lg">
-                <Send className="w-5 h-5 -ml-0.5" />
-              </span>
-              <span className="text-[11px] font-semibold text-amber-100">Telegram</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleShare('Facebook')}
-              className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition"
-            >
-              <span className="w-11 h-11 rounded-full bg-[#3b5998] border-2 border-blue-200 flex items-center justify-center text-white text-[22px] font-black shadow-lg">
-                f
-              </span>
-              <span className="text-[11px] font-semibold text-amber-100">Facebook</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleShare('Whatsapp')}
-              className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition"
-            >
-              <span className="w-11 h-11 rounded-full bg-[#25d366] border-2 border-emerald-100 flex items-center justify-center text-white text-[18px] font-black shadow-lg">
-                ✆
-              </span>
-              <span className="text-[11px] font-semibold text-amber-100">Whatsapp</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Toast */}
-        {toast && (
-          <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-black/85 border border-amber-300 text-[11px] font-bold text-amber-200 whitespace-nowrap shadow-xl">
-            {toast}
-          </div>
-        )}
-
-        {/* T&C Info Modal */}
-        {termsOpen && (
-          <div
-            className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
-            onClick={() => setTermsOpen(false)}
-          >
-            <div
-              className="w-full max-w-[330px] rounded-2xl bg-[#fff8dc] border-2 border-amber-500 p-4 text-[#4a1c0b] space-y-2"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-amber-800/20 pb-2">
-                <span className="text-sm font-black text-[#9e0808]">Referral Terms &amp; Rules</span>
-                <button
-                  type="button"
-                  onClick={() => setTermsOpen(false)}
-                  className="text-amber-900 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <p className="text-xs leading-relaxed">
-                1. Share your personal Earn Link with friends.
-                <br />
-                2. Earn ₹45 bonus on every friend install and up to 30% commission on their games.
-                <br />
-                3. Tap CONVERT GAME anytime to transfer referral balance to your main wallet.
-              </p>
-            </div>
-          </div>
-        )}
+        <footer className="bg-gradient-to-b from-[#9c0b0c] to-[#630305] border-t border-amber-400/35 px-3 pt-3 pb-4 space-y-2 text-amber-100">
+          <a href={APK_URL} download="Halo Ludo.apk" className="flex items-center justify-center gap-2 rounded-lg bg-gradient-to-b from-[#fff276] to-[#e6a527] text-[#5e1702] py-2.5 font-black"><Download className="w-5 h-5" /> Download Halo APK</a>
+          <p className="text-xs break-all select-all">{APK_URL}</p>
+          <button type="button" onClick={() => void copy(referralShareText(code), 'Download link and referral code copied!')} className="w-full rounded-lg bg-[#6e0507] border border-amber-300/50 py-2 flex items-center justify-center gap-2 text-sm font-bold"><Copy className="w-4 h-4" /> Copy Invite Link</button>
+          <div className="grid grid-cols-3 gap-2">{[['Telegram','#2ca5e0'], ['Facebook','#3b5998'], ['WhatsApp','#25d366']].map(([platform, color]) => <button key={platform} type="button" onClick={() => shareOnPlatform(platform, code)} className="flex flex-col items-center gap-1 text-[11px] font-bold"><span style={{ backgroundColor: color }} className="w-10 h-10 rounded-full border border-white/60 flex items-center justify-center text-white"><Send className="w-5 h-5" /></span>{platform}</button>)}</div>
+          {feedback && <p role="status" className="text-center text-xs">{feedback}</p>}
+        </footer>
+        {terms && <div className="absolute inset-0 bg-black/75 flex items-center justify-center p-4"><div className="rounded-xl bg-[#fff8dc] p-4 max-w-[330px] space-y-3 text-[#5a2210]"><div className="flex justify-between font-black">Referral Rules <button type="button" aria-label="Close rules" onClick={() => setTerms(false)}><X className="w-5 h-5" /></button></div><p className="text-sm">Each new Firebase account may use one valid referral code. Existing accounts and guest accounts do not qualify. A user cannot refer their own account. ₹100 game bonus is credited once per eligible signup.</p></div></div>}
       </div>
     </div>
   );

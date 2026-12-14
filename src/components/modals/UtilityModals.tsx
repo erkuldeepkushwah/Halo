@@ -1,12 +1,9 @@
 import React, { useState } from 'react';
 import {
-  Check,
-  Copy,
   Gift,
   Headphones,
   MailOpen,
   Lock,
-  Share2,
   Volume2,
   VolumeX,
   Wallet,
@@ -25,7 +22,6 @@ interface UtilityModalsProps {
   onToggleSound: () => void;
   onUpdateName: (name: string) => void;
   onOpenModal: (modal: ModalType) => void;
-  onReferBonus: () => void;
 }
 
 const Shell: React.FC<{
@@ -72,12 +68,10 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   onToggleSound,
   onUpdateName,
   onOpenModal,
-  onReferBonus,
 }) => {
   const [withdrawAmt, setWithdrawAmt] = useState('100');
   const [upiId, setUpiId] = useState('player44068@upi');
   const [withdrawMsg, setWithdrawMsg] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [nameInput, setNameInput] = useState(player.playerName);
   const [supportSent, setSupportSent] = useState(false);
   const [supportMsg, setSupportMsg] = useState('');
@@ -159,57 +153,6 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
           className="btn-withdraw-3d w-full py-2.5 rounded-xl text-[15px] font-black text-[#0b4403] active:scale-97 transition cursor-pointer"
         >
           CONFIRM WITHDRAW
-        </button>
-      </Shell>
-    );
-  }
-
-  if (modal === 'refer') {
-    const inviteCode = `LUDO${player.playerId.slice(0, 5)}`;
-    return (
-      <Shell title="REFER & EARN" onClose={onClose}>
-        <div className="rounded-xl bg-gradient-to-b from-amber-500/20 to-emerald-950/60 border border-amber-300/40 p-3.5 text-center mb-3">
-          <div className="text-[12px] font-bold text-amber-200 mb-1">
-            Invite Friends &amp; Earn Instant Commission
-          </div>
-          <div className="font-arcade text-[34px] text-[#ffe259] leading-none mb-2">
-            ₹50 – ₹300
-          </div>
-          <p className="text-[11px] text-emerald-100/85">
-            Share your invite code. Every friend who joins rewards your wallet with ₹50 bonus chips!
-          </p>
-        </div>
-
-        <div className="flex items-center justify-between rounded-lg bg-black/45 border border-emerald-400/30 px-3 py-2 mb-3">
-          <div>
-            <div className="text-[10px] text-emerald-200/70">Your Referral Code</div>
-            <div className="text-base font-black text-amber-300 tracking-wider">{inviteCode}</div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              soundFX.playClick();
-              navigator.clipboard?.writeText(inviteCode).catch(() => {});
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1800);
-            }}
-            className="px-3 py-1.5 rounded-lg bg-emerald-700 border border-emerald-300/40 text-xs font-bold text-white flex items-center gap-1 cursor-pointer"
-          >
-            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundFX.playWin();
-            onReferBonus();
-          }}
-          className="btn-green-pill-3d w-full py-2.5 rounded-xl text-sm font-black text-white flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer"
-        >
-          <Share2 className="w-4 h-4" />
-          <span>SHARE &amp; CLAIM ₹25 DEMO REFERRAL BONUS</span>
         </button>
       </Shell>
     );

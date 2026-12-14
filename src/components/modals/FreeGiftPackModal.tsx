@@ -8,7 +8,8 @@ import { ShareModal } from './ShareModal';
 interface FreeGiftPackModalProps {
   player: PlayerState;
   onClose: () => void;
-  onShareInvite: () => void;
+  referralCode: string | null;
+  referralsCount: number;
   onBuyPack: (
     packId: string,
     price: number,
@@ -20,7 +21,8 @@ interface FreeGiftPackModalProps {
 export const FreeGiftPackModal: React.FC<FreeGiftPackModalProps> = ({
   player,
   onClose,
-  onShareInvite,
+  referralCode,
+  referralsCount,
   onBuyPack,
 }) => {
   const [showHelp, setShowHelp] = useState(false);
@@ -149,19 +151,17 @@ export const FreeGiftPackModal: React.FC<FreeGiftPackModalProps> = ({
                   }}
                   className="btn-green-pill-3d w-full py-1 rounded-full text-[12.5px] font-black text-white tracking-wide active:scale-95 transition cursor-pointer"
                 >
-                  SHARE({Math.min(3, player.freeGiftShares)}/3)
+                  SHARE
                 </button>
               </div>
 
               {/* Right: White Speech Bubble */}
               <div className="rounded-lg bg-[#fff7e8] p-2 text-[10.5px] leading-[1.35] text-[#9e3f16] font-semibold shadow">
-                If you successfully invite friends to recharge, you will get ₹50. Successfully
-                invite the second friend to recharge and you will get ₹100. If you successfully
-                invite three friends, you will receive ₹150.
+                Earn ₹100 game bonus for each new player who signs up with your personal referral code.
               </div>
             </div>
             <div className="mt-1.5 text-[10px] font-semibold text-amber-100/95">
-              Share highest reward of <span className="text-yellow-300 font-extrabold">₹300</span>
+              Successful referrals: <span className="text-yellow-300 font-extrabold">{referralsCount}</span>
             </div>
           </div>
 
@@ -309,11 +309,8 @@ export const FreeGiftPackModal: React.FC<FreeGiftPackModalProps> = ({
 
       {showShareModal && (
         <ShareModal
-          earnLink="https://rumy.top/oRiExy"
+          referralCode={referralCode}
           onClose={() => setShowShareModal(false)}
-          onShared={() => {
-            onShareInvite();
-          }}
         />
       )}
     </div>

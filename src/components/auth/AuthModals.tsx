@@ -1,6 +1,7 @@
-import { authError, mobileAuth } from '../../firebase';
+import { authError, mobileAuth, mobileToFirebaseEmail, requirePrivateDatabase } from '../../firebase';
 import React, { useState } from 'react';
-import { Check, Eye, EyeOff, LoaderCircle, Lock, Smartphone, X } from 'lucide-react';
+import { Check, Eye, EyeOff, LoaderCircle, Lock, Smartphone, Ticket, User, X } from 'lucide-react';
+import { clearSignupIntent, prepareSignup } from '../../referrals';
 import { soundFX } from '../../utils/sound';
 
 export type AuthModalMode = 'login' | 'register';
@@ -34,6 +35,8 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [phone, setPhone] = useState(initialMode === 'login' ? rememberedNumber() : '');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [referralCode, setReferralCode] = useState('');
   const [remember, setRemember] = useState(Boolean(rememberedNumber()));
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -57,7 +60,13 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
     setBusy(true);
     onAuthPending(mode);
     setErrorMsg('');
+    let signupEmail: string | null = null;
     try {
+      if (mode === 'register') {
+        signupEmail = mobileToFirebaseEmail(phone);
+        if (referralCode) await requirePrivateDatabase();
+        await prepareSignup(signupEmail, name, referralCode);
+      }
       const mobile = await mobileAuth(phone, password, mode);
       try {
         if (remember) localStorage.setItem(REMEMBER_KEY, mobile.slice(-10));
@@ -65,8 +74,9 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
       } catch { /* Remembering the number is optional. */ }
       // Firebase's auth observer replaces this form with the profile loading screen.
     } catch (error) {
+      clearSignupIntent(signupEmail);
       onAuthPending(null);
-      setErrorMsg(authError(error));
+      setErrorMsg(error instanceof Error && error.message.startsWith('Referral:') ? error.message.slice(10).trim() : authError(error));
       setBusy(false);
     }
   };
@@ -82,7 +92,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-[356px] rounded-[4px] bg-[#2a3040] shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden select-none border border-white/10"
+        className="w-full max-w-[356px] rounded-[4px] bg-[#2a3040] shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-y-auto max-h-[calc(100dvh-3rem)] select-none border border-white/10"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Dark Header Bar with Diagonal Corner Close Tab */}
@@ -132,6 +142,14 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
             />
           </div>
 
+          {mode === 'register' && (
+            <div className="flex items-center h-[46px] rounded-[5px] bg-[#242327] border border-[#8e7a5e]/85 px-3">
+              <User className="w-[21px] h-[21px] text-[#f4b860] shrink-0" />
+              <span className="mx-3 h-[22px] w-px bg-[#8e7a5e]/70 shrink-0" />
+              <input aria-label="Name" autoComplete="name" maxLength={18} placeholder="Name (optional)" value={name} onChange={e => setName(e.target.value)} className="flex-1 min-w-0 bg-transparent text-[15px] text-white placeholder:text-[#7e776c] focus:outline-none" />
+            </div>
+          )}
+
           {/* Password Input (OTP completely removed across all modes) */}
           <div className="flex items-center h-[46px] rounded-[5px] bg-[#242327] border border-[#8e7a5e]/85 px-3 focus-within:border-[#e6bc7c] transition">
             <Lock className="w-[21px] h-[21px] text-[#f4b860] shrink-0" strokeWidth={2.2} />
@@ -156,6 +174,14 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
               {showPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
             </button>
           </div>
+
+          {mode === 'register' && (
+            <div className="flex items-center h-[46px] rounded-[5px] bg-[#242327] border border-[#8e7a5e]/85 px-3">
+              <Ticket className="w-[21px] h-[21px] text-[#f4b860] shrink-0" />
+              <span className="mx-3 h-[22px] w-px bg-[#8e7a5e]/70 shrink-0" />
+              <input aria-label="Referral code (optional)" autoComplete="off" autoCapitalize="characters" maxLength={6} placeholder="Referral Code (Optional)" value={referralCode} onChange={e => { setReferralCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)); setErrorMsg(''); }} className="flex-1 min-w-0 bg-transparent text-[15px] text-white placeholder:text-[#7e776c] focus:outline-none" />
+            </div>
+          )}
 
           {/* Remember + Forget Password row (Login only) */}
           {mode === 'login' && (
