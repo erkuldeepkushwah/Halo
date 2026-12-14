@@ -1,205 +1,141 @@
+import { accountKey } from '../../firebase';
 import React, { useState } from 'react';
-import { Banknote, CheckCircle2, ChevronLeft, Clock3, Info, Wallet, X } from 'lucide-react';
-import type { DemoBankVerification, PlayerState } from '../../types/app';
+import {
+  ChevronLeft,
+  Eye,
+  EyeOff,
+  Info,
+  Lock,
+  Smartphone,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { PlayerState } from '../../types/app';
 import { soundFX } from '../../utils/sound';
 import { normalBalance, validAmount } from '../../wallet';
-import { MIN_WITHDRAWAL, SAMPLE_ACCOUNTS, matchSampleAccount, type BankForm } from '../../withdrawals';
 
 interface WithdrawKycModalProps {
   player: PlayerState;
   onClose: () => void;
-  onBankReview: (account: DemoBankVerification['sampleAccount']) => Promise<boolean>;
-  onWithdraw: (amount: number) => Promise<boolean>;
-  initialStep?: 'prompt' | 'kyc';
+  onWithdraw: (amount: number, destination: string) => Promise<boolean>;
 }
 
-const money = (amount: number) =>
-  '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const KYC_STORAGE_KEY = 'royal_ludo_kyc_v1';
 
-const date = (time: number) =>
-  new Date(time).toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'Asia/Kolkata',
-  });
+interface KycSaved {
+  mobileVerified: boolean;
+  docsVerified: boolean;
+  phone: string;
+  ifsc: string;
+  holderName: string;
+  accountNumber: string;
+  email: string;
+}
 
 export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
   player,
   onClose,
-  onBankReview,
   onWithdraw,
-  initialStep = 'prompt',
 }) => {
-  const bank = player.demoBankVerification;
-  const verified = bank?.status === 'verified';
+  const [savedKyc, setSavedKyc] = useState<KycSaved>(() => {
+    try {
+      const raw = localStorage.getItem(accountKey(KYC_STORAGE_KEY));
+      if (raw) return JSON.parse(raw) as KycSaved;
+    } catch {
+      // ignore
+    }
+    return {
+      mobileVerified: false,
+      docsVerified: false,
+      phone: '',
+      ifsc: '',
+      holderName: '',
+      accountNumber: '',
+      email: '',
+    };
+  });
 
-  const [step, setStep] = useState<'prompt' | 'kyc'>(initialStep);
-  const [kycTab, setKycTab] = useState<'mobile' | 'documents'>('documents');
+  // Always show exact Prompt dialog first when KYC documents aren't verified yet (screenshot 22-53-37)
+  const [view, setView] = useState<'prompt' | 'kyc' | 'withdraw_form'>(
+    savedKyc.docsVerified ? 'withdraw_form' : 'prompt'
+  );
+  const [kycTab, setKycTab] = useState<'mobile' | 'documents'>('mobile');
+
+  // Mobile tab state (OTP removed)
+  const [phone, setPhone] = useState(savedKyc.phone || player.boundPhone || '');
+  const [password, setPassword] = useState('');
+  const [showPwd, setShowPwd] = useState(false);
+
+  // Documents tab state (screenshot 22-53-46)
+  const [ifsc, setIfsc] = useState(savedKyc.ifsc);
+  const [holderName, setHolderName] = useState(savedKyc.holderName);
+  const [accountNumber, setAccountNumber] = useState(savedKyc.accountNumber);
+  const [payeeEmail, setPayeeEmail] = useState(savedKyc.email);
   const [showKycInfo, setShowKycInfo] = useState(false);
 
-  const [form, setForm] = useState<BankForm>({ ifsc: '', name: '', account: '', email: '' });
-  const [mobileNumber, setMobileNumber] = useState(
-    player.boundPhone ? player.boundPhone.replace(/^91/, '') : ''
-  );
-  const [otpInput, setOtpInput] = useState('');
-  const [sentOtp, setSentOtp] = useState<string | null>(null);
-  const [mobileVerified, setMobileVerified] = useState(Boolean(player.boundPhone));
-  const [mobileMsg, setMobileMsg] = useState('');
+  // Withdraw form state (after KYC completed)
+  const [withdrawAmt, setWithdrawAmt] = useState('100');
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
 
-  const [selectedAccount, setSelectedAccount] = useState('');
-  const [amount, setAmount] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
-
-  const details = bank ? SAMPLE_ACCOUNTS[bank.sampleAccount] : null;
-  const numericAmount = Number(amount);
-  const enough = player.withdrawableBalance >= MIN_WITHDRAWAL;
-  const amountValid =
-    validAmount(numericAmount) &&
-    numericAmount >= MIN_WITHDRAWAL &&
-    numericAmount <= player.withdrawableBalance;
-  const requests = player.demoWithdrawalRequests ?? [];
-
-  const fillExample = () => {
-    soundFX.playClick();
-    const { ifsc, name, account, email } = SAMPLE_ACCOUNTS['example-1'];
-    setForm({ ifsc, name, account, email });
-    setMsg('');
-  };
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    setMsg('');
-    setBusy(true);
+  const persistKyc = (next: KycSaved) => {
+    setSavedKyc(next);
     try {
-      const ok =
-        verified &&
-        selectedAccount === bank?.sampleAccount &&
-        amountValid &&
-        (await onWithdraw(numericAmount));
-      if (ok) {
-        soundFX.playCoin();
-        setAmount('');
-        setMsg('Withdrawal request submitted. Processing: 7–14 days.');
-      } else {
-        soundFX.playLoss();
-        setMsg('Unable to submit. Check the bank status and winning balance.');
-      }
-    } finally {
-      setBusy(false);
+      localStorage.setItem(accountKey(KYC_STORAGE_KEY), JSON.stringify(next));
+    } catch {
+      // ignore
     }
   };
 
-  const submitBank = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    const sample = matchSampleAccount(form);
-    if (!sample) {
-      soundFX.playLoss();
-      setMsg(
-        'Demo mode accepts fictional sample details only. Tap "Fill sample details" below to test.'
-      );
-      return;
-    }
-    setBusy(true);
-    setMsg('');
-    try {
-      const ok = await onBankReview(sample);
-      if (ok) {
-        soundFX.playCoin();
-        setForm({ ifsc: '', name: '', account: '', email: '' });
-        setMsg('Bank details submitted. Verification pending: 5–7 days.');
-      } else {
-        setMsg('Unable to save. Please refresh and retry.');
-      }
-    } finally {
-      setBusy(false);
-    }
+  const flash = (text: string) => {
+    setMsg(text);
+    window.setTimeout(() => {
+      setMsg((c) => (c === text ? null : c));
+    }, 2600);
   };
 
-  const handleSendOtp = () => {
-    soundFX.playClick();
-    const digits = mobileNumber.replace(/\D/g, '');
-    if (digits.length < 10) {
-      setMobileMsg('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-    const demoCode = '123456';
-    setSentOtp(demoCode);
-    setOtpInput(demoCode);
-    setMobileMsg(`Demo OTP sent: ${demoCode}`);
-  };
-
-  const handleSubmitMobile = (event: React.FormEvent) => {
-    event.preventDefault();
-    soundFX.playClick();
-    const digits = mobileNumber.replace(/\D/g, '');
-    if (digits.length < 10) {
-      setMobileMsg('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-    if (!mobileVerified && (!sentOtp || otpInput.trim() !== sentOtp)) {
-      setMobileMsg('Tap Send OTP and enter the verification code first.');
-      return;
-    }
-    soundFX.playCoin();
-    setMobileVerified(true);
-    setMobileMsg('Mobile verified! Proceed to Documents to complete KYC.');
-    setKycTab('documents');
-  };
-
-  // Step 1: Prompt popup over the lobby before opening KYC (matches reference screenshot 1)
-  if (!bank && step === 'prompt') {
+  // --- VIEW 1: EXACT PROMPT DIALOG (Screenshot 22-53-37) ---
+  if (view === 'prompt') {
     return (
       <div
-        className="fixed inset-0 z-[85] flex items-center justify-center bg-black/50 px-5"
+        className="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 p-4"
         onClick={onClose}
       >
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="withdraw-prompt-title"
-          className="w-full max-w-[338px] rounded-[4px] overflow-hidden shadow-[0_18px_46px_rgba(0,0,0,0.72)] select-none"
+          className="w-full max-w-[355px] max-h-[90dvh] rounded-md bg-[#343c4a] shadow-2xl overflow-y-auto select-none"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Solid Dark Header */}
-          <header className="relative h-[50px] bg-[#11131a] px-4 flex items-center justify-center">
-            <h2
-              id="withdraw-prompt-title"
-              className="text-[21px] font-black tracking-tight text-white"
-            >
-              Prompt
-            </h2>
+          {/* Dark Header Bar */}
+          <div className="relative bg-[#191d25] py-3 px-4 flex items-center justify-center">
+            <h2 className="text-[19px] font-black text-white tracking-wide">Prompt</h2>
             <button
               type="button"
               onClick={() => {
                 soundFX.playClick();
                 onClose();
               }}
-              aria-label="Close prompt"
-              className="absolute right-3 top-1/2 -translate-y-1/2 w-[30px] h-[30px] rounded-full border-[1.75px] border-white text-white flex items-center justify-center hover:bg-white/10 active:scale-90 transition cursor-pointer"
+              aria-label="Close Prompt"
+              className="absolute right-3 w-7 h-7 rounded-full border-2 border-white text-white flex items-center justify-center cursor-pointer active:scale-90"
             >
-              <X className="w-4 h-4 stroke-[2.4]" />
+              <X className="w-4 h-4 stroke-[2.8]" />
             </button>
-          </header>
+          </div>
 
-          {/* Translucent Charcoal-Slate Body */}
-          <div className="bg-[#2c3442]/90 backdrop-blur-[2px] px-6 pt-7 pb-7 text-center">
-            <p className="text-[16px] leading-[1.42] font-normal text-white">
-              Hello, you must upload the correct beneficiary name + correct IFSC + correct card
-              number to withdraw successfully.
+          {/* Body Text + Sky-Blue Confirm Button */}
+          <div className="px-6 py-7 text-center space-y-6">
+            <p className="text-[16px] leading-snug font-medium text-white">
+              Only game winnings are eligible for withdrawal. This is a demo wallet and no bank payment is processed.
             </p>
+            <WalletSummary player={player} />
+            <p className="text-xs text-amber-200">Use sample details only. Do not enter real banking information or passwords.</p>
             <button
               type="button"
               onClick={() => {
                 soundFX.playClick();
-                setStep('kyc');
+                setView('kyc');
+                setKycTab('mobile');
               }}
-              className="mt-6 inline-flex items-center justify-center min-w-[132px] h-[42px] px-6 rounded-[4px] bg-[#00a8f3] hover:bg-[#0096db] active:scale-95 text-[#09131c] text-[16px] font-medium shadow-sm transition cursor-pointer"
+              className="w-36 py-2.5 rounded-[4px] bg-[#00a2e8] hover:bg-[#0594d4] text-[15px] font-semibold text-slate-950 shadow active:scale-95 transition cursor-pointer"
             >
               Confirm
             </button>
@@ -209,356 +145,245 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
     );
   }
 
-  // Step 2: Full-screen KYC page (matches reference screenshot 2)
-  if (!bank) {
+  // --- VIEW 2: EXACT FULL-SCREEN KYC PAGE (Screenshots 22-53-43 & 22-53-46) ---
+  if (view === 'kyc') {
     return (
       <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80">
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="KYC"
-          className="relative w-full sm:max-w-[430px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#efefef] flex flex-col overflow-hidden sm:rounded-[22px] sm:border-2 sm:border-slate-700 shadow-2xl"
-        >
-          {/* Dark Top App Bar */}
-          <header className="relative h-[56px] bg-[#1a1d26] px-2 flex items-center justify-between shrink-0 select-none">
+        <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#f2f2f2] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-slate-700 shadow-2xl">
+          {/* Top Dark Header Bar */}
+          <div className="relative bg-[#1f232e] h-[54px] px-3 flex items-center justify-center shrink-0">
             <button
               type="button"
               onClick={() => {
                 soundFX.playClick();
                 onClose();
               }}
-              aria-label="Back to lobby"
-              className="w-11 h-11 flex items-center justify-center text-white hover:bg-white/10 rounded-full active:scale-90 transition cursor-pointer"
+              aria-label="Back"
+              className="absolute left-3 p-1 text-white active:scale-90 cursor-pointer"
             >
-              <ChevronLeft className="w-7 h-7 stroke-[2]" />
+              <ChevronLeft className="w-6 h-6" />
             </button>
-            <h1 className="text-[20px] font-normal tracking-wide text-white">KYC</h1>
-            <div className="w-11 h-11" aria-hidden="true" />
-          </header>
+            <span className="text-[19px] font-medium text-white">KYC</span>
+          </div>
 
-          {/* Two-Tab Bar: Mobile | Documents */}
-          <nav
-            aria-label="KYC sections"
-            className="bg-[#efefef] px-4 pt-3.5 pb-1 grid grid-cols-2 shrink-0 select-none"
-          >
+          {/* Mobile | Documents Tabs */}
+          <div className="bg-[#f2f2f2] px-10 pt-5 pb-3 grid grid-cols-2 gap-10">
             <button
               type="button"
               onClick={() => {
                 soundFX.playClick();
                 setKycTab('mobile');
               }}
-              aria-current={kycTab === 'mobile' ? 'page' : undefined}
-              className="flex flex-col items-center justify-center min-h-[44px] cursor-pointer focus-visible:outline-none"
+              className={`pb-2 text-[15px] font-bold border-b-2 transition cursor-pointer ${
+                kycTab === 'mobile'
+                  ? 'text-[#3b82f6] border-[#3b82f6]'
+                  : 'text-slate-800 border-slate-800'
+              }`}
             >
-              <span
-                className={`text-[17px] leading-tight transition-colors ${
-                  kycTab === 'mobile' ? 'font-bold text-[#3485f7]' : 'font-normal text-[#333333]'
-                }`}
-              >
-                Mobile
-              </span>
-              <span
-                className={`mt-2 h-[2.5px] w-[126px] max-w-[82%] transition-colors ${
-                  kycTab === 'mobile' ? 'bg-[#3485f7]' : 'bg-[#333333]'
-                }`}
-              />
+              Mobile
             </button>
-
             <button
               type="button"
               onClick={() => {
                 soundFX.playClick();
                 setKycTab('documents');
               }}
-              aria-current={kycTab === 'documents' ? 'page' : undefined}
-              className="flex flex-col items-center justify-center min-h-[44px] cursor-pointer focus-visible:outline-none"
+              className={`pb-2 text-[15px] font-bold border-b-2 transition cursor-pointer ${
+                kycTab === 'documents'
+                  ? 'text-[#3b82f6] border-[#3b82f6]'
+                  : 'text-slate-800 border-slate-800'
+              }`}
             >
-              <span
-                className={`text-[17px] leading-tight transition-colors ${
-                  kycTab === 'documents'
-                    ? 'font-bold text-[#3485f7]'
-                    : 'font-normal text-[#333333]'
-                }`}
-              >
-                Documents
-              </span>
-              <span
-                className={`mt-2 h-[2.5px] w-[126px] max-w-[82%] transition-colors ${
-                  kycTab === 'documents' ? 'bg-[#3485f7]' : 'bg-[#333333]'
-                }`}
-              />
+              Documents
             </button>
-          </nav>
+          </div>
 
-          {/* Main Form Body */}
-          <div className="flex-1 overflow-y-auto px-6 pt-5 pb-8 bg-[#efefef]">
-            {kycTab === 'documents' ? (
-              <form onSubmit={submitBank} autoComplete="off" className="space-y-3">
-                {(
-                  [
-                    { key: 'ifsc', label: 'ifsc', placeholder: 'IFSC0XXXXXXX' },
-                    { key: 'name', label: 'Account Holder Name', placeholder: '' },
-                    { key: 'account', label: 'Account Number', placeholder: '' },
-                    { key: 'email', label: 'Payee Email', placeholder: '' },
-                  ] as const
-                ).map((field) => (
-                  <label key={field.key} className="block text-[15px] font-normal text-[#2b2b2b]">
-                    <span className="block mb-1">{field.label}</span>
-                    <div className="flex items-center h-[46px] rounded-[7px] border border-[#9d9d9d] bg-[#ebebeb] px-3 focus-within:border-[#3485f7] focus-within:bg-[#f5f8ff] transition-colors">
+          {/* Tab Body */}
+          <div className="flex-1 overflow-y-auto px-6 pt-3 pb-6">
+            {kycTab === 'mobile' ? (
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-[#f8dbd8] flex items-center justify-center">
+                    <Smartphone className="w-6 h-6 text-[#e46044]" />
+                  </div>
+                  <span className="text-[16px] font-medium text-slate-900">Verify Your Mobile</span>
+                </div>
+
+                <p className="text-[13px] leading-snug text-[#94a8c4]">
+                  Please use the phone number wihich is bounded with Pay TM account
+                </p>
+
+                {/* Phone Number Input */}
+                <div className="flex items-center rounded-[5px] border border-[#96a9c4] bg-white px-3 h-[44px]">
+                  <Smartphone className="w-5 h-5 text-[#6682a6] shrink-0" />
+                  <span className="mx-2.5 h-5 w-[1px] bg-[#96a9c4]" />
+                  <input
+                    type="tel"
+                    placeholder="Phone number"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="flex-1 bg-transparent text-[14px] text-slate-800 placeholder:text-slate-500 focus:outline-none"
+                  />
+                </div>
+
+                {/* Password Input */}
+                <div className="flex items-center rounded-[5px] border border-[#96a9c4] bg-white px-3 h-[44px]">
+                  <Lock className="w-5 h-5 text-[#6682a6] shrink-0" />
+                  <span className="mx-2.5 h-5 w-[1px] bg-[#96a9c4]" />
+                  <input
+                    type={showPwd ? 'text' : 'password'}
+                    placeholder="Password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="flex-1 bg-transparent text-[14px] text-slate-800 placeholder:text-slate-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPwd((s) => !s)}
+                    className="text-[#994356] cursor-pointer"
+                  >
+                    {showPwd ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+                  </button>
+                </div>
+
+                {/* Centered Blue Upgrade Button (OTP removed) */}
+                <div className="pt-4 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (phone.trim().length < 6) {
+                        flash('Please enter your mobile number.');
+                        return;
+                      }
+                      if (password.trim().length < 4) {
+                        flash('Please enter your password (at least 4 characters).');
+                        return;
+                      }
+                      soundFX.playWin();
+                      persistKyc({ ...savedKyc, phone: phone.trim(), mobileVerified: true });
+                      flash('Mobile verified! Now complete Documents tab.');
+                      setKycTab('documents');
+                    }}
+                    className="w-[155px] h-[42px] rounded-[4px] bg-[#3686f7] hover:bg-[#2574e6] text-white text-[16px] font-medium shadow active:scale-95 transition cursor-pointer"
+                  >
+                    Upgrade
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                {[
+                  {
+                    label: 'ifsc',
+                    placeholder: 'IFSC0XXXXXXX',
+                    value: ifsc,
+                    setter: setIfsc,
+                  },
+                  {
+                    label: 'Account Holder Name',
+                    placeholder: '',
+                    value: holderName,
+                    setter: setHolderName,
+                  },
+                  {
+                    label: 'Account Number',
+                    placeholder: '',
+                    value: accountNumber,
+                    setter: setAccountNumber,
+                  },
+                  {
+                    label: 'Payee Email',
+                    placeholder: '',
+                    value: payeeEmail,
+                    setter: setPayeeEmail,
+                  },
+                ].map((field) => (
+                  <div key={field.label}>
+                    <label className="block text-[14px] text-slate-800 mb-1">{field.label}</label>
+                    <div className="flex items-center rounded-[6px] border border-slate-400 bg-[#ededed] px-3 h-[44px]">
                       <input
                         type="text"
-                        autoComplete="off"
-                        inputMode={field.key === 'account' ? 'numeric' : 'text'}
                         placeholder={field.placeholder}
-                        value={form[field.key]}
-                        maxLength={field.key === 'account' ? 20 : 80}
-                        required={field.key !== 'email'}
-                        disabled={busy}
-                        onChange={(e) =>
-                          setForm((previous) => ({ ...previous, [field.key]: e.target.value }))
-                        }
-                        className="min-w-0 flex-1 bg-transparent text-[15px] text-[#222222] placeholder:text-[#5c5c5c] focus:outline-none"
+                        value={field.value}
+                        onChange={(e) => field.setter(e.target.value)}
+                        className="flex-1 bg-transparent text-[14px] text-slate-800 placeholder:text-slate-500 focus:outline-none"
                       />
                       <button
                         type="button"
-                        aria-label={'Clear ' + field.label}
-                        onClick={() => {
-                          soundFX.playClick();
-                          setForm((previous) => ({ ...previous, [field.key]: '' }));
-                        }}
-                        disabled={busy}
-                        className="-mr-1.5 p-2 flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+                        onClick={() => field.setter('')}
+                        aria-label={`Clear ${field.label}`}
+                        className="w-5 h-5 rounded-full bg-[#a2b2cc] text-white flex items-center justify-center cursor-pointer active:scale-90 shrink-0"
                       >
-                        <span className="w-[21px] h-[21px] rounded-full bg-[#9eb0cc] hover:bg-[#8297b8] text-white flex items-center justify-center transition-colors">
-                          <X className="w-3.5 h-3.5 stroke-[2.5]" />
-                        </span>
+                        <X className="w-3.5 h-3.5 stroke-[2.5]" />
                       </button>
                     </div>
-                  </label>
+                  </div>
                 ))}
 
-                {/* "what is KYC" trigger row */}
-                <div className="pt-4 pb-2 flex items-center justify-between gap-2">
+                {/* what is KYC info row */}
+                <button
+                  type="button"
+                  onClick={() => setShowKycInfo((v) => !v)}
+                  className="flex items-center gap-2 pt-2 text-[14px] text-slate-700 cursor-pointer"
+                >
+                  <Info className="w-6 h-6 text-slate-500 stroke-[1.6]" />
+                  <span>what is KYC</span>
+                </button>
+
+                {showKycInfo && (
+                  <div className="rounded-lg bg-blue-50 border border-blue-200 p-2.5 text-xs text-slate-700">
+                    KYC (Know Your Customer) links your beneficiary name, IFSC code, and bank
+                    account so withdrawals can be processed cleanly in this demo wallet.
+                  </div>
+                )}
+
+                {/* Full-width Blue Submit Button */}
+                <div className="pt-3">
                   <button
                     type="button"
                     onClick={() => {
-                      soundFX.playClick();
-                      setShowKycInfo(true);
+                      if (!ifsc.trim() || !holderName.trim() || !accountNumber.trim()) {
+                        flash('Please fill IFSC, Account Holder Name, and Account Number.');
+                        return;
+                      }
+                      soundFX.playWin();
+                      persistKyc({
+                        ...savedKyc,
+                        ifsc: ifsc.trim().toUpperCase(),
+                        holderName: holderName.trim(),
+                        accountNumber: accountNumber.trim(),
+                        email: payeeEmail.trim(),
+                        docsVerified: true,
+                      });
+                      setView('withdraw_form');
                     }}
-                    className="inline-flex items-center gap-2.5 text-[#333333] hover:text-[#111111] py-1 cursor-pointer"
+                    className="w-full h-[46px] rounded-[6px] bg-[#3686f7] hover:bg-[#2574e6] text-white text-[16px] font-medium shadow active:scale-98 transition cursor-pointer"
                   >
-                    <Info className="w-[26px] h-[26px] text-[#666666] stroke-[1.6] shrink-0" />
-                    <span className="text-[16px] font-normal">what is KYC</span>
+                    Submit
                   </button>
-                </div>
-
-                {msg && (
-                  <div
-                    role="status"
-                    className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700 leading-relaxed flex flex-wrap items-center justify-between gap-2"
-                  >
-                    <span>{msg}</span>
-                    <button
-                      type="button"
-                      onClick={fillExample}
-                      className="text-[#2574e6] font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
-                    >
-                      Fill sample details
-                    </button>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full h-[46px] rounded-[6px] bg-[#3584f7] hover:bg-[#2574e6] active:scale-[0.99] text-white text-[17px] font-normal tracking-wide shadow-sm transition cursor-pointer disabled:opacity-50"
-                >
-                  {busy ? 'Submitting…' : 'Submit'}
-                </button>
-
-                <div className="pt-3 text-center space-y-1">
-                  <p className="text-[11px] text-[#7a7f8a] leading-relaxed">
-                    Demo wallet — simulated verification only. No bank transfer will occur.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={fillExample}
-                    disabled={busy}
-                    className="text-[12px] font-medium text-[#3584f7] hover:underline underline-offset-2 cursor-pointer disabled:opacity-50"
-                  >
-                    Fill sample details
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <form onSubmit={handleSubmitMobile} autoComplete="off" className="space-y-3">
-                <label className="block text-[15px] font-normal text-[#2b2b2b]">
-                  <span className="block mb-1">Mobile Number</span>
-                  <div className="flex items-center h-[46px] rounded-[7px] border border-[#9d9d9d] bg-[#ebebeb] px-3 focus-within:border-[#3485f7] focus-within:bg-[#f5f8ff] transition-colors">
-                    <span className="text-[15px] text-[#444444] pr-2 mr-2 border-r border-[#bcbcbc] select-none">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      placeholder="10-digit mobile number"
-                      value={mobileNumber}
-                      maxLength={10}
-                      onChange={(e) => setMobileNumber(e.target.value.replace(/\D/g, ''))}
-                      className="min-w-0 flex-1 bg-transparent text-[15px] text-[#222222] placeholder:text-[#5c5c5c] focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      aria-label="Clear Mobile Number"
-                      onClick={() => {
-                        soundFX.playClick();
-                        setMobileNumber('');
-                      }}
-                      className="-mr-1.5 p-2 flex items-center justify-center shrink-0 cursor-pointer"
-                    >
-                      <span className="w-[21px] h-[21px] rounded-full bg-[#9eb0cc] hover:bg-[#8297b8] text-white flex items-center justify-center transition-colors">
-                        <X className="w-3.5 h-3.5 stroke-[2.5]" />
-                      </span>
-                    </button>
-                  </div>
-                </label>
-
-                <label className="block text-[15px] font-normal text-[#2b2b2b]">
-                  <span className="block mb-1">Verification Code</span>
-                  <div className="flex items-center h-[46px] rounded-[7px] border border-[#9d9d9d] bg-[#ebebeb] pl-3 pr-1.5 focus-within:border-[#3485f7] focus-within:bg-[#f5f8ff] transition-colors">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      placeholder="Enter OTP"
-                      value={otpInput}
-                      maxLength={6}
-                      onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))}
-                      className="min-w-0 flex-1 bg-transparent text-[15px] text-[#222222] placeholder:text-[#5c5c5c] focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleSendOtp}
-                      className="px-3 h-[34px] rounded-[5px] bg-[#3584f7] hover:bg-[#2574e6] text-white text-[13px] font-medium shrink-0 cursor-pointer transition-colors"
-                    >
-                      {sentOtp ? 'Resend' : 'Send OTP'}
-                    </button>
-                  </div>
-                </label>
-
-                {mobileVerified && (
-                  <div className="rounded-[6px] border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12px] text-emerald-800 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Mobile number verified for this account.</span>
-                  </div>
-                )}
-
-                {mobileMsg && (
-                  <p
-                    role="status"
-                    className="rounded-[6px] border border-blue-200 bg-blue-50 px-3 py-2 text-[12px] text-slate-700"
-                  >
-                    {mobileMsg}
-                  </p>
-                )}
-
-                <div className="pt-4 pb-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setShowKycInfo(true);
-                    }}
-                    className="inline-flex items-center gap-2.5 text-[#333333] hover:text-[#111111] py-1 cursor-pointer"
-                  >
-                    <Info className="w-[26px] h-[26px] text-[#666666] stroke-[1.6] shrink-0" />
-                    <span className="text-[16px] font-normal">what is KYC</span>
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full h-[46px] rounded-[6px] bg-[#3584f7] hover:bg-[#2574e6] active:scale-[0.99] text-white text-[17px] font-normal tracking-wide shadow-sm transition cursor-pointer"
-                >
-                  Submit
-                </button>
-              </form>
-            )}
-          </div>
-
-          {/* "What is KYC" Info Dialog */}
-          {showKycInfo && (
-            <div
-              className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 px-5"
-              onClick={() => setShowKycInfo(false)}
-            >
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="What is KYC"
-                className="w-full max-w-[330px] rounded-[6px] overflow-hidden bg-white shadow-2xl"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="h-[46px] bg-[#1a1d26] px-4 flex items-center justify-between text-white">
-                  <h2 className="text-[16px] font-semibold">What is KYC?</h2>
-                  <button
-                    type="button"
-                    aria-label="Close KYC info"
-                    onClick={() => setShowKycInfo(false)}
-                    className="w-7 h-7 rounded-full border border-white/80 flex items-center justify-center cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                <div className="p-4 text-[13px] text-[#333333] space-y-2.5 leading-relaxed">
-                  <p>
-                    KYC (Know Your Customer) verifies your beneficiary name, IFSC code, and account
-                    details before unlocking withdrawal requests.
-                  </p>
-                  <p className="text-[#5c6470]">
-                    This is a demo game wallet with simulated verification only. Do not enter real
-                    bank credentials — use the fictional sample details to test the full flow.
-                  </p>
-                  <div className="pt-2 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        fillExample();
-                        setKycTab('documents');
-                        setShowKycInfo(false);
-                      }}
-                      className="flex-1 h-[40px] rounded-[6px] bg-[#3584f7] hover:bg-[#2574e6] text-white text-[14px] font-medium cursor-pointer"
-                    >
-                      Fill Sample Details
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowKycInfo(false)}
-                      className="px-4 h-[40px] rounded-[6px] border border-slate-300 text-slate-700 text-[14px] font-medium cursor-pointer"
-                    >
-                      Close
-                    </button>
-                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+
+            {msg && (
+              <div className="mt-4 rounded-lg bg-slate-800 text-amber-200 text-xs font-semibold px-3 py-2 text-center">
+                {msg}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
   }
 
+  // --- VIEW 3: WITHDRAW FORM (After KYC verified) ---
   return (
     <div
       className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-3"
       onClick={onClose}
     >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Withdrawal"
-        className="w-full max-w-[366px] max-h-[92dvh] rounded-xl border-2 border-[#e5b34b] bg-gradient-to-b from-[#0f5c41] via-[#0a4330] to-[#06291d] shadow-2xl overflow-y-auto"
+        className="w-full max-w-[366px] max-h-[92dvh] rounded-xl border-2 border-[#e5b34b] bg-gradient-to-b from-[#0f5c41] via-[#0a4330] to-[#06291d] shadow-2xl overflow-y-auto select-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-b from-[#147451] to-[#0b4b34] border-b border-amber-300/35">
@@ -566,154 +391,80 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close withdrawal"
             className="w-8 h-8 rounded-full bg-gradient-to-b from-[#ffe27a] to-[#c77508] text-[#5e2200] flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5 stroke-[3]" />
           </button>
         </div>
-        <div className="p-4 space-y-3 text-emerald-100">
+
+        <div className="p-4 space-y-3">
           <WalletSummary player={player} />
-          <div className="rounded-lg bg-black/35 border border-emerald-300/25 p-2.5 flex items-start gap-2 text-[11px] leading-relaxed">
-            <Info className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-            <p>
-              <strong className="text-amber-200">
-                Minimum withdrawal {money(MIN_WITHDRAWAL)}
-              </strong>
-              <br />
-              Demo wallet: verification and processing are simulated; no real bank transfers. Only
-              game winnings qualify.
-            </p>
-          </div>
-          <form onSubmit={submit} className="space-y-3">
-            <div className="rounded-lg bg-emerald-950/60 border border-emerald-400/30 p-3 space-y-2">
-              <label
-                className="font-bold text-amber-200 text-sm flex items-center gap-2"
-                htmlFor="withdraw-account"
-              >
-                <Banknote className="w-4 h-4" /> Select Bank Account
-              </label>
-              <select
-                id="withdraw-account"
-                value={selectedAccount}
-                onChange={(e) => setSelectedAccount(e.target.value)}
-                disabled={busy || !verified}
-                required={verified}
-                className="w-full rounded-lg bg-[#092e25] border border-emerald-400/40 px-3 py-2 text-sm text-white disabled:opacity-60"
-              >
-                <option value="">Select account</option>
-                <option value={bank.sampleAccount}>
-                  {details?.bank} · ****{details?.last4}
-                </option>
-              </select>
-              <dl className="text-xs space-y-1.5">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-emerald-200/80">Account Holder</dt>
-                  <dd>{details?.name}</dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-emerald-200/80">IFSC</dt>
-                  <dd>{details?.ifsc}</dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-emerald-200/80">Account Number</dt>
-                  <dd>****{details?.last4}</dd>
-                </div>
-              </dl>
-            </div>
-            {!verified ? (
-              <div
-                role="status"
-                className="rounded-lg border border-amber-400/50 bg-amber-950/60 p-3 space-y-1"
-              >
-                <div className="flex items-center gap-2 text-amber-200 text-sm font-bold">
-                  <Clock3 className="w-5 h-5" /> Bank Verification Pending
-                </div>
-                <p className="text-xs">Estimated verification: 5–7 days</p>
-                <p className="text-xs">Review due: {date(bank.reviewAt)} IST</p>
-                <p className="text-xs text-amber-100/80">
-                  Withdrawal is locked until the simulated verification completes.
-                </p>
+          <p className="text-[11px] text-emerald-100/80">Only winnings can be withdrawn. Demo requests do not initiate a bank transfer.</p>
+
+          <div className="rounded-lg bg-emerald-950/60 border border-emerald-400/30 px-3 py-2 text-xs text-emerald-100 flex items-center justify-between">
+            <div>
+              <div className="font-bold text-amber-200">{savedKyc.holderName}</div>
+              <div className="text-[10.5px] text-emerald-200/80">
+                {savedKyc.ifsc} · ****{savedKyc.accountNumber.slice(-4)}
               </div>
-            ) : (
-              <>
-                <div
-                  role="status"
-                  className="rounded-lg border border-emerald-400/50 bg-emerald-900/50 p-2.5 flex items-center gap-2 text-emerald-200 text-sm font-bold"
-                >
-                  <CheckCircle2 className="w-5 h-5 shrink-0" /> Bank Verification Complete
-                </div>
-                <label className="block text-xs font-bold">
-                  Enter withdrawal amount (₹)
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={MIN_WITHDRAWAL}
-                    max={player.withdrawableBalance}
-                    step="0.01"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    disabled={!enough || busy}
-                    placeholder="Minimum ₹5,000"
-                    className="mt-1 w-full rounded-lg bg-black/40 border border-emerald-400/35 px-3 py-2.5 text-sm text-white font-bold tabular-nums focus:outline-none focus:border-amber-300 disabled:opacity-50"
-                    required
-                  />
-                </label>
-                {!enough && (
-                  <p className="text-xs text-amber-200">
-                    Minimum winning balance required: ₹5,000. Bonuses cannot be withdrawn.
-                  </p>
-                )}
-                <p className="text-xs">Estimated processing: 7–14 days.</p>
-                <button
-                  type="submit"
-                  disabled={busy || !amountValid || selectedAccount !== bank.sampleAccount}
-                  className="btn-withdraw-3d w-full py-2.5 rounded-xl text-[15px] font-black text-[#0b4403] disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {busy ? 'SUBMITTING…' : 'SUBMIT WITHDRAWAL'}
-                </button>
-              </>
-            )}
-          </form>
-          {msg && (
-            <div
-              role="status"
-              className="rounded-lg bg-black/45 border border-amber-300/40 px-3 py-2 text-xs text-amber-200 font-semibold"
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setView('kyc');
+                setKycTab('documents');
+              }}
+              className="px-2 py-1 rounded bg-white/10 text-[10px] font-bold text-amber-200 cursor-pointer"
             >
+              Edit KYC
+            </button>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-emerald-100 mb-1">Amount (₹)</label>
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              max={player.withdrawableBalance}
+              value={withdrawAmt}
+              onChange={(e) => setWithdrawAmt(e.target.value)}
+              className="w-full rounded-lg bg-black/40 border border-emerald-400/35 px-3 py-2 text-sm text-white font-bold tabular-nums focus:outline-none focus:border-amber-300"
+            />
+          </div>
+
+          {msg && (
+            <div className="rounded-lg bg-black/45 border border-amber-300/40 px-3 py-2 text-xs text-amber-200 font-semibold">
               {msg}
             </div>
           )}
-          {requests.length > 0 && (
-            <section className="space-y-2">
-              <h3 className="font-bold text-sm text-amber-200">Withdrawal History</h3>
-              {requests.map((request) => (
-                <article
-                  key={request.id}
-                  className="rounded-lg border border-emerald-300/25 bg-black/30 p-3 space-y-1"
-                >
-                  <div className="flex justify-between gap-2 text-sm font-bold">
-                    <span>{money(request.amount)}</span>
-                    <span
-                      className={
-                        request.status === 'pending' ? 'text-amber-200' : 'text-emerald-300'
-                      }
-                    >
-                      {request.status === 'pending' ? 'Pending' : 'Review complete'}
-                    </span>
-                  </div>
-                  <p className="text-[11px]">Submitted: {date(request.submittedAt)} IST</p>
-                  <p className="text-[11px]">
-                    {request.status === 'pending'
-                      ? 'Estimated processing: 7–14 days'
-                      : 'Simulation complete — no payment sent.'}
-                  </p>
-                  {request.status === 'pending' && (
-                    <p className="text-[11px]">Review due: {date(request.reviewAt)} IST</p>
-                  )}
-                </article>
-              ))}
-            </section>
-          )}
+
+          <button
+            type="button"
+            disabled={withdrawing || player.withdrawableBalance <= 0}
+            onClick={async () => {
+              if (withdrawing) return;
+              const val = Number(withdrawAmt);
+              if (!validAmount(val) || val > player.withdrawableBalance) {
+                flash('Enter an amount within your winning balance. Bonuses cannot be withdrawn.');
+                return;
+              }
+              setWithdrawing(true);
+              try {
+                const ok = await onWithdraw(val, 'demo');
+                if (ok) {
+                  soundFX.playCoin();
+                  flash(`Demo withdrawal of ₹${val.toFixed(2)} recorded.`);
+                } else {
+                  soundFX.playLoss();
+                  flash('Withdrawal not recorded. Check your current winning balance.');
+                }
+              } finally { setWithdrawing(false); }
+            }}
+            className="btn-withdraw-3d w-full py-2.5 rounded-xl text-[15px] font-black text-[#0b4403] active:scale-97 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {withdrawing ? 'SAVING…' : 'CONFIRM WITHDRAW'}
+          </button>
         </div>
       </div>
     </div>
@@ -724,22 +475,11 @@ function WalletSummary({ player }: { player: PlayerState }) {
   return (
     <div className="rounded-lg bg-black/35 border border-emerald-300/20 p-3 text-left">
       <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-        <div>
-          <div className="text-[11px] text-emerald-200/80">Withdrawable Winning Balance</div>
-          <div className="text-[24px] font-black text-[#ffd541] tabular-nums">
-            {money(player.withdrawableBalance)}
-          </div>
-        </div>
+        <div><div className="text-[11px] text-emerald-200/80">Withdrawable Winning Balance</div><div className="text-[24px] font-black text-[#ffd541] tabular-nums">₹{player.withdrawableBalance.toFixed(2)}</div></div>
         <Wallet className="w-8 h-8 text-amber-300 shrink-0" />
       </div>
-      <div className="flex items-center justify-between gap-2 pt-2 text-xs text-emerald-100">
-        <span>Normal / Bonus Balance</span>
-        <strong className="tabular-nums">{money(normalBalance(player))}</strong>
-      </div>
-      <div className="flex items-center justify-between gap-2 pt-1 text-xs text-emerald-100">
-        <span>Total Playable Balance</span>
-        <strong className="tabular-nums">{money(player.balance)}</strong>
-      </div>
+      <div className="flex items-center justify-between gap-2 pt-2 text-xs text-emerald-100"><span>Normal / Bonus Balance</span><strong className="tabular-nums">₹{normalBalance(player).toFixed(2)}</strong></div>
+      <div className="flex items-center justify-between gap-2 pt-1 text-xs text-emerald-100"><span>Total Playable Balance</span><strong className="tabular-nums">₹{player.balance.toFixed(2)}</strong></div>
     </div>
   );
 }
