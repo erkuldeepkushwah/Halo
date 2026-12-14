@@ -4,6 +4,7 @@ import { soundFX } from '../../utils/sound';
 import { AuthModalMode, AuthModals } from './AuthModals';
 
 interface AuthLandingPageProps {
+  onAuthPending: (mode: AuthModalMode | null) => void;
   onGuestLogin: () => void;
   onOpenSupport: () => void;
 }
@@ -261,6 +262,7 @@ const LudoCrestArtwork: React.FC = () => (
 );
 
 export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
+  onAuthPending,
   onGuestLogin,
   onOpenSupport,
 }) => {
@@ -411,9 +413,7 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
         <AuthModals
           initialMode={authModal}
           onClose={() => setAuthModal(null)}
-          onAuthSuccess={() => {
-            setAuthModal(null);
-          }}
+          onAuthPending={onAuthPending}
         />
       )}
     </div>

@@ -1,9 +1,18 @@
 import { authError, mobileAuth } from '../../firebase';
 import React, { useState } from 'react';
-import { Check, Eye, EyeOff, Lock, Smartphone, X } from 'lucide-react';
+import { Check, Eye, EyeOff, LoaderCircle, Lock, Smartphone, X } from 'lucide-react';
 import { soundFX } from '../../utils/sound';
 
 export type AuthModalMode = 'login' | 'register';
+
+export function AuthProgress({ mode }: { mode: AuthModalMode }) {
+  return (
+    <span className="inline-flex items-center justify-center gap-2 align-middle">
+      <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" />
+      {mode === 'register' ? 'Join…' : 'Login…'}
+    </span>
+  );
+}
 
 const REMEMBER_KEY = 'halo_remembered_mobile';
 function rememberedNumber() {
@@ -14,13 +23,13 @@ function rememberedNumber() {
 interface AuthModalsProps {
   initialMode: AuthModalMode;
   onClose: () => void;
-  onAuthSuccess: () => void;
+  onAuthPending: (mode: AuthModalMode | null) => void;
 }
 
 export const AuthModals: React.FC<AuthModalsProps> = ({
   initialMode,
   onClose,
-  onAuthSuccess,
+  onAuthPending,
 }) => {
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [phone, setPhone] = useState(initialMode === 'login' ? rememberedNumber() : '');
@@ -46,6 +55,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
       return;
     }
     setBusy(true);
+    onAuthPending(mode);
     setErrorMsg('');
     try {
       const mobile = await mobileAuth(phone, password, mode);
@@ -53,10 +63,10 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
         if (remember) localStorage.setItem(REMEMBER_KEY, mobile.slice(-10));
         else localStorage.removeItem(REMEMBER_KEY);
       } catch { /* Remembering the number is optional. */ }
-      onAuthSuccess();
+      // Firebase's auth observer replaces this form with the profile loading screen.
     } catch (error) {
+      onAuthPending(null);
       setErrorMsg(authError(error));
-    } finally {
       setBusy(false);
     }
   };
@@ -191,10 +201,10 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
           )}
           {/* Primary Warm-Gold Submit Button */}
           <button
-            type="submit" disabled={busy}
+            type="submit" disabled={busy} aria-live="polite"
             className="w-full h-[46px] rounded-[5px] bg-[#d9ac71] hover:bg-[#e4ba82] active:scale-[0.98] text-[#3a1904] text-[18px] font-bold tracking-wide shadow-[0_3px_10px_rgba(0,0,0,0.35)] transition cursor-pointer"
           >
-            {busy ? 'Please wait…' : mode === 'login' ? 'Login' : 'Register'}
+            {busy ? <AuthProgress mode={mode} /> : mode === 'login' ? 'Login' : 'Register'}
           </button>
 
           {/* Bottom Switch Links */}
