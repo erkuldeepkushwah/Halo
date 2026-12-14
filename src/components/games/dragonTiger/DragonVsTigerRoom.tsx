@@ -1,3 +1,4 @@
+import { useTableAudio } from './useTableAudio';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle, TrendingUp, Users, Volume2 } from 'lucide-react';
 import { TICKER_ANNOUNCEMENTS } from '../../../data/lobbyData';
@@ -276,6 +277,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   onToggleSound,
   onTigerKingUpdate,
 }) => {
+  const { playEffect, playChipThrow } = useTableAudio(player.soundEnabled, player.musicEnabled);
   const [phase, setPhase] = useState<RoundPhase>('betting');
   const [roundId, setRoundId] = useState<number>(1);
   const [timer, setTimer] = useState<number>(14);
@@ -436,7 +438,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   // Initial Game Start Clash -> Deal Cards -> Start Betting & VIP entry banner
   useEffect(() => {
     const tDeal = window.setTimeout(() => {
-      soundFX.playChip();
+      playChipThrow(true);
       setCardsDealt(true);
     }, 450);
     const tIntro = window.setTimeout(() => setShowStartIntro(false), 2450);
@@ -610,6 +612,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         window.setTimeout(() => setOtherThrowPulse(false), 240);
       }
       if (threwAny) {
+        playChipThrow(true);
         setTablePools((prev) => ({
           Tie: prev.Tie + poolDelta.Tie,
           D: prev.D + poolDelta.D,
@@ -629,8 +632,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         const nextVal = prev - 1;
         timerRef.current = nextVal;
         setTimer(nextVal);
-        if (phaseRef.current === 'betting' && nextVal <= 3) {
-          soundFX.playWheelTick();
+        if (phaseRef.current === 'betting' && nextVal <= 5) {
+          playEffect('tick');
         }
         return;
       }
@@ -644,7 +647,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         setPhase('stop');
         setTimer(1);
         setShowStartIntro(false);
-        soundFX.playClick();
+        playEffect('timer-end');
         return;
       }
 
@@ -670,13 +673,13 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
 
         // Step 1: Sequential 3D Flip — Dragon first
         scheduleTimeout(() => {
-          soundFX.playClick();
+          playEffect('card-flip');
           setRevealDragon(true);
         }, 450);
 
         // Step 2: Sequential 3D Flip — Tiger second
         scheduleTimeout(() => {
-          soundFX.playClick();
+          playEffect('card-flip');
           setRevealTiger(true);
         }, 1250);
 
@@ -686,10 +689,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           const expectedPayout = (myBetsRef.current[winner] ?? 0) * mult;
           setRoundWinPayout(expectedPayout);
           setRoundWinner(winner);
-          if (myBetsRef.current[winner] > 0) {
-            soundFX.playWin();
-          } else if (myBetsRef.current.D + myBetsRef.current.T + myBetsRef.current.Tie > 0) {
-            soundFX.playLoss();
+          if (winner !== 'Tie') {
+            playEffect(winner === 'D' ? 'dragon-roar' : 'tiger-roar', 0.9);
           }
         }, 1850);
 
@@ -723,7 +724,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               3,
               45
             );
-            soundFX.playChip();
+            playChipThrow(true);
           }
 
           // Dealer payout chips for winning seated players
@@ -872,7 +873,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             scheduleTimeout(() => setBalancePulse(false), 600);
 
             if (grossPayout > 0) {
-              soundFX.playCoin();
+              playEffect('single-coin');
               if (netDelta > 0) {
                 setWinStreak((s) => s + 1);
               } else if (netDelta < 0) {
@@ -1007,7 +1008,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       setCardsDealt(false);
       setShowStartIntro(true);
       scheduleTimeout(() => {
-        soundFX.playChip();
+        playChipThrow(true);
         setCardsDealt(true);
       }, 450);
       scheduleTimeout(() => setShowStartIntro(false), 2450);
@@ -1042,7 +1043,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       return;
     }
 
-    soundFX.playChip();
+    playChipThrow();
     const zoneLabel = zone === 'D' ? 'Dragon' : zone === 'T' ? 'Tiger' : 'Tie';
     onAdjustBalance(-selectedChip, `Dragon VS Tiger Bet (${zoneLabel})`, selectedChip);
 
@@ -1089,7 +1090,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       return;
     }
 
-    soundFX.playCoin();
+    playChipThrow();
     onAdjustBalance(-needed, 'Dragon VS Tiger Rebet', needed);
 
     let zoneOffset = 0;
