@@ -19,7 +19,7 @@ import { LudoBoard } from './LudoBoard';
 import { LudoLobbyView } from './LudoLobbyView';
 import { CountdownAvatar, DiceFace, SkipDots } from './LudoPieces';
 import {
-  BOT_NAMES,
+  BOT_PLAYERS,
   COLOR_THEME,
   ContestFilter,
   Coord,
@@ -199,103 +199,62 @@ function pickBestAiToken(
 }
 
 function createInitialSeats(playerName: string, playerCount: 2 | 4): LudoSeat[] {
-  const otherBots = BOT_NAMES.filter((n) => n !== 'Neha').sort(() => Math.random() - 0.5);
+  const shuffledBots = [...BOT_PLAYERS];
+  for (let index = shuffledBots.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffledBots[index], shuffledBots[swapIndex]] = [shuffledBots[swapIndex], shuffledBots[index]];
+  }
+
   const tableHandle = playerName === 'Player_44068..' ? 'User_9197xxx' : playerName;
   const makeTokens = (color: LudoColor): LudoToken[] =>
     [0, 1, 2, 3].map((id) => ({ id, color, step: 0 }));
 
+  const humanSeat: LudoSeat = {
+    color: 'yellow',
+    name: tableHandle,
+    avatarIndex: 0,
+    isHuman: true,
+    moverLabel: 'First Mover',
+    tokens: makeTokens('yellow'),
+    score: 0,
+    movesUsed: 0,
+    skips: 0,
+    hasLeft: false,
+    cutsMade: 0,
+    homesReached: 0,
+  };
+
+  const makeBotSeat = (
+    color: LudoColor,
+    botIndex: number,
+    moverLabel: string
+  ): LudoSeat => {
+    const bot = shuffledBots[botIndex];
+    return {
+      color,
+      name: bot.name,
+      avatarIndex: bot.gender === 'female' ? 0 : 2,
+      isHuman: false,
+      moverLabel,
+      tokens: makeTokens(color),
+      score: 0,
+      movesUsed: 0,
+      skips: 0,
+      hasLeft: false,
+      cutsMade: 0,
+      homesReached: 0,
+    };
+  };
+
   if (playerCount === 2) {
-    // 2 Players: Human (Yellow, Bottom-Left) vs Neha (Red, Bottom-Right dock)
-    return [
-      {
-        color: 'yellow',
-        name: tableHandle,
-        avatarIndex: 0,
-        isHuman: true,
-        moverLabel: 'First Mover',
-        tokens: makeTokens('yellow'),
-        score: 0,
-        movesUsed: 0,
-        skips: 0,
-        hasLeft: false,
-        cutsMade: 0,
-        homesReached: 0,
-      },
-      {
-        color: 'red',
-        name: 'Neha',
-        avatarIndex: 1,
-        isHuman: false,
-        moverLabel: 'Second Mover',
-        tokens: makeTokens('red'),
-        score: 0,
-        movesUsed: 0,
-        skips: 0,
-        hasLeft: false,
-        cutsMade: 0,
-        homesReached: 0,
-      },
-    ];
+    return [humanSeat, makeBotSeat('red', 0, 'Second Mover')];
   }
 
-  // 4 Players: Clockwise Yellow -> Blue -> Red -> Green (Neha on Bottom-Right Green)
   return [
-    {
-      color: 'yellow',
-      name: tableHandle,
-      avatarIndex: 0,
-      isHuman: true,
-      moverLabel: 'First Mover',
-      tokens: makeTokens('yellow'),
-      score: 0,
-      movesUsed: 0,
-      skips: 0,
-      hasLeft: false,
-      cutsMade: 0,
-      homesReached: 0,
-    },
-    {
-      color: 'blue',
-      name: otherBots[0],
-      avatarIndex: 2,
-      isHuman: false,
-      moverLabel: 'Second Mover',
-      tokens: makeTokens('blue'),
-      score: 0,
-      movesUsed: 0,
-      skips: 0,
-      hasLeft: false,
-      cutsMade: 0,
-      homesReached: 0,
-    },
-    {
-      color: 'red',
-      name: otherBots[1],
-      avatarIndex: 3,
-      isHuman: false,
-      moverLabel: 'Third Mover',
-      tokens: makeTokens('red'),
-      score: 0,
-      movesUsed: 0,
-      skips: 0,
-      hasLeft: false,
-      cutsMade: 0,
-      homesReached: 0,
-    },
-    {
-      color: 'green',
-      name: 'Neha',
-      avatarIndex: 1,
-      isHuman: false,
-      moverLabel: 'Fourth Mover',
-      tokens: makeTokens('green'),
-      score: 0,
-      movesUsed: 0,
-      skips: 0,
-      hasLeft: false,
-      cutsMade: 0,
-      homesReached: 0,
-    },
+    humanSeat,
+    makeBotSeat('blue', 0, 'Second Mover'),
+    makeBotSeat('red', 1, 'Third Mover'),
+    makeBotSeat('green', 2, 'Fourth Mover'),
   ];
 }
 

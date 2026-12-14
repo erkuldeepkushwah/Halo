@@ -5,6 +5,7 @@ import {
   Gift,
   Headphones,
   MailOpen,
+  Lock,
   Share2,
   Volume2,
   VolumeX,
@@ -18,7 +19,6 @@ interface UtilityModalsProps {
   modal: ModalType;
   player: PlayerState;
   onClose: () => void;
-  onAddCash: (amount: number, bonus: number) => void;
   onWithdraw: (amount: number, upiId: string) => boolean;
   onClaimMail: (mailId: string) => void;
   onMarkMailRead: (mailId: string) => void;
@@ -66,7 +66,6 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   modal,
   player,
   onClose,
-  onAddCash,
   onWithdraw,
   onClaimMail,
   onMarkMailRead,
@@ -75,7 +74,6 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   onOpenModal,
   onReferBonus,
 }) => {
-  const [selectedTopup, setSelectedTopup] = useState(100);
   const [withdrawAmt, setWithdrawAmt] = useState('100');
   const [upiId, setUpiId] = useState('player44068@upi');
   const [withdrawMsg, setWithdrawMsg] = useState<string | null>(null);
@@ -85,73 +83,13 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   const [supportMsg, setSupportMsg] = useState('');
 
   if (modal === 'add_cash') {
-    const packs = [
-      { amount: 100, bonus: 15, tag: 'HOT' },
-      { amount: 300, bonus: 55, tag: '+18%' },
-      { amount: 500, bonus: 110, tag: '+22%' },
-      { amount: 1000, bonus: 250, tag: 'BEST' },
-      { amount: 3000, bonus: 800, tag: '+26%' },
-      { amount: 5000, bonus: 1500, tag: 'VIP+' },
-    ];
-    const current = packs.find((p) => p.amount === selectedTopup) || packs[0];
-
     return (
-      <Shell title="ADD CASH" onClose={onClose}>
-        <div className="flex items-center justify-between rounded-lg bg-black/35 border border-emerald-300/20 px-3 py-2 mb-3">
-          <span className="text-xs text-emerald-100/90 font-semibold">Current Wallet</span>
-          <span className="text-base font-black text-[#ffd541] tabular-nums">
-            ₹{player.balance.toFixed(2)}
-          </span>
+      <Shell title="ADD CASH LOCKED" onClose={onClose}>
+        <div role="status" className="flex flex-col items-center gap-3 py-5 text-center text-white">
+          <Lock className="h-8 w-8 text-amber-300" aria-hidden="true" />
+          <p>Adding balance is disabled.</p>
+          <p className="text-sm text-emerald-100">Current balance ₹{player.balance.toFixed(2)}</p>
         </div>
-
-        <div className="grid grid-cols-3 gap-2 mb-3">
-          {packs.map((p) => {
-            const active = p.amount === selectedTopup;
-            return (
-              <button
-                key={p.amount}
-                type="button"
-                onClick={() => {
-                  soundFX.playClick();
-                  setSelectedTopup(p.amount);
-                }}
-                className={`relative rounded-lg p-2.5 border text-center transition cursor-pointer ${
-                  active
-                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 border-white text-amber-950 shadow-lg scale-[1.03]'
-                    : 'bg-[#083827] border-emerald-400/30 text-white hover:border-amber-300/60'
-                }`}
-              >
-                <span className="absolute -top-2 right-1 px-1.5 py-0.5 rounded bg-red-600 text-[8px] font-black text-white">
-                  {p.tag}
-                </span>
-                <div className="text-[16px] font-black tabular-nums">₹{p.amount}</div>
-                <div
-                  className={`text-[10px] font-bold tabular-nums ${
-                    active ? 'text-amber-950/90' : 'text-amber-300'
-                  }`}
-                >
-                  +₹{p.bonus} Bonus
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        <p className="text-[11px] text-emerald-100/80 mb-3 text-center">
-          Virtual demo top-up instantly adds chips, VIP upgrade points, and unlocks Scratch Cards.
-        </p>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundFX.playCoin();
-            onAddCash(current.amount, current.bonus);
-            onClose();
-          }}
-          className="btn-addcash-3d w-full py-3 rounded-xl text-[16px] font-black text-[#7a2900] active:scale-97 transition cursor-pointer tabular-nums"
-        >
-          ADD ₹{current.amount} (+₹{current.bonus} FREE)
-        </button>
       </Shell>
     );
   }

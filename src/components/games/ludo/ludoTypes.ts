@@ -283,16 +283,31 @@ export function canTokenMove(token: LudoToken, diceValue: number): boolean {
   return token.step < HOME_STEP && token.step + diceValue <= HOME_STEP;
 }
 
-export const BOT_NAMES = [
-  'Neha',
-  'Vikram_99',
-  'Ananya_K',
-  'Rohan_Pro',
-  'Kabir_24',
-  'Priya_Win',
-  'Arjun_X',
-  'Simran_07',
+export type LudoBotGender = 'male' | 'female';
+
+export const BOT_PLAYERS: { name: string; gender: LudoBotGender }[] = [
+  { name: 'Aarav', gender: 'male' },
+  { name: 'Rohan', gender: 'male' },
+  { name: 'Vivaan', gender: 'male' },
+  { name: 'Arjun', gender: 'male' },
+  { name: 'Kabir', gender: 'male' },
+  { name: 'Liam', gender: 'male' },
+  { name: 'Noah', gender: 'male' },
+  { name: 'Ethan', gender: 'male' },
+  { name: 'Lucas', gender: 'male' },
+  { name: 'Oliver', gender: 'male' },
+  { name: 'Ananya', gender: 'female' },
+  { name: 'Diya', gender: 'female' },
+  { name: 'Aadhya', gender: 'female' },
+  { name: 'Myra', gender: 'female' },
+  { name: 'Saanvi', gender: 'female' },
+  { name: 'Emma', gender: 'female' },
+  { name: 'Olivia', gender: 'female' },
+  { name: 'Sophia', gender: 'female' },
+  { name: 'Ava', gender: 'female' },
 ];
+
+export const BOT_NAMES = BOT_PLAYERS.map((bot) => bot.name);
 
 export const LUDO_CONTESTS: LudoContest[] = [
   {
