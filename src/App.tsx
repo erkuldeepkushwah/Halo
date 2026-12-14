@@ -3,7 +3,8 @@ import { accountKey, auth } from './firebase';
 import { GUEST_SESSION, guestActive, selectGuest } from './guest';
 import { usePlayer } from './usePlayer';
 import { useReferrals } from './useReferrals';
-import { creditWallet, spendWallet, withdrawWallet, refundEntryWallet, validAmount, type GameBalanceAdjuster } from './wallet';
+import { advanceDemoReviews, startDemoBankReview, submitDemoWithdrawal } from './withdrawals';
+import { creditWallet, spendWallet, refundEntryWallet, validAmount, type GameBalanceAdjuster } from './wallet';
 import React, { useEffect, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { CategorySwitcher } from './components/CategorySwitcher';
@@ -158,6 +159,18 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
 }) {
   const { player, setPlayer, ready, saving, error, logout, temporary } = usePlayer(user, guest);
   const referral = useReferrals(user, ready);
+  useEffect(() => {
+    if (!ready) return;
+    const refresh = () => {
+      const now = Date.now();
+      if (advanceDemoReviews(player, now) !== player) {
+        void setPlayer(prev => advanceDemoReviews(prev, now));
+      }
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    return () => window.clearInterval(timer);
+  }, [ready, player, setPlayer]);
   useEffect(() => {
     if (user && ready && pendingMode) onAuthPending(null);
   }, [user, ready, pendingMode, onAuthPending]);
@@ -359,18 +372,23 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
     }));
   };
 
-  const handleWithdraw = async (amount: number, _destination: string): Promise<boolean> => {
-    if (!validAmount(amount)) return false;
+  const handleBankReview = async (account: 'example-1' | 'example-2'): Promise<boolean> => {
+    const now = Date.now();
+    return setPlayer(prev => startDemoBankReview(prev, account, now));
+  };
+
+  const handleWithdraw = async (amount: number): Promise<boolean> => {
+    const now = Date.now();
+    const id = 'wd-' + crypto.randomUUID();
     const ok = await setPlayer((prev) => {
-      const wallet = withdrawWallet(prev, amount);
-      if (!wallet) return prev;
+      const next = submitDemoWithdrawal(prev, amount, id, now);
+      if (next === prev) return prev;
       return {
-        ...prev,
-        ...wallet,
-        transactions: addTx(prev, 'withdraw', 'Demo withdrawal', -amount, { withdrawableDelta: -amount }),
+        ...next,
+        transactions: addTx(prev, 'withdraw', 'Demo withdrawal submitted', -amount, { withdrawableDelta: -amount }),
       };
     });
-    if (ok) flashToast(`Demo withdrawal ₹${amount.toFixed(2)} recorded.`);
+    if (ok) flashToast(`Demo withdrawal ₹${amount.toFixed(2)} pending.`);
     return ok;
   };
 
@@ -784,7 +802,6 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
             modal="support"
             player={player}
             onClose={() => setAuthSupportOpen(false)}
-            onWithdraw={handleWithdraw}
             onClaimMail={() => {}}
             onMarkMailRead={() => {}}
             onToggleSound={() =>
@@ -1124,6 +1141,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 player={player}
                 onClose={() => setActiveModal(null)}
                 onWithdraw={handleWithdraw}
+                onBankReview={handleBankReview}
               />
             )}
 
@@ -1237,7 +1255,6 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 modal={activeModal}
                 player={player}
                 onClose={() => setActiveModal(null)}
-                onWithdraw={handleWithdraw}
                 onClaimMail={(mailId) => {
                   const target = player.mails.find((m) => m.id === mailId);
                   if (!target || target.claimed || !target.reward) return;

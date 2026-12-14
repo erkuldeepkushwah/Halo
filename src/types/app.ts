@@ -93,6 +93,22 @@ export interface MailMessage {
   claimed?: boolean;
 }
 
+export interface DemoBankVerification {
+  sampleAccount: 'example-1' | 'example-2';
+  submittedAt: number;
+  reviewAt: number;
+  status: 'pending' | 'verified';
+}
+
+export interface DemoWithdrawalRequest {
+  id: string;
+  amount: number;
+  sampleAccount: DemoBankVerification['sampleAccount'];
+  submittedAt: number;
+  reviewAt: number;
+  status: 'pending' | 'demo-complete';
+}
+
 export interface PlayerState {
   playerName: string;
   playerId: string;
@@ -101,6 +117,8 @@ export interface PlayerState {
   avatarUrl?: string;
   balance: number;
   withdrawableBalance: number;
+  demoBankVerification: DemoBankVerification | null;
+  demoWithdrawalRequests: DemoWithdrawalRequest[];
   vipLevel: number;
   vipPoints: number;
   totalRecharged: number;

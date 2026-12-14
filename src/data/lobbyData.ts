@@ -358,6 +358,8 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   avatarUrl: '/assets/sprites/avatar.png',
   balance: 0,
   withdrawableBalance: 0,
+  demoBankVerification: null,
+  demoWithdrawalRequests: [],
   vipLevel: 0,
   vipPoints: 0,
   totalRecharged: 0,
