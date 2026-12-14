@@ -1,7 +1,8 @@
 class SoundManager {
   private ctx: AudioContext | null = null;
-  private ludoBuffers: Partial<Record<'turn' | 'step' | 'landing', AudioBuffer>> = {};
+  private ludoBuffers: Partial<Record<'turn' | 'step' | 'landing' | 'countdown', AudioBuffer>> = {};
   private loading = new Set<string>();
+  private countdownSource?: AudioBufferSourceNode;
   private landingSource?: AudioBufferSourceNode;
   private turnSource?: AudioBufferSourceNode;
   private soundEnabled = true;
@@ -18,7 +19,7 @@ class SoundManager {
   public preloadLudoSounds() {
     const ctx = this.getContext();
     if (!ctx) return;
-    for (const key of ['turn', 'step', 'landing'] as const) {
+    for (const key of ['turn', 'step', 'landing', 'countdown'] as const) {
       if (this.ludoBuffers[key] || this.loading.has(key)) continue;
       this.loading.add(key);
       const file = key === 'step' ? 'step.wav' : key + '.mp3';
@@ -31,7 +32,36 @@ class SoundManager {
     }
   }
 
+  public stopLudoCountdown() {
+    this.countdownSource?.stop();
+    this.countdownSource = undefined;
+  }
+
+  public playLudoCountdown(seconds: number) {
+    // Each group of three ticks starts on a displayed second. Only zero plays the buzzer.
+    const offset = [4.72, 3.68, 2.68, 1.68, 0.87][seconds];
+    if (offset === undefined) return;
+    this.stopLudoCountdown();
+    const ctx = this.getContext();
+    if (!ctx) return;
+    if (!this.ludoBuffers.countdown) {
+      this.preloadLudoSounds();
+      if (seconds === 0) this.playLoss();
+      else this.playWheelTick();
+      return;
+    }
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    gain.gain.value = 0.32;
+    source.buffer = this.ludoBuffers.countdown;
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    this.countdownSource = source;
+    source.start(0, offset, seconds === 0 ? 0.46 : 0.64);
+  }
+
   public stopLudoTurn() {
+    this.stopLudoCountdown();
     this.landingSource?.stop();
     this.landingSource = undefined;
     this.turnSource?.stop();

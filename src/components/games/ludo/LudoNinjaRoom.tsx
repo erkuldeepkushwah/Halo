@@ -697,7 +697,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     const activeSeat = seatsRef.current[turnIndexRef.current];
     if (!activeSeat || activeSeat.hasLeft || phaseRef.current === 'finished') return;
 
-    soundFX.playLoss();
+    if (activeSeat.isHuman) soundFX.playLudoCountdown(0);
     const wasBonus = isBonusSpinRef.current;
 
     const updated = seatsRef.current.map((s) => {
@@ -736,24 +736,26 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     if (phase !== 'waiting_roll' && phase !== 'choose_token') return;
 
     const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          setTimeout(() => handleTurnTimeout(), 0);
-          return 0;
-        }
-        const activeSeat = seatsRef.current[turnIndexRef.current];
-        if (activeSeat?.isHuman && prev <= 6) {
-          soundFX.playWheelTick();
-        }
-        return prev - 1;
-      });
+      setTimeLeft(prev => Math.max(0, prev - 1));
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [view, phase, turnIndex, isBonusSpin, handleTurnTimeout]);
+  }, [view, phase, turnIndex, isBonusSpin]);
 
   const humanTurn = seats[turnIndex]?.isHuman && !seats[turnIndex]?.hasLeft;
+  useEffect(() => {
+    if (view !== 'playing' || (phase !== 'waiting_roll' && phase !== 'choose_token')) return;
+    if (timeLeft === 0) handleTurnTimeout();
+  }, [view, phase, timeLeft, handleTurnTimeout]);
+
+  useEffect(() => {
+    if (view !== 'playing' || (phase !== 'waiting_roll' && phase !== 'choose_token')) return;
+    if (humanTurn && timeLeft > 0 && timeLeft <= 4) {
+      soundFX.playLudoCountdown(timeLeft);
+      return () => soundFX.stopLudoCountdown();
+    }
+  }, [view, phase, humanTurn, timeLeft]);
+
   useEffect(() => {
     if (view === 'playing' && phase === 'waiting_roll' && humanTurn) {
       soundFX.playLudoTurn();
