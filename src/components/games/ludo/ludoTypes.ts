@@ -11,8 +11,6 @@ export interface LudoContest {
   entry: number;
   prizePool: number;
   payouts: { rank: string; amount: number }[];
-  joinedBase: number;
-  countdownOffsetSec: number;
 }
 
 export interface LudoToken {
@@ -319,8 +317,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
     entry: 1,
     prizePool: 2,
     payouts: [{ rank: '1st', amount: 2 }],
-    joinedBase: 86,
-    countdownOffsetSec: 18,
   },
   {
     id: 'c-1v1-2',
@@ -331,8 +327,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
     entry: 2,
     prizePool: 4,
     payouts: [{ rank: '1st', amount: 4 }],
-    joinedBase: 42,
-    countdownOffsetSec: 26,
   },
   {
     id: 'c-2w-5',
@@ -346,8 +340,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
       { rank: '1st', amount: 12 },
       { rank: '2nd', amount: 8 },
     ],
-    joinedBase: 29,
-    countdownOffsetSec: 12,
   },
   {
     id: 'c-1v1-10',
@@ -358,8 +350,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
     entry: 10,
     prizePool: 20,
     payouts: [{ rank: '1st', amount: 20 }],
-    joinedBase: 31,
-    countdownOffsetSec: 29,
   },
   {
     id: 'c-2w-25',
@@ -373,8 +363,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
       { rank: '1st', amount: 65 },
       { rank: '2nd', amount: 35 },
     ],
-    joinedBase: 17,
-    countdownOffsetSec: 15,
   },
   {
     id: 'c-1v1-25',
@@ -385,8 +373,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
     entry: 25,
     prizePool: 50,
     payouts: [{ rank: '1st', amount: 50 }],
-    joinedBase: 14,
-    countdownOffsetSec: 22,
   },
   {
     id: 'c-1w-10',
@@ -397,8 +383,6 @@ export const LUDO_CONTESTS: LudoContest[] = [
     entry: 10,
     prizePool: 40,
     payouts: [{ rank: '1st', amount: 40 }],
-    joinedBase: 23,
-    countdownOffsetSec: 34,
   },
   {
     id: 'c-3w-5',
@@ -413,7 +397,5 @@ export const LUDO_CONTESTS: LudoContest[] = [
       { rank: '2nd', amount: 6 },
       { rank: '3rd', amount: 4 },
     ],
-    joinedBase: 54,
-    countdownOffsetSec: 20,
   },
 ];
