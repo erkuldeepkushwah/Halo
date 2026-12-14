@@ -139,7 +139,7 @@ export const AuthModals: React.FC<AuthModalsProps> = ({
             <input
               type={showPassword ? 'text' : 'password'}
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              placeholder="Password (6+ characters)"
+              placeholder="Password"
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
