@@ -1,6 +1,54 @@
 class SoundManager {
   private ctx: AudioContext | null = null;
-  public enabled = true;
+  private turnBuffer?: AudioBuffer;
+  private turnLoading = false;
+  private turnSource?: AudioBufferSourceNode;
+  private soundEnabled = true;
+
+  public get enabled() {
+    return this.soundEnabled;
+  }
+
+  public set enabled(value: boolean) {
+    this.soundEnabled = value;
+    if (!value) this.stopLudoTurn();
+  }
+
+  public preloadLudoTurn() {
+    const ctx = this.getContext();
+    if (!ctx || this.turnBuffer || this.turnLoading) return;
+    this.turnLoading = true;
+    fetch('/assets/ludo/turn.mp3')
+      .then(response => response.arrayBuffer())
+      .then(bytes => ctx.decodeAudioData(bytes))
+      .then(buffer => { this.turnBuffer = buffer; })
+      .catch(() => { /* Use the synthesized cue while offline. */ })
+      .finally(() => { this.turnLoading = false; });
+  }
+
+  public stopLudoTurn() {
+    this.turnSource?.stop();
+    this.turnSource = undefined;
+  }
+
+  public playLudoTurn() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    if (!this.turnBuffer) {
+      this.preloadLudoTurn();
+      this.playLudo('start');
+      return;
+    }
+    this.stopLudoTurn();
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    gain.gain.value = 0.4;
+    source.buffer = this.turnBuffer;
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    this.turnSource = source;
+    source.start();
+  }
 
   private getContext(): AudioContext | null {
     if (!this.enabled || typeof window === 'undefined') return null;

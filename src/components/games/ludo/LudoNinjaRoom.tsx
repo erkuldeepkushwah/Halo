@@ -752,6 +752,15 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     return () => clearInterval(timer);
   }, [view, phase, turnIndex, isBonusSpin, handleTurnTimeout]);
 
+  const humanTurn = seats[turnIndex]?.isHuman && !seats[turnIndex]?.hasLeft;
+  useEffect(() => {
+    if (view === 'playing' && phase === 'waiting_roll' && humanTurn) {
+      soundFX.playLudoTurn();
+    }
+  }, [view, phase, humanTurn, turnIndex]);
+
+  useEffect(() => () => soundFX.stopLudoTurn(), [view]);
+
   // Computer auto-roll trigger
   useEffect(() => {
     if (view !== 'playing' || phase !== 'waiting_roll') return;
@@ -810,6 +819,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         return;
       }
 
+      soundFX.preloadLudoTurn();
       const entryId = `ludo-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       onAdjustBalance(-contest.entry, `Ludo Ninja ${contest.tag} Entry`, contest.entry, { entryId });
 
@@ -856,7 +866,6 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         prepareMatchBoard(contest);
       }
       setPendingJoin(null);
-      soundFX.playLudo('start');
       setView('playing');
       flashBanner('24 Shared Moves Ready · Your Turn!', 1800);
     }
