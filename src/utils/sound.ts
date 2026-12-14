@@ -1,7 +1,8 @@
 class SoundManager {
   private ctx: AudioContext | null = null;
-  private ludoBuffers: Partial<Record<'turn' | 'step', AudioBuffer>> = {};
+  private ludoBuffers: Partial<Record<'turn' | 'step' | 'landing', AudioBuffer>> = {};
   private loading = new Set<string>();
+  private landingSource?: AudioBufferSourceNode;
   private turnSource?: AudioBufferSourceNode;
   private soundEnabled = true;
 
@@ -17,10 +18,10 @@ class SoundManager {
   public preloadLudoSounds() {
     const ctx = this.getContext();
     if (!ctx) return;
-    for (const key of ['turn', 'step'] as const) {
+    for (const key of ['turn', 'step', 'landing'] as const) {
       if (this.ludoBuffers[key] || this.loading.has(key)) continue;
       this.loading.add(key);
-      const file = key === 'turn' ? 'turn.mp3' : 'step.wav';
+      const file = key === 'step' ? 'step.wav' : key + '.mp3';
       fetch('/assets/ludo/' + file)
         .then(response => response.arrayBuffer())
         .then(bytes => ctx.decodeAudioData(bytes))
@@ -31,8 +32,29 @@ class SoundManager {
   }
 
   public stopLudoTurn() {
+    this.landingSource?.stop();
+    this.landingSource = undefined;
     this.turnSource?.stop();
     this.turnSource = undefined;
+  }
+
+  public playLudoLanding() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    if (!this.ludoBuffers.landing) {
+      this.preloadLudoSounds();
+      this.playLudo('home');
+      return;
+    }
+    this.landingSource?.stop();
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    gain.gain.value = 0.35;
+    source.buffer = this.ludoBuffers.landing;
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    this.landingSource = source;
+    source.start();
   }
 
   public playLudoTurn() {

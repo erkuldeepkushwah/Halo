@@ -538,16 +538,17 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         // 1. Check Home reached (+56 bonus points + Bonus Spin!)
         if (movedToken.step === HOME_STEP) {
           earnedBonusSpin = true;
-          soundFX.playLudo('home');
           finalSeats = finalSeats.map((s) =>
             s.color === color ? { ...s, homesReached: s.homesReached + 1 } : s
           );
           flashBanner(`${mover.isHuman ? 'YOU' : mover.name} HOME! +56 · BONUS SPIN!`, 2000);
         }
 
-        // 2. Check Goti Cut (Capture on non-safe perimeter tile)
+        // Only the final tile counts. The home lane and Home have no perimeter index.
         const destPerim = getPerimeterIndex(color, movedToken.step);
-        if (destPerim !== null && !SAFE_PERIMETER_INDICES.has(destPerim)) {
+        if (destPerim === null || SAFE_PERIMETER_INDICES.has(destPerim)) {
+          soundFX.playLudoLanding();
+        } else {
           let cutCount = 0;
           let victimName = '';
 
