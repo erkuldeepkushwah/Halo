@@ -3,7 +3,6 @@ import {
   Gift,
   Headphones,
   MailOpen,
-  Lock,
   Volume2,
   VolumeX,
   Wallet,
@@ -77,18 +76,6 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   const [nameInput, setNameInput] = useState(player.playerName);
   const [supportSent, setSupportSent] = useState(false);
   const [supportMsg, setSupportMsg] = useState('');
-
-  if (modal === 'add_cash') {
-    return (
-      <Shell title="ADD CASH LOCKED" onClose={onClose}>
-        <div role="status" className="flex flex-col items-center gap-3 py-5 text-center text-white">
-          <Lock className="h-8 w-8 text-amber-300" aria-hidden="true" />
-          <p>Adding balance is disabled.</p>
-          <p className="text-sm text-emerald-100">Current balance ₹{player.balance.toFixed(2)}</p>
-        </div>
-      </Shell>
-    );
-  }
 
   if (modal === 'withdraw') {
     return (
