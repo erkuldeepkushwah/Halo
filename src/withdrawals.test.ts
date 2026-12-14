@@ -51,3 +51,15 @@ test('persisted requests complete only when due without another deduction', () =
   assert.equal(complete.withdrawableBalance, submitted.withdrawableBalance);
   assert.equal(advanceDemoReviews(complete, due + day), complete);
 });
+
+test('manual bank form accepts fictional fixtures only and ignores optional blank email', async () => {
+  const { SAMPLE_ACCOUNTS, matchSampleAccount } = await import('./withdrawals');
+  const sample = SAMPLE_ACCOUNTS['example-1'];
+  const form = { ifsc: sample.ifsc.toLowerCase(), name: ' ' + sample.name + ' ', account: sample.account, email: '' };
+  assert.equal(matchSampleAccount(form), 'example-1');
+  assert.equal(matchSampleAccount({ ...form, email: sample.email }), 'example-1');
+  assert.equal(matchSampleAccount({ ...form, ifsc: 'ABCD0123456' }), null);
+  assert.equal(matchSampleAccount({ ...form, name: 'Other name' }), null);
+  assert.equal(matchSampleAccount({ ...form, account: '1234567890' }), null);
+  assert.equal(matchSampleAccount({ ...form, email: 'other@example.com' }), null);
+});
