@@ -1,7 +1,7 @@
 class SoundManager {
   private ctx: AudioContext | null = null;
-  private turnBuffer?: AudioBuffer;
-  private turnLoading = false;
+  private ludoBuffers: Partial<Record<'turn' | 'step', AudioBuffer>> = {};
+  private loading = new Set<string>();
   private turnSource?: AudioBufferSourceNode;
   private soundEnabled = true;
 
@@ -14,16 +14,20 @@ class SoundManager {
     if (!value) this.stopLudoTurn();
   }
 
-  public preloadLudoTurn() {
+  public preloadLudoSounds() {
     const ctx = this.getContext();
-    if (!ctx || this.turnBuffer || this.turnLoading) return;
-    this.turnLoading = true;
-    fetch('/assets/ludo/turn.mp3')
-      .then(response => response.arrayBuffer())
-      .then(bytes => ctx.decodeAudioData(bytes))
-      .then(buffer => { this.turnBuffer = buffer; })
-      .catch(() => { /* Use the synthesized cue while offline. */ })
-      .finally(() => { this.turnLoading = false; });
+    if (!ctx) return;
+    for (const key of ['turn', 'step'] as const) {
+      if (this.ludoBuffers[key] || this.loading.has(key)) continue;
+      this.loading.add(key);
+      const file = key === 'turn' ? 'turn.mp3' : 'step.wav';
+      fetch('/assets/ludo/' + file)
+        .then(response => response.arrayBuffer())
+        .then(bytes => ctx.decodeAudioData(bytes))
+        .then(buffer => { this.ludoBuffers[key] = buffer; })
+        .catch(() => { /* Keep synthesized sounds available offline. */ })
+        .finally(() => { this.loading.delete(key); });
+    }
   }
 
   public stopLudoTurn() {
@@ -34,8 +38,8 @@ class SoundManager {
   public playLudoTurn() {
     const ctx = this.getContext();
     if (!ctx) return;
-    if (!this.turnBuffer) {
-      this.preloadLudoTurn();
+    if (!this.ludoBuffers.turn) {
+      this.preloadLudoSounds();
       this.playLudo('start');
       return;
     }
@@ -43,7 +47,7 @@ class SoundManager {
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     gain.gain.value = 0.4;
-    source.buffer = this.turnBuffer;
+    source.buffer = this.ludoBuffers.turn;
     source.connect(gain);
     gain.connect(ctx.destination);
     this.turnSource = source;
@@ -96,6 +100,16 @@ class SoundManager {
         });
         break;
       case 'step':
+        if (this.ludoBuffers.step) {
+          const source = ctx.createBufferSource();
+          const gain = ctx.createGain();
+          gain.gain.value = 0.45;
+          source.buffer = this.ludoBuffers.step;
+          source.connect(gain);
+          gain.connect(ctx.destination);
+          source.start();
+          break;
+        }
         tone(0, 740, 280, 0.089, 0.14);
         tone(0, 1620, 880, 0.024, 0.055);
         break;

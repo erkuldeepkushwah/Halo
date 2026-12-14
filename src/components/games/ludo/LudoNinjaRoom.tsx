@@ -819,7 +819,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         return;
       }
 
-      soundFX.preloadLudoTurn();
+      soundFX.preloadLudoSounds();
       const entryId = `ludo-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       onAdjustBalance(-contest.entry, `Ludo Ninja ${contest.tag} Entry`, contest.entry, { entryId });
 
