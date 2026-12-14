@@ -756,7 +756,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
         {error && <button onClick={async () => {
           if (await logout()) changeGuest(true);
         }}>Logout &amp; play as Guest</button>}
-        <button onClick={() => void logout()}>Logout</button>
+        {error && <button onClick={() => void logout()}>Logout</button>}
       </main>
     );
   }
