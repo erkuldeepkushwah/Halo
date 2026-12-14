@@ -1,3 +1,4 @@
+import { profileImage } from '../../utils/profileImage';
 import React, { useState } from 'react';
 import {
   Camera,
@@ -69,6 +70,7 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
   const [showBindModal, setShowBindModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
@@ -384,7 +386,6 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
               setShowBindModal(false);
               onBindMobileSuccess(acc.phone);
             }}
-            onToast={onToast}
           />
         )}
 
@@ -491,18 +492,39 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
                   <X className="w-5 h-5" />
                 </button>
               </div>
+              <label className="relative block mx-4 mt-4 p-3 cursor-pointer rounded-lg text-center text-sm font-semibold bg-blue-600 text-white focus-within:ring-2">
+                {processing ? 'Preparing photo…' : 'Upload photo or logo'}
+                <input
+                  type="file" accept="image/jpeg,image/png,image/webp"
+                  disabled={processing}
+                  className="absolute inset-0 opacity-0 cursor-pointer w-full"
+                  onChange={async event => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = '';
+                    if (!file) return;
+                    setProcessing(true);
+                    try {
+                      const image = await profileImage(file);
+                      onChangeAvatar(image);
+                      setShowAvatarPicker(false);
+                    } catch (error) {
+                      onToast((error as Error).message);
+                    } finally { setProcessing(false); }
+                  }}
+                />
+              </label>
+              <p className="text-xs mt-2 text-center text-slate-600">JPG, PNG or WebP · Up to 3 MB</p>
               <div className="p-4 grid grid-cols-3 gap-3">
                 {AVATAR_PRESETS.map((src) => {
                   const selected = avatarUrl === src;
                   return (
                     <button
-                      key={src}
+                      key={src} disabled={processing}
                       type="button"
                       onClick={() => {
                         soundFX.playClick();
                         onChangeAvatar(src);
                         setShowAvatarPicker(false);
-                        onToast('Profile avatar updated!');
                       }}
                       className={`relative aspect-square rounded-full overflow-hidden border-[3px] transition active:scale-95 cursor-pointer ${
                         selected ? 'border-[#2e86f7] shadow-md' : 'border-slate-200'
@@ -537,7 +559,7 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
               </div>
               <div className="p-5 text-center space-y-5">
                 <p className="text-[14px] text-slate-200">
-                  Are you sure you want to log out of your account?
+                  {boundPhone ? 'Are you sure you want to log out?' : 'Bind your mobile first to keep access to this guest profile and balance. Log out anyway?'}
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <button

@@ -1,3 +1,4 @@
+import { accountKey } from '../../firebase';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Gift, Headphones, Info, Sparkles, Trophy, X } from 'lucide-react';
 import { PlayerState } from '../../types/app';
@@ -60,11 +61,11 @@ interface SavedSpinState {
 
 function loadSpinState(): SavedSpinState {
   try {
-    const raw = localStorage.getItem(SPIN_STATE_KEY);
+    const raw = localStorage.getItem(accountKey(SPIN_STATE_KEY));
     if (raw) {
       return JSON.parse(raw) as SavedSpinState;
     }
-    const legacyRaw = localStorage.getItem(LEGACY_SPIN_STATE_KEY);
+    const legacyRaw = localStorage.getItem(accountKey(LEGACY_SPIN_STATE_KEY));
     if (legacyRaw) {
       const legacy = JSON.parse(legacyRaw) as Partial<SavedSpinState>;
       return {
@@ -150,7 +151,7 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
     setSpinState((prev) => {
       const next = updater(prev);
       try {
-        localStorage.setItem(SPIN_STATE_KEY, JSON.stringify(next));
+        localStorage.setItem(accountKey(SPIN_STATE_KEY), JSON.stringify(next));
       } catch {
         // ignore
       }

@@ -1,3 +1,4 @@
+import { accountKey } from '../../firebase';
 import React, { useState } from 'react';
 import {
   ChevronLeft,
@@ -37,7 +38,7 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
 }) => {
   const [savedKyc, setSavedKyc] = useState<KycSaved>(() => {
     try {
-      const raw = localStorage.getItem(KYC_STORAGE_KEY);
+      const raw = localStorage.getItem(accountKey(KYC_STORAGE_KEY));
       if (raw) return JSON.parse(raw) as KycSaved;
     } catch {
       // ignore
@@ -78,7 +79,7 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
   const persistKyc = (next: KycSaved) => {
     setSavedKyc(next);
     try {
-      localStorage.setItem(KYC_STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(accountKey(KYC_STORAGE_KEY), JSON.stringify(next));
     } catch {
       // ignore
     }

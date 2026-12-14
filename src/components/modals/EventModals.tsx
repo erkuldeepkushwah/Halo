@@ -1,3 +1,4 @@
+import { accountKey } from '../../firebase';
 import React, { useEffect, useState } from 'react';
 import { HelpCircle, Menu, Share2, X } from 'lucide-react';
 import { PlayerState, TigerKingEntry } from '../../types/app';
@@ -647,7 +648,7 @@ export const FreeCashModal: React.FC<{
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(KYC_STORAGE_KEY);
+      const saved = localStorage.getItem(accountKey(KYC_STORAGE_KEY));
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed?.mobileVerified) setPhoneBound(true);

@@ -1,16 +1,11 @@
+import { authError } from '../../firebase';
 import React, { useState } from 'react';
 import { Headphones, Smartphone, User, Wrench } from 'lucide-react';
 import { soundFX } from '../../utils/sound';
 import { AuthModalMode, AuthModals } from './AuthModals';
 
 interface AuthLandingPageProps {
-  onGuestLogin: () => void;
-  onMobileAuthSuccess: (account: {
-    phone: string;
-    playerId?: string;
-    playerName?: string;
-    isNew?: boolean;
-  }) => void;
+  onGuestLogin: () => Promise<void>;
   onOpenSupport: () => void;
 }
 
@@ -268,9 +263,9 @@ const LudoCrestArtwork: React.FC = () => (
 
 export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
   onGuestLogin,
-  onMobileAuthSuccess,
   onOpenSupport,
 }) => {
+  const [busy, setBusy] = useState(false);
   const [authModal, setAuthModal] = useState<AuthModalMode | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -325,7 +320,7 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
               type="button"
               onClick={() => {
                 soundFX.playClick();
-                setAuthModal('retrieve');
+                onOpenSupport();
               }}
               className="flex flex-col items-center gap-1 active:scale-92 transition cursor-pointer group"
             >
@@ -351,7 +346,7 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
             type="button"
             onClick={() => {
               soundFX.playClick();
-              setAuthModal('login');
+              if (!busy) setAuthModal('login');
             }}
             className="relative w-full max-w-[244px] h-[68px] rounded-[13px] border-[2.5px] border-white/95 shadow-[0_7px_16px_rgba(0,0,0,0.35),inset_0_2px_0_rgba(255,255,255,0.6)] overflow-hidden flex items-center pl-5 pr-4 gap-4 active:scale-[0.97] hover:brightness-105 transition cursor-pointer"
             style={{
@@ -368,18 +363,19 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
               className="relative z-10 text-left text-[21px] font-extrabold text-white leading-[1.08] tracking-tight"
               style={{ textShadow: '0 2px 3px rgba(138,72,0,0.55)' }}
             >
-              Bind
-              <br />
-              Mobile
+              Login / Sign up
             </span>
           </button>
 
           {/* Purple Glossy Guest Button */}
           <button
             type="button"
-            onClick={() => {
-              soundFX.playWin();
-              onGuestLogin();
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try { await onGuestLogin(); }
+              catch (error) { flashToast(authError(error)); }
+              finally { setBusy(false); }
             }}
             className="relative w-full max-w-[244px] h-[68px] rounded-[13px] border-[2.5px] border-white/95 shadow-[0_7px_16px_rgba(0,0,0,0.35),inset_0_2px_0_rgba(255,255,255,0.5)] overflow-hidden flex items-center pl-5 pr-4 gap-4 active:scale-[0.97] hover:brightness-105 transition cursor-pointer"
             style={{
@@ -396,7 +392,7 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
               className="relative z-10 text-left text-[24px] font-extrabold text-white leading-none tracking-tight"
               style={{ textShadow: '0 2px 3px rgba(48,32,125,0.55)' }}
             >
-              Guest
+              {busy ? 'Please wait…' : 'Guest'}
             </span>
           </button>
         </div>
@@ -418,16 +414,14 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
         )}
       </div>
 
-      {/* Login / Register / Retrieve Password Modal (NO OTP) */}
+      {/* Mobile sign-in and registration */}
       {authModal && (
         <AuthModals
           initialMode={authModal}
           onClose={() => setAuthModal(null)}
-          onAuthSuccess={(acc) => {
+          onAuthSuccess={() => {
             setAuthModal(null);
-            onMobileAuthSuccess(acc);
           }}
-          onToast={flashToast}
         />
       )}
     </div>

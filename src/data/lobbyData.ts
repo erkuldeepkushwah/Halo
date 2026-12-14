@@ -356,7 +356,7 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   boundPhone: null,
   language: 'EN',
   avatarUrl: '/assets/sprites/avatar.png',
-  balance: 8.72,
+  balance: 0,
   vipLevel: 0,
   vipPoints: 0,
   totalRecharged: 0,
@@ -402,14 +402,6 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   totalWins: 0,
   totalLosses: 0,
   gameHistory: [],
-  transactions: [
-    {
-      id: 'tx-init-1',
-      type: 'bonus',
-      title: 'Welcome Sign-Up Bonus',
-      amount: 8.72,
-      timestamp: 'Today 19:10',
-    },
-  ],
+  transactions: [],
   mails: INITIAL_MAILS,
 };
