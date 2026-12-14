@@ -29,6 +29,26 @@ interface LudoLobbyViewProps {
   onOpenRules: () => void;
 }
 
+const MATCH_COUNTDOWN_SECONDS = 60;
+
+function getJoinedCount(contestId: string, round: number, elapsed: number): number {
+  let seed = [...contestId].reduce(
+    (hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619),
+    2166136261
+  );
+  seed = (seed ^ Math.imul(round + 1, 0x9e3779b1)) >>> 0;
+  let nextJoinAt = 2 + (seed % 4);
+  let count = 0;
+
+  while (elapsed >= nextJoinAt) {
+    count += 1;
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    nextJoinAt += 2 + (seed % 4);
+  }
+
+  return count;
+}
+
 const FILTER_TABS: { id: ContestFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: '1v1', label: '1v1 Battle' },
@@ -94,16 +114,17 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
           {visibleContests.map((contest) => {
             const isJoinedThis = joinedContestId === contest.id;
             const anotherJoined = Boolean(joinedContestId && !isJoinedThis);
-            const baseRemSec = 30 - ((tick + contest.countdownOffsetSec) % 30);
+            const matchRound = Math.floor(tick / MATCH_COUNTDOWN_SECONDS);
+            const elapsedInRound = tick % MATCH_COUNTDOWN_SECONDS;
+            const baseRemSec = MATCH_COUNTDOWN_SECONDS - elapsedInRound;
             const remSec =
               isJoinedThis && joinedSecondsLeft !== null ? joinedSecondsLeft : baseRemSec;
-            const joined =
-              contest.joinedBase + ((tick + contest.countdownOffsetSec) % 7) + (isJoinedThis ? 1 : 0);
+            const joined = getJoinedCount(contest.id, matchRound, elapsedInRound);
             const isExpanded = expandedId === contest.id;
             const canAfford = balance >= contest.entry;
 
             return (
-              <article key={contest.id} data-joined={isJoinedThis}>
+              <article key={contest.id + '-' + matchRound} data-match-round={matchRound} data-joined={isJoinedThis}>
                 <h3 data-tone={contest.tagColor}>{contest.tag}</h3>
                 <div className="ninja-row">
                   <div>
@@ -114,7 +135,10 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
                     <strong>₹{contest.prizePool}</strong>
                   </div>
                   <div>
-                    <time><Clock />00m {String(remSec).padStart(2, '0')}s</time>
+                    <time>
+                      <Clock />
+                      {String(Math.floor(remSec / 60)).padStart(2, '0')}m {String(remSec % 60).padStart(2, '0')}s
+                    </time>
                     <small>{isJoinedThis
                       ? remSec > 5 ? 'Match starts soon...' : 'Finding players...'
                       : `${contest.playerCount} Players · 24 Steps`}</small>
