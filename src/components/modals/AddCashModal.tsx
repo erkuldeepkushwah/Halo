@@ -461,7 +461,7 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
               {/* Non-payment sample QR: full image, no cropping */}
               <div className="relative w-full max-w-[280px] rounded-[10px] border-2 border-[#f0e4c8] bg-white overflow-hidden shadow-inner flex items-center justify-center">
                 <img
-                  src="/assets/sprites/teenpatti/demo-qr.png"
+                  src="/assets/sprites/teenpatti/qr.png"
                   alt="Halo demo QR preview — no payment"
                   className={`w-full h-auto object-contain block transition-opacity ${
                     countdown <= 0 ? 'opacity-25 grayscale' : 'opacity-100'
