@@ -976,7 +976,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85">
       <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-indigo-400/35 bg-[radial-gradient(ellipse_at_50%_18%,#11227a_0%,#08124d_52%,#04092e_100%)] text-white flex flex-col overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
         {/* Top Row: Back (left), Prominent MOVES LEFT + Rank (center), Settings & Sound (right) */}
-        <div className="relative h-[92px] shrink-0 flex items-center justify-between px-3 pt-1">
+        <div className="relative h-[68px] shrink-0 flex items-center justify-between px-3 pt-1">
           <button
             type="button"
             onClick={() => {
@@ -1004,13 +1004,13 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
             className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center gap-2.5 cursor-pointer active:scale-95 transition"
           >
             <span
-              className={`font-black text-[58px] leading-[0.82] tracking-[-0.06em] tabular-nums drop-shadow-[0_3px_2px_rgba(0,0,0,0.32)] ${
-                isBonusSpin ? 'text-amber-300 animate-pulse text-[34px]' : 'text-white'
+              className={`font-black text-[36px] leading-[0.9] tracking-[-0.06em] tabular-nums drop-shadow-[0_3px_2px_rgba(0,0,0,0.32)] ${
+                isBonusSpin ? 'text-amber-300 animate-pulse text-[24px]' : 'text-white'
               }`}
             >
               {isBonusSpin ? 'BONUS' : humanMovesLeft}
             </span>
-            <span className="text-[20px] font-black uppercase leading-[0.95] tracking-wide text-white text-left drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)]">
+            <span className="text-[13px] font-black uppercase leading-[1.05] tracking-wide text-white text-left drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)]">
               {isBonusSpin ? (
                 <>
                   <span className="block">FREE</span>

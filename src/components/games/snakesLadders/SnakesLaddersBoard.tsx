@@ -616,7 +616,7 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
       {/* User-supplied 10 x 10 playing board; transparent cells preserve exact token coordinates. */}
       <div className="relative w-full aspect-square rounded-[10px] overflow-hidden bg-[#0a174d] p-[2px]">
         <img
-          src="/assets/snakes-ladders/snakes-board-soft.jpg"
+          src="/assets/snakes-ladders/snakes-board-250.jpg"
           alt="Snakes and Ladders board"
           draggable={false}
           className="pointer-events-none absolute inset-[2px] z-0 h-[calc(100%-4px)] w-[calc(100%-4px)] rounded-[8px] object-fill select-none"
@@ -813,26 +813,12 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
             byColor.set(token.color, arr);
           }
           const colorsPresent = Array.from(byColor.keys());
+          // Positions are percentages of the square, not of the pawn itself.
           const offsets: [number, number][] =
-            colorsPresent.length === 1
-              ? [[-8, 6]]
-              : colorsPresent.length === 2
-              ? [
-                  [-25, 11],
-                  [20, 11],
-                ]
-              : colorsPresent.length === 3
-              ? [
-                  [-28, 12],
-                  [0, 4],
-                  [28, 12],
-                ]
-              : [
-                  [-24, -8],
-                  [22, -8],
-                  [-24, 16],
-                  [22, 16],
-                ];
+            colorsPresent.length === 1 ? [[50, 50]] :
+            colorsPresent.length === 2 ? [[28, 50], [72, 50]] :
+            colorsPresent.length === 3 ? [[25, 65], [50, 30], [75, 65]] :
+            [[25, 25], [75, 25], [25, 75], [75, 75]];
 
           return (
             <div
@@ -841,7 +827,7 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
                 left: `${center.x}%`,
                 top: `${center.y}%`,
               }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex items-center justify-center transition-all duration-150"
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-20 w-[10%] h-[10%] transition-[left,top] duration-150"
             >
               {colorsPresent.map((color, idx) => {
                 const tokensOfColor = byColor.get(color) || [];
@@ -851,11 +837,7 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
                 const isClickable = canHumanPick && Boolean(movableToken);
                 const [ox, oy] = offsets[idx % offsets.length];
                 const pawnSize =
-                  colorsPresent.length === 1
-                    ? 30
-                    : colorsPresent.length === 2
-                    ? 25
-                    : 21;
+                  colorsPresent.length === 1 ? 24 : colorsPresent.length === 2 ? 16 : 13;
 
                 return (
                   <button
@@ -872,10 +854,8 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
                         ? `Move ${color} pawn from square ${group.sq}`
                         : `${color} pawn at square ${group.sq}`
                     }
-                    style={{
-                      transform: `translate(${ox}%, ${oy}%)`,
-                    }}
-                    className={`relative flex items-center justify-center transition-transform duration-150 ${
+                    style={{ left: `${ox}%`, top: `${oy}%` }}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center transition-transform duration-150 ${
                       isClickable
                         ? 'cursor-pointer z-40 hover:scale-115 active:scale-95'
                         : 'pointer-events-none z-20'
