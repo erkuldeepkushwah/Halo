@@ -117,9 +117,17 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80">
-      <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] bg-[#f7f2f1] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-[#8e1711] shadow-2xl">
+      <div
+        className={`relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] flex flex-col overflow-hidden select-none sm:rounded-[22px] sm:border-2 sm:border-[#8e1711] shadow-2xl ${
+          showQrStep ? 'bg-[#ebebeb]' : 'bg-[#f7f2f1]'
+        }`}
+      >
         {/* Top Crimson Header Bar matching screenshots */}
-        <header className="relative h-[58px] bg-[#b62018] px-3 flex items-center justify-between shrink-0 shadow-[0_2px_6px_rgba(0,0,0,0.18)]">
+        <header
+          className={`relative h-[58px] px-3 flex items-center justify-between shrink-0 shadow-[0_2px_6px_rgba(0,0,0,0.18)] ${
+            showQrStep ? 'bg-[#c60000]' : 'bg-[#b62018]'
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
@@ -131,12 +139,20 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
               }
             }}
             aria-label={showQrStep ? 'Back to Account' : 'Back to Lobby'}
-            className="w-10 h-10 flex items-center justify-center text-[#f4c644] active:scale-90 transition cursor-pointer"
+            className={`w-10 h-10 flex items-center justify-center active:scale-90 transition cursor-pointer ${
+              showQrStep ? 'text-[#ffe600]' : 'text-[#f4c644]'
+            }`}
           >
-            <ChevronLeft className="w-7 h-7 stroke-[2.5]" />
+            <ChevronLeft className="w-7 h-7 stroke-[2.6]" />
           </button>
 
-          <h1 className="absolute left-1/2 -translate-x-1/2 text-[22px] font-bold text-[#ffdc26] tracking-wide">
+          <h1
+            className={`absolute left-1/2 -translate-x-1/2 font-bold tracking-wide ${
+              showQrStep
+                ? 'text-[23px] text-[#ffe600]'
+                : 'text-[22px] text-[#ffdc26]'
+            }`}
+          >
             Account
           </h1>
 
@@ -148,29 +164,41 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
                 onOpenModal('records');
               }}
               aria-label="Records"
-              className="w-[38px] h-[38px] rounded-full border-[2px] border-[#e6bb54] bg-[#8f1711] flex items-center justify-center text-[#ffdf7a] active:scale-90 transition cursor-pointer shadow-inner"
+              className={`w-[38px] h-[38px] rounded-full border-[2px] flex items-center justify-center active:scale-90 transition cursor-pointer ${
+                showQrStep
+                  ? 'border-[#ffe600] bg-transparent text-[#ffe600]'
+                  : 'border-[#e6bb54] bg-[#8f1711] text-[#ffdf7a] shadow-inner'
+              }`}
             >
               <svg
                 viewBox="0 0 24 24"
-                className="w-[22px] h-[22px]"
+                className="w-[21px] h-[21px]"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.9"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <rect x="4" y="4" width="13" height="16" rx="2" fill="#e58d3c" fillOpacity="0.25" />
+                <rect
+                  x="4"
+                  y="4"
+                  width="13"
+                  height="16"
+                  rx="2"
+                  fill={showQrStep ? 'none' : '#e58d3c'}
+                  fillOpacity={showQrStep ? '0' : '0.25'}
+                />
                 <path d="M8 4.5h5a1 1 0 0 1 1 1V6H7v-.5a1 1 0 0 1 1-1Z" />
                 <path d="M7.5 10h6" />
                 <path d="M7.5 13.5h3.5" />
-                <circle cx="16.5" cy="16.5" r="4.2" fill="#8f1711" />
+                <circle cx="16.5" cy="16.5" r="4.2" fill={showQrStep ? '#c60000' : '#8f1711'} />
                 <text
                   x="16.5"
                   y="18.6"
                   textAnchor="middle"
                   fontSize="6.5"
                   fontWeight="800"
-                  fill="#ffdf7a"
+                  fill={showQrStep ? '#ffe600' : '#ffdf7a'}
                   stroke="none"
                 >
                   ₹
@@ -184,7 +212,11 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
                 onOpenModal('support');
               }}
               aria-label="Customer Support"
-              className="w-[38px] h-[38px] rounded-full border-[2px] border-[#e6bb54] bg-[#8f1711] flex items-center justify-center text-[#ffdf7a] active:scale-90 transition cursor-pointer shadow-inner"
+              className={`w-[38px] h-[38px] rounded-full border-[2px] flex items-center justify-center active:scale-90 transition cursor-pointer ${
+                showQrStep
+                  ? 'border-[#ffe600] bg-transparent text-[#ffe600]'
+                  : 'border-[#e6bb54] bg-[#8f1711] text-[#ffdf7a] shadow-inner'
+              }`}
             >
               <Headphones className="w-[21px] h-[21px] stroke-[2.2]" />
             </button>
@@ -426,125 +458,159 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
             </div>
           </div>
         ) : (
-          /* ================= QR PREVIEW ================= */
-          <div className="flex-1 flex flex-col overflow-y-auto px-3 py-3">
-            {/* Order Summary Strip */}
-            <div className="rounded-[8px] bg-[#fbe0a6] border border-[#ebd08f] px-3 py-2 flex items-center justify-between mb-3 shrink-0">
-              <div>
-                <div className="text-[11.5px] font-semibold text-[#6b5532]">
-                  {tab === 'add_cash' ? 'Add Cash Preview' : 'Chip Dealer Preview'}
-                </div>
-                <div className="text-[17px] font-extrabold text-[#2e2418] tabular-nums">
-                  Test ₹{selectedOption.amount.toLocaleString('en-IN')}
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[11.5px] font-semibold text-[#6b5532]">Preview Total</div>
-                <div className="text-[17px] font-extrabold text-[#1c8f22] tabular-nums">
-                  ₹{totalGet.toLocaleString('en-IN')}
-                </div>
-              </div>
-            </div>
+          /* ================= QR VIEW (EXACT REFERENCE CSS) ================= */
+          <div className="flex-1 flex flex-col overflow-y-auto p-2.5 bg-[#ebebeb]">
+            {/* Outer White Rounded Sheet */}
+            <div className="flex-1 flex flex-col justify-between rounded-[18px] bg-white border border-[#e0e0e0] shadow-[0_2px_8px_rgba(0,0,0,0.05)] px-3 pt-4 pb-3.5">
+              {/* Centered Golden-Bordered QR Card with Airy Top Space */}
+              <div className="flex-1 flex flex-col items-center justify-end pt-8 pb-4">
+                <div className="w-[88%] max-w-[325px] rounded-[20px] border-[1.8px] border-[#a98b00] bg-white px-4 pt-9 pb-3.5 flex flex-col items-center">
+                  {/* Cropped QR Code + UPI ID from qr.png */}
+                  <div className="relative w-full max-w-[235px] aspect-[481/550] overflow-hidden bg-white">
+                    <img
+                      src="/assets/sprites/teenpatti/qr.png"
+                      alt="UPI QR code"
+                      referrerPolicy="no-referrer"
+                      className={`absolute w-[159.88%] max-w-none h-auto -left-[29.94%] -top-[104%] block transition-opacity ${
+                        countdown <= 0 ? 'opacity-25 grayscale' : 'opacity-100'
+                      }`}
+                    />
+                    {countdown <= 0 && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/85 p-4 text-center">
+                        <div className="text-[14px] font-extrabold text-[#c60000] mb-2">
+                          Session Expired
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundFX.playClick();
+                            resetSession();
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#009900] px-4 py-2 text-xs font-bold text-white shadow active:scale-95 transition cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          Restart (05:00)
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
-            {/* White QR Card with "Halo Ludo Fund" above QR & 5-Min Countdown below QR */}
-            <div className="rounded-[12px] bg-white border border-[#e6dcd9] shadow-sm px-4 py-4 flex flex-col items-center">
-              {/* Heading ABOVE QR */}
-              <div className="text-center mb-2.5">
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-[#b62018] px-4 py-1 text-[15px] font-extrabold tracking-wide text-[#ffdc26] shadow-xs">
-                  Halo Add Balance
-                </div>
-                <p className="mt-1 text-[12px] font-medium text-[#6e6460]">
-                  Demo QR — cannot receive payments. Do not send money.
-                </p>
-              </div>
+                  {/* Soft Green Time Remaining Bar */}
+                  <div
+                    role="timer"
+                    aria-live="polite"
+                    className="mt-2.5 w-full rounded-[10px] bg-[#e6f5e3] px-3.5 py-2 flex items-center justify-between"
+                  >
+                    <span className="flex items-center gap-2 text-[13.5px] font-bold text-[#111111] whitespace-nowrap">
+                      <Clock className="w-[19px] h-[19px] text-[#111111] stroke-[2.2] shrink-0" />
+                      <span>
+                        {submitted
+                          ? 'Submitted'
+                          : countdown > 0
+                          ? 'Time Remaining'
+                          : 'Session Expired'}
+                      </span>
+                    </span>
+                    <span className="text-[25px] font-extrabold text-[#c80000] tabular-nums leading-none tracking-tight">
+                      {formatCountdown(countdown)}
+                    </span>
+                  </div>
 
-              {/* Non-payment sample QR: full image, no cropping */}
-              <div className="relative w-full max-w-[280px] rounded-[10px] border-2 border-[#f0e4c8] bg-white overflow-hidden shadow-inner flex items-center justify-center">
-                <img
-                  src="/assets/sprites/teenpatti/qr.png"
-                  alt="Halo demo QR preview — no payment"
-                  className={`w-full h-auto object-contain block transition-opacity ${
-                    countdown <= 0 ? 'opacity-25 grayscale' : 'opacity-100'
-                  }`}
-                />
-                {countdown <= 0 && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 p-4 text-center">
-                    <div className="text-[15px] font-extrabold text-[#b62018] mb-2">
-                      Preview Session Expired
+                  {/* Bright Green Countdown Progress Bar */}
+                  <div className="mt-2.5 w-full h-[8px] rounded-full bg-[#e4e4e4] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-1000 ${
+                        countdown <= 60 ? 'bg-[#c80000]' : 'bg-[#00a800]'
+                      }`}
+                      style={{ width: `${(countdown / QR_COUNTDOWN_SECONDS) * 100}%` }}
+                    />
+                  </div>
+
+                  {/* Pay via UPI Apps Box */}
+                  <div className="mt-3 w-full rounded-[12px] border border-[#d6d6d6] bg-white px-2 pt-2 pb-2.5">
+                    <div className="text-center text-[11.5px] font-bold text-[#111111] leading-none mb-2">
+                      Pay via UPI Apps
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFX.playClick();
-                        resetSession();
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[#3ec43f] px-4 py-2 text-xs font-bold text-white shadow active:scale-95 transition cursor-pointer"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      Restart Preview (05:00)
-                    </button>
+                    <div className="flex items-center justify-between gap-1 px-0.5">
+                      {/* PhonePe */}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className="w-[18px] h-[18px] rounded-full bg-[#5f259f] text-white text-[10.5px] font-bold flex items-center justify-center leading-none">
+                          पे
+                        </span>
+                        <span className="text-[10.5px] font-bold text-[#2b1055] whitespace-nowrap">
+                          PhonePe
+                        </span>
+                      </div>
+
+                      <span className="h-3.5 w-px bg-[#d6d6d6] shrink-0" aria-hidden="true" />
+
+                      {/* G Pay */}
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <svg viewBox="0 0 24 24" className="w-[13px] h-[13px] shrink-0" aria-hidden="true">
+                          <path
+                            fill="#4285F4"
+                            d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09A12 12 0 0 0 12 24Z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.57.38-2.29V6.62H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.09Z"
+                          />
+                          <path
+                            fill="#EA4335"
+                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.09c.95-2.85 3.6-4.96 6.72-4.96Z"
+                          />
+                        </svg>
+                        <span className="text-[11px] font-semibold text-[#3c4043] whitespace-nowrap">
+                          Pay
+                        </span>
+                      </div>
+
+                      <span className="h-3.5 w-px bg-[#d6d6d6] shrink-0" aria-hidden="true" />
+
+                      {/* Paytm */}
+                      <div className="flex items-center shrink-0 text-[12px] font-black tracking-tight leading-none whitespace-nowrap">
+                        <span className="text-[#002970]">Pay</span>
+                        <span className="text-[#00baf2]">tm</span>
+                      </div>
+
+                      <span className="h-3.5 w-px bg-[#d6d6d6] shrink-0" aria-hidden="true" />
+
+                      {/* BHIM */}
+                      <div className="flex items-center shrink-0">
+                        <span className="text-[11.5px] font-extrabold italic tracking-tight text-[#3d3d3d] leading-none whitespace-nowrap">
+                          BHIM
+                        </span>
+                        <svg viewBox="0 0 14 14" className="w-[11px] h-[11px] -ml-0.5 shrink-0" aria-hidden="true">
+                          <polygon points="1,1 7,7 1,13 3.5,13 9.5,7 3.5,1" fill="#f37920" />
+                          <polygon points="5,1 11,7 5,13 7.5,13 13.5,7 7.5,1" fill="#0f8b44" />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Full-Width Green Submit Button */}
+              <div className="shrink-0 space-y-2">
+                {statusMsg && (
+                  <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800 text-center">
+                    {statusMsg}
                   </div>
                 )}
+
+                <button
+                  type="button"
+                  disabled={submitted || countdown <= 0}
+                  onClick={handleSubmit}
+                  className="w-full h-[52px] rounded-[10px] bg-[#009900] hover:bg-[#008500] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[22px] font-bold tracking-wide active:scale-[0.99] transition cursor-pointer"
+                >
+                  {submitted ? 'Submitted' : 'Submit'}
+                </button>
               </div>
-
-              {/* 5-Minute Countdown Timer BELOW QR */}
-              <div
-                role="timer"
-                aria-live="polite"
-                className={`mt-3 w-full max-w-[260px] rounded-[8px] border px-3 py-2 flex items-center justify-between ${
-                  countdown <= 60
-                    ? 'bg-red-50 border-red-200 text-[#b62018]'
-                    : 'bg-[#fff9eb] border-[#f0d89d] text-[#7a4b00]'
-                }`}
-              >
-                <span className="flex items-center gap-1.5 text-[12.5px] font-bold">
-                  <Clock className="w-4 h-4 shrink-0" />
-                  <span>{submitted ? 'Submitted' : countdown > 0 ? 'Time Remaining' : 'Session Expired'}</span>
-                </span>
-                <span className="text-[19px] font-black tabular-nums tracking-wider">
-                  {formatCountdown(countdown)}
-                </span>
-              </div>
-
-              {/* Countdown progress bar */}
-              <div className="mt-1.5 w-full max-w-[260px] h-1.5 rounded-full bg-[#efe7e4] overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-1000 ${
-                    countdown <= 60 ? 'bg-[#d92b21]' : 'bg-[#39be3c]'
-                  }`}
-                  style={{ width: `${(countdown / QR_COUNTDOWN_SECONDS) * 100}%` }}
-                />
-              </div>
-
-            </div>
-
-            {/* Submit preview without any wallet or payment mutation */}
-            <div className="mt-3 space-y-2.5">
-              {statusMsg && (
-                <div className="rounded-md bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800 text-center">
-                  {statusMsg}
-                </div>
-              )}
-
-              <button
-                type="button"
-                disabled={submitted || countdown <= 0}
-                onClick={handleSubmit}
-                className="w-full h-[50px] rounded-[6px] bg-[#3ec43f] hover:bg-[#35b436] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[17px] font-bold tracking-wide active:scale-[0.99] transition cursor-pointer shadow-xs"
-              >
-                {submitted ? 'Submitted' : 'Submit'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.playClick();
-                  setShowQrStep(false);
-                }}
-                className="w-full py-2 text-[13px] font-semibold text-[#756b67] hover:text-[#3d3634] cursor-pointer"
-              >
-                Change Amount
-              </button>
             </div>
           </div>
         )}
