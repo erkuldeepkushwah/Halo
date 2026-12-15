@@ -458,15 +458,40 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
             </div>
           </div>
         ) : (
-          /* ================= QR VIEW (EXACT REFERENCE CSS) ================= */
+          /* ================= QR VIEW (EXACT REFERENCE CSS + SELECTED AMOUNT) ================= */
           <div className="flex-1 flex flex-col overflow-y-auto p-2.5 bg-[#ebebeb]">
             {/* Outer White Rounded Sheet */}
-            <div className="flex-1 flex flex-col justify-between rounded-[18px] bg-white border border-[#e0e0e0] shadow-[0_2px_8px_rgba(0,0,0,0.05)] px-3 pt-4 pb-3.5">
-              {/* Centered Golden-Bordered QR Card with Airy Top Space */}
-              <div className="flex-1 flex flex-col items-center justify-end pt-8 pb-4">
-                <div className="w-[88%] max-w-[325px] rounded-[20px] border-[1.8px] border-[#a98b00] bg-white px-4 pt-9 pb-3.5 flex flex-col items-center">
+            <div className="flex-1 flex flex-col justify-between gap-3 rounded-[18px] bg-white border border-[#e0e0e0] shadow-[0_2px_8px_rgba(0,0,0,0.05)] p-3.5">
+              {/* Top Selected Amount Card */}
+              <div className="w-full rounded-[14px] border-[1.5px] border-[#d9be5b] bg-[#fffbf0] px-4 py-2.5 flex items-center justify-between shrink-0">
+                <div>
+                  <div className="text-[12px] font-bold text-[#7a6100] leading-tight">
+                    Selected Amount
+                  </div>
+                  <div className="mt-0.5 text-[26px] font-black text-[#111111] tabular-nums leading-none tracking-tight">
+                    ₹{selectedOption.amount.toLocaleString('en-IN')}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[12px] font-bold text-[#7a6100] leading-tight">
+                    Total Get
+                  </div>
+                  <div className="mt-0.5 text-[22px] font-extrabold text-[#009900] tabular-nums leading-none">
+                    ₹{totalGet.toLocaleString('en-IN')}
+                  </div>
+                  {selectedOption.cashBonus + selectedOption.extraBonus > 0 && (
+                    <div className="mt-1 text-[11px] font-bold text-[#c60000] tabular-nums leading-none">
+                      +₹{(selectedOption.cashBonus + selectedOption.extraBonus).toLocaleString('en-IN')} Bonus
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Centered Golden-Bordered QR Card */}
+              <div className="flex-1 flex items-center justify-center py-1">
+                <div className="w-full max-w-[348px] rounded-[20px] border-[1.8px] border-[#a98b00] bg-white px-4 pt-5 pb-3.5 flex flex-col items-center">
                   {/* Cropped QR Code + UPI ID from qr.png */}
-                  <div className="relative w-full max-w-[235px] aspect-[481/550] overflow-hidden bg-white">
+                  <div className="relative w-full max-w-[252px] aspect-[481/550] overflow-hidden bg-white">
                     <img
                       src="/assets/sprites/teenpatti/qr.png"
                       alt="UPI QR code"
@@ -499,7 +524,7 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
                   <div
                     role="timer"
                     aria-live="polite"
-                    className="mt-2.5 w-full rounded-[10px] bg-[#e6f5e3] px-3.5 py-2 flex items-center justify-between"
+                    className="mt-3 w-full rounded-[10px] bg-[#e6f5e3] px-3.5 py-2 flex items-center justify-between"
                   >
                     <span className="flex items-center gap-2 text-[13.5px] font-bold text-[#111111] whitespace-nowrap">
                       <Clock className="w-[19px] h-[19px] text-[#111111] stroke-[2.2] shrink-0" />
@@ -527,7 +552,7 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
                   </div>
 
                   {/* Pay via UPI Apps Box */}
-                  <div className="mt-3 w-full rounded-[12px] border border-[#d6d6d6] bg-white px-2 pt-2 pb-2.5">
+                  <div className="mt-3 w-full rounded-[12px] border border-[#d6d6d6] bg-white px-2.5 pt-2 pb-2.5">
                     <div className="text-center text-[11.5px] font-bold text-[#111111] leading-none mb-2">
                       Pay via UPI Apps
                     </div>
