@@ -6,7 +6,7 @@ import type { GameBalanceAdjuster } from '../../wallet';
 import { soundFX } from '../../utils/sound';
 
 type SpinTab = 'spin' | 'challenge' | 'convert' | 'record';
-type SpinTier = 'free' | '100' | '300';
+type SpinTier = 'free' | 'ticket' | '100' | '300';
 
 interface WheelSlice {
   id: string;
@@ -55,16 +55,22 @@ interface SavedSpinState {
   tickets: number;
   puzzles: number;
   iphones: number;
-  freeSpinsLeft: number;
+  lastFreeSpinDay: string | null;
   claimedChallenges: string[];
   records: SpinRecordEntry[];
+}
+
+// Daily reset at midnight in India, independent of the device timezone.
+function spinDay(): string {
+  return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 }
 
 function loadSpinState(): SavedSpinState {
   try {
     const raw = localStorage.getItem(accountKey(SPIN_STATE_KEY));
     if (raw) {
-      return JSON.parse(raw) as SavedSpinState;
+      const saved = JSON.parse(raw) as Partial<SavedSpinState>;
+      return { tickets: saved.tickets ?? 0, puzzles: saved.puzzles ?? 0, iphones: saved.iphones ?? 0, lastFreeSpinDay: saved.lastFreeSpinDay ?? null, claimedChallenges: saved.claimedChallenges ?? [], records: saved.records ?? [] };
     }
     const legacyRaw = localStorage.getItem(accountKey(LEGACY_SPIN_STATE_KEY));
     if (legacyRaw) {
@@ -73,7 +79,7 @@ function loadSpinState(): SavedSpinState {
         tickets: legacy.tickets ?? 0,
         puzzles: legacy.puzzles ?? 0,
         iphones: legacy.iphones ?? 0,
-        freeSpinsLeft: Math.max(7, legacy.freeSpinsLeft ?? 7),
+        lastFreeSpinDay: null,
         claimedChallenges: legacy.claimedChallenges ?? [],
         records: legacy.records ?? [],
       };
@@ -85,7 +91,7 @@ function loadSpinState(): SavedSpinState {
     tickets: 0,
     puzzles: 0,
     iphones: 0,
-    freeSpinsLeft: 7,
+    lastFreeSpinDay: null,
     claimedChallenges: [],
     records: [],
   };
@@ -110,6 +116,14 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
   const [tier, setTier] = useState<SpinTier>('free');
   const [spinState, setSpinState] = useState<SavedSpinState>(loadSpinState);
   const [spinning, setSpinning] = useState(false);
+  const [today, setToday] = useState(spinDay);
+  const freeSpinLock = useRef(false);
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(spinDay()), 15_000);
+    const refresh = () => setToday(spinDay());
+    window.addEventListener('focus', refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+  }, []);
   const [bulbStep, setBulbStep] = useState(0);
   const [winFlash, setWinFlash] = useState(false);
   const [winPopup, setWinPopup] = useState<string | null>(null);
@@ -165,10 +179,10 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
     window.setTimeout(() => setToast((c) => (c === msg ? null : c)), 2500);
   };
 
-  const cashMult = tier === 'free' ? 1 : tier === '100' ? 5 : 15;
+  const cashMult = tier === 'free' || tier === 'ticket' ? 1 : tier === '100' ? 5 : 15;
   const puzzleCount = tier === '300' ? 3 : tier === '100' ? 2 : 1;
-  const tierCost = tier === 'free' ? 0 : tier === '100' ? 100 : 300;
-  const availableFreeCount = spinState.freeSpinsLeft + spinState.tickets;
+  const tierCost = tier === 'free' || tier === 'ticket' ? 0 : tier === '100' ? 100 : 300;
+  const availableFreeCount = spinState.lastFreeSpinDay === today ? 0 : 1;
 
   const triggerPointerKick = () => {
     const el = hubRef.current;
@@ -186,17 +200,22 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
     if (spinning) return;
 
     if (tier === 'free') {
-      if (availableFreeCount <= 0) {
+      const day = spinDay();
+      if (spinState.lastFreeSpinDay === day || freeSpinLock.current) {
         soundFX.playLoss();
-        flash('No free spins left! Claim free tickets in Challange tab.');
-        setTab('challenge');
+        flash('Daily free spin used. Next spin at 12 AM IST.');
         return;
       }
-      saveState((prev) => ({
-        ...prev,
-        freeSpinsLeft: prev.freeSpinsLeft > 0 ? prev.freeSpinsLeft - 1 : prev.freeSpinsLeft,
-        tickets: prev.freeSpinsLeft > 0 ? prev.tickets : Math.max(0, prev.tickets - 1),
-      }));
+      freeSpinLock.current = true;
+      setToday(day);
+      saveState((prev) => ({ ...prev, lastFreeSpinDay: day }));
+      window.setTimeout(() => { freeSpinLock.current = false; }, 500);
+    } else if (tier === 'ticket') {
+      if (spinState.tickets <= 0) {
+        flash('No earned tickets available.');
+        return;
+      }
+      saveState((prev) => ({ ...prev, tickets: Math.max(0, prev.tickets - 1) }));
     } else {
       if (player.balance < tierCost) {
         soundFX.playLoss();
@@ -304,7 +323,7 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
       if (slice.type === 'cash') {
         const cashWon = slice.baseAmount * activeMult;
         rewardLabel = `₹${cashWon} Cash`;
-        onAdjustBalance(cashWon, `Lucky Spin Win (${activeTier.toUpperCase()})`, 0, activeTier === 'free' ? { kind: 'bonus' } : undefined);
+        onAdjustBalance(cashWon, `Lucky Spin Win (${activeTier.toUpperCase()})`, 0, (activeTier === 'free' || activeTier === 'ticket') ? { kind: 'bonus' } : undefined);
       } else if (slice.type === 'puzzle') {
         rewardLabel = `x${activePuzzleCount} Phone Puzzle`;
         saveState((prev) => ({ ...prev, puzzles: prev.puzzles + activePuzzleCount }));
@@ -323,7 +342,7 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
         records: [
           {
             id: `sp-${Date.now()}`,
-            tier: activeTier === 'free' ? 'FREE' : `₹${activeTier}`,
+            tier: activeTier === 'free' ? 'FREE' : activeTier === 'ticket' ? 'TICKET' : `₹${activeTier}`,
             prize: rewardLabel,
             time: `Today ${timeStr}`,
           },
@@ -738,20 +757,21 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
                     {spinning
                       ? 'Spinning...'
                       : tier === 'free'
-                        ? `${availableFreeCount} times`
-                        : `₹${tierCost}`}
+                        ? (availableFreeCount ? '1 daily free' : 'Tomorrow')
+                        : tier === 'ticket' ? `${spinState.tickets} tickets` : `₹${tierCost}`}
                   </span>
                 </button>
               </div>
 
               {/* Bottom 3 Tier Buttons Aligned Precisely Over Baked Tier Pills */}
               <div
-                className="absolute inset-x-[3.2%] z-30 grid grid-cols-3 gap-2"
+                className="absolute inset-x-[3.2%] z-30 grid grid-cols-4 gap-1"
                 style={{ bottom: '2%', height: '7.5%' }}
               >
                 {(
                   [
                     { id: 'free', label: 'free' },
+                    { id: 'ticket', label: 'Ticket' },
                     { id: '100', label: '₹100' },
                     { id: '300', label: '₹300' },
                   ] as const
@@ -795,7 +815,7 @@ export const LuckySpinPage: React.FC<LuckySpinPageProps> = ({
                       </button>
                     </div>
                     <ul className="space-y-1.5 text-xs text-teal-100/90 leading-relaxed">
-                      <li>• New users receive 1 Free Spin daily for 7 consecutive days.</li>
+                      <li>• Every account gets 1 free spin per day. Resets at 12 AM IST.</li>
                       <li>• Earn extra Free Spin Tickets inside the Challange tab.</li>
                       <li>• Switch to ₹100 (5x) or ₹300 (15x) tiers for higher Cash prizes!</li>
                       <li>• Collect Phone Puzzle pieces and exchange them in Convert tab.</li>
