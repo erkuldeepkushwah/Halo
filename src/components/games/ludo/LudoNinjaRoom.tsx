@@ -46,6 +46,9 @@ interface LudoNinjaRoomProps {
   player: PlayerState;
   initialMode: 'ludo-2p' | 'ludo-4p' | 'ludo-2v2';
   onExit: () => void;
+  onMinimize: () => void;
+  isVisible: boolean;
+  onRoundActiveChange: (active: boolean) => void;
   onAdjustBalance: GameBalanceAdjuster;
   onRecordMatchOutcome?: (won: boolean) => void;
   onOpenLobbyModal: (modal: ModalType) => void;
@@ -266,6 +269,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   player,
   initialMode,
   onExit,
+  onMinimize,
+  isVisible,
+  onRoundActiveChange,
   onAdjustBalance,
   onRecordMatchOutcome,
   onOpenLobbyModal,
@@ -325,6 +331,13 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const isBonusSpinRef = useRef<boolean>(isBonusSpin);
   const activeContestRef = useRef<LudoContest>(activeContest);
   const pendingJoinRef = useRef(pendingJoin);
+  const isVisibleRef = useRef(isVisible);
+  isVisibleRef.current = isVisible;
+
+  const committedRound = pendingJoin !== null || (view !== 'lobby' && phase !== 'finished');
+  useEffect(() => {
+    onRoundActiveChange(committedRound);
+  }, [committedRound, onRoundActiveChange]);
 
   seatsRef.current = seats;
   turnIndexRef.current = turnIndex;
@@ -367,14 +380,14 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       }
 
       if (prizeWon > 0) {
-        soundFX.playWin();
+        if (isVisibleRef.current) soundFX.playWin();
         onAdjustBalance(
           prizeWon,
           `Ludo Ninja ${contest.tag} (Rank #${humanRank})`,
           0
         );
       } else {
-        soundFX.playLoss();
+        if (isVisibleRef.current) soundFX.playLoss();
       }
 
       const humanWon = humanRank === 1 || prizeWon > 0;
@@ -505,7 +518,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       const doHop = () => {
         if (matchGenRef.current !== gen) return;
         hopsDone += 1;
-        soundFX.playLudo('step');
+        if (isVisibleRef.current) soundFX.playLudo('step');
 
         const updated = seatsRef.current.map((s) => {
           if (s.color !== color) return s;
@@ -549,7 +562,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         // Only the final tile counts. The home lane and Home have no perimeter index.
         const destPerim = getPerimeterIndex(color, movedToken.step);
         if (destPerim === null || SAFE_PERIMETER_INDICES.has(destPerim)) {
-          soundFX.playLudoLanding();
+          if (isVisibleRef.current) soundFX.playLudoLanding();
         } else {
           let cutCount = 0;
           let victimName = '';
@@ -576,7 +589,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
           if (cutCount > 0) {
             earnedBonusSpin = true;
-            soundFX.playLudo('capture');
+            if (isVisibleRef.current) soundFX.playLudo('capture');
             finalSeats = finalSeats.map((s) =>
               s.color === color ? { ...s, cutsMade: s.cutsMade + cutCount } : s
             );
@@ -624,7 +637,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     if (!activeSeat || activeSeat.hasLeft) return;
 
     const gen = matchGenRef.current;
-    soundFX.playLudo('roll');
+    if (isVisibleRef.current) soundFX.playLudo('roll');
     setPhase('rolling');
     phaseRef.current = 'rolling';
 
@@ -645,7 +658,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
       const legal = activeSeat.tokens.filter((t) => canTokenMove(t, diceVal));
       if (legal.length === 0) {
-        soundFX.playLudo('skip');
+        if (isVisibleRef.current) soundFX.playLudo('skip');
         // No legal token can move by diceVal (e.g., needs exact roll to enter Home)
         const updated = seatsRef.current.map((s) =>
           s.color === activeSeat.color && !bonusRoll
@@ -702,7 +715,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     const activeSeat = seatsRef.current[turnIndexRef.current];
     if (!activeSeat || activeSeat.hasLeft || phaseRef.current === 'finished') return;
 
-    if (activeSeat.isHuman) soundFX.playLudoCountdown(0);
+    if (activeSeat.isHuman && isVisibleRef.current) soundFX.playLudoCountdown(0);
     const wasBonus = isBonusSpinRef.current;
 
     const updated = seatsRef.current.map((s) => {
@@ -755,19 +768,19 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
   useEffect(() => {
     if (view !== 'playing' || (phase !== 'waiting_roll' && phase !== 'choose_token')) return;
-    if (humanTurn && timeLeft > 0 && timeLeft <= 4) {
+    if (isVisible && humanTurn && timeLeft > 0 && timeLeft <= 4) {
       soundFX.playLudoCountdown(timeLeft);
       return () => soundFX.stopLudoCountdown();
     }
-  }, [view, phase, humanTurn, timeLeft]);
+  }, [view, phase, humanTurn, timeLeft, isVisible]);
 
   useEffect(() => {
-    if (view === 'playing' && phase === 'waiting_roll' && humanTurn) {
+    if (isVisible && view === 'playing' && phase === 'waiting_roll' && humanTurn) {
       soundFX.playLudoTurn();
     }
-  }, [view, phase, humanTurn, turnIndex]);
+  }, [view, phase, humanTurn, turnIndex, isVisible]);
 
-  useEffect(() => () => soundFX.stopLudoTurn(), [view]);
+  useEffect(() => () => soundFX.stopLudoTurn(), [view, isVisible]);
 
   // Computer auto-roll trigger
   useEffect(() => {
@@ -866,7 +879,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         prepareMatchBoard(contest);
         setView('matchmaking');
       }
-      soundFX.playWheelTick();
+      if (isVisibleRef.current) soundFX.playWheelTick();
       return;
     }
 
@@ -954,11 +967,8 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           joinedSecondsLeft={pendingJoin?.secondsLeft ?? null}
           onBack={() => {
             if (pendingJoinRef.current) {
-              const refundEntry = pendingJoinRef.current.contest.entry;
-              if (refundEntry > 0) {
-                onAdjustBalance(refundEntry, 'Ludo Ninja Entry Refund', 0, { kind: 'refund', entryId: pendingJoinRef.current.entryId });
-              }
-              setPendingJoin(null);
+              onMinimize();
+              return;
             }
             matchGenRef.current += 1;
             onExit();
@@ -985,6 +995,12 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
     return (
       <div className="ludo-start">
+        <button
+          type="button"
+          aria-label="Back to main lobby; match stays joined"
+          onClick={onMinimize}
+          className="absolute left-3 top-3 z-10 rounded-full bg-white/15 p-2 text-white"
+        ><ChevronLeft className="h-5 w-5" /></button>
         <div className={`ludo-stage${seats.length > 2 ? ' four' : ''}`}>
           <div className="ludo-art" role="img" aria-label="Ludo Ninja" />
           <div className="ludo-timer" role="timer">
@@ -1638,9 +1654,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
               className="w-full max-w-[320px] rounded-2xl bg-gradient-to-b from-[#1e2678] to-[#0e1347] border-2 border-amber-300/50 p-4 text-center shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="font-arcade text-2xl text-amber-300">Leave Match?</h3>
+              <h3 className="font-arcade text-2xl text-amber-300">Back to Lobby?</h3>
               <p className="mt-1.5 text-xs text-indigo-100/90 leading-relaxed">
-                Leaving mid-game forfeits this table{activeContest.entry > 0 ? ` (₹${activeContest.entry} entry)` : ''}.
+                Your entry stays joined and the match continues. Return before your turn expires; normal turn timeout rules still apply.
               </p>
               <div className="mt-4 grid grid-cols-2 gap-2.5">
                 <button
@@ -1653,16 +1669,12 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    matchGenRef.current += 1;
-                    if (phaseRef.current !== 'finished') {
-                      onRecordMatchOutcome?.(false);
-                    }
                     setShowLeaveConfirm(false);
-                    setView('lobby');
+                    onMinimize();
                   }}
                   className="py-2 rounded-xl bg-gradient-to-b from-rose-500 to-red-700 border border-rose-300 text-xs font-extrabold text-white cursor-pointer"
                 >
-                  Leave Table
+                  Back to Lobby
                 </button>
               </div>
             </div>

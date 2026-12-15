@@ -44,6 +44,9 @@ type BetZone = 'Tie' | 'D' | 'T';
 interface DragonVsTigerRoomProps {
   player: PlayerState;
   onExit: () => void;
+  onMinimize: () => void;
+  isVisible: boolean;
+  onRoundActiveChange: (active: boolean) => void;
   onAdjustBalance: (delta: number, label: string, wagered: number) => void;
   onOpenLobbyModal: (modal: ModalType) => void;
   onToggleSound: () => void;
@@ -272,12 +275,15 @@ const FlipCardSlot: React.FC<{
 export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   player,
   onExit,
+  onMinimize,
+  isVisible,
+  onRoundActiveChange,
   onAdjustBalance,
   onOpenLobbyModal,
   onToggleSound,
   onTigerKingUpdate,
 }) => {
-  const { playEffect, playChipThrow } = useTableAudio(player.soundEnabled, player.musicEnabled);
+  const { playEffect, playChipThrow } = useTableAudio(isVisible && player.soundEnabled, player.musicEnabled);
   const [phase, setPhase] = useState<RoundPhase>('betting');
   const [roundId, setRoundId] = useState<number>(1);
   const [timer, setTimer] = useState<number>(14);
@@ -1018,6 +1024,20 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   }, [chipFlight, flashRoomToast, getZoneRef, scheduleTimeout]);
 
   const totalStaked = myBets.D + myBets.T + myBets.Tie;
+  const committedRound = totalStaked > 0 && phase !== 'waiting';
+  useEffect(() => {
+    onRoundActiveChange(committedRound);
+  }, [committedRound, onRoundActiveChange]);
+
+  const handleExit = () => {
+    setSubModal(null);
+    const bets = myBetsRef.current;
+    if (bets.D + bets.T + bets.Tie > 0 && phaseRef.current !== 'waiting') {
+      onMinimize();
+      return;
+    }
+    onExit();
+  };
   const availableBalance = Math.max(0, Number(player.balance.toFixed(2)));
   const isBettingActive = phase === 'betting';
 
@@ -2140,7 +2160,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         <DvtMenuModal
           soundEnabled={player.soundEnabled}
           onToggleSound={onToggleSound}
-          onExit={onExit}
+          onExit={handleExit}
           onClose={() => setSubModal(null)}
         />
       )}

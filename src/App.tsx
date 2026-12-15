@@ -170,6 +170,17 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
   const [categoryDir, setCategoryDir] = useState<number>(1);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [activeGame, setActiveGame] = useState<GameItem | null>(null);
+  const [gameMinimized, setGameMinimized] = useState(false);
+  const [gameRoundActive, setGameRoundActive] = useState(false);
+  const minimizeCommittedGame = () => {
+    setGameRoundActive(true);
+    setGameMinimized(true);
+  };
+  const closeCommittedGame = () => {
+    setGameMinimized(false);
+    setGameRoundActive(false);
+    setActiveGame(null);
+  };
   const [unavailableGame, setUnavailableGame] = useState<GameItem | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [vipToast, setVipToast] = useState<{ name: string; vip: number; text: string } | null>(
@@ -834,6 +845,16 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
         {/* Persistent 6-Icon Promo Bar */}
         <PromoStrip player={player} onOpenModal={setActiveModal} />
 
+        {gameMinimized && activeGame && (
+          <button
+            type="button"
+            className="mx-3 my-1 shrink-0 rounded-xl border border-amber-300/70 bg-[#20365b] px-3 py-2 text-center text-xs font-bold text-white"
+            onClick={() => setGameMinimized(false)}
+          >
+            {gameRoundActive ? 'Round in progress' : 'Round completed'} · Resume {activeGame.id === 'dragon-tiger' ? 'Dragon Tiger' : 'Ludo'}
+          </button>
+        )}
+
         {/* Dynamic Center Lobby Grid (LUDO / MULTIPAYER / COMPETITION / SLOTS / LOTTERY) */}
         <LobbyStage
           category={category}
@@ -843,6 +864,19 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
               flashToast('Currently Not Available');
               return;
             }
+            if (gameMinimized && activeGame) {
+              const sameLudoRoom = activeGame.id.startsWith('ludo-') && game.id.startsWith('ludo-');
+              if (game.id === activeGame.id || sameLudoRoom) {
+                setGameMinimized(false);
+                return;
+              }
+              if (gameRoundActive) {
+                flashToast('Your round is still active. Resume it before joining another game.');
+                return;
+              }
+            }
+            setGameMinimized(false);
+            setGameRoundActive(false);
             setActiveGame(game);
           }}
         />
@@ -851,7 +885,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
         <CategorySwitcher
           category={category}
           onChangeCategory={handleCategoryChange}
-          onOpenLuckySpin={!activeGame && !activeModal ? () => setActiveModal('lucky_spin') : undefined}
+          onOpenLuckySpin={(!activeGame || (gameMinimized && !gameRoundActive)) && !activeModal ? () => setActiveModal('lucky_spin') : undefined}
           hasFreeLuckySpin={hasFreeLuckySpin}
         />
 
@@ -882,14 +916,17 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
         enterClass="anim-game-enter"
         exitClass="anim-game-exit"
         exitMs={180}
-        className="fixed inset-0 z-[70]"
+        className={`fixed inset-0 z-[70] ${gameMinimized ? 'hidden' : ''}`}
       >
         {activeGame && (
           <>
             {activeGame.id === 'dragon-tiger' && (
               <DragonVsTigerRoom
                 player={player}
-                onExit={() => setActiveGame(null)}
+                isVisible={!gameMinimized}
+                onMinimize={minimizeCommittedGame}
+                onRoundActiveChange={setGameRoundActive}
+                onExit={closeCommittedGame}
                 onAdjustBalance={handleAdjustBalance}
                 onOpenLobbyModal={setActiveModal}
                 onTigerKingUpdate={setTigerKingEntries}
@@ -1013,7 +1050,10 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
               <LudoNinjaRoom
                 player={player}
                 initialMode={activeGame.id}
-                onExit={() => setActiveGame(null)}
+                isVisible={!gameMinimized}
+                onMinimize={minimizeCommittedGame}
+                onRoundActiveChange={setGameRoundActive}
+                onExit={closeCommittedGame}
                 onAdjustBalance={handleAdjustBalance}
                 onRecordMatchOutcome={handleRecordMatchOutcome}
                 onOpenLobbyModal={setActiveModal}
