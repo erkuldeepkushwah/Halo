@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
 import { auth, db } from '../../../firebase';
 import { OnlineMatchScene } from './OnlineMatchScene';
+import { PracticeLudo } from './PracticeLudo';
 import { soundFX } from '../../../utils/sound';
 
 import { callRoom } from './onlineLudoStore';
@@ -60,6 +61,7 @@ export function OnlineLudo({ mode, onClose, soundEnabled = true, onToggleSound =
   mode: Mode; onClose: () => void; soundEnabled?: boolean; onToggleSound?: () => void;
   playerStats?: { totalMatches?: number; totalWins?: number; totalLosses?: number };
 }) {
+  const [practice, setPractice] = useState(false);
   const [screen, setScreen] = useState<'options' | 'join' | 'room'>('options');
   const [code, setCode] = useState('');
   const [input, setInput] = useState('');
@@ -122,6 +124,7 @@ export function OnlineLudo({ mode, onClose, soundEnabled = true, onToggleSound =
     try { await navigator.clipboard.writeText(code); setCopied(true); }
     catch { setError('Copy unavailable. Select and copy the room code.'); }
   };
+  if (practice) return <PracticeLudo mode={mode} onClose={() => setPractice(false)} soundEnabled={soundEnabled} onToggleSound={onToggleSound} />;
   if (screen === 'room' && room && game) {
     return <OnlineMatchScene room={room} visual={visual} animating={animating} now={now}
       uid={uid} busy={busy} error={error} playerStats={playerStats} soundEnabled={soundEnabled} onToggleSound={onToggleSound}
@@ -136,6 +139,8 @@ export function OnlineLudo({ mode, onClose, soundEnabled = true, onToggleSound =
       {error && <p role="alert" className="mb-3 rounded bg-red-950 p-2 text-sm text-red-200">{error}</p>}
       {screen === 'options' && <div className="grid gap-3">
         <p className="text-sm text-indigo-200">Free private room · {capacity} players{mode === '2v2' ? ' · 2 teams' : ''}</p>
+        <button onClick={() => setPractice(true)} className="rounded-xl bg-white/10 p-3 font-bold">Free Practice · CPU</button>
+        <p className="text-xs text-indigo-200">Practice is local. No wallet balance or cash prizes.</p>
         {!uid && <p className="text-sm text-amber-300">Sign in to play online.</p>}
         <button disabled={busy || !uid} className="rounded-xl bg-emerald-600 p-3 font-bold disabled:opacity-50" onClick={() => void run({ action: 'create', mode })}>Create Room</button>
         <button disabled={busy || !uid} className="rounded-xl bg-blue-600 p-3 font-bold disabled:opacity-50" onClick={() => { setError(''); setScreen('join'); }}>Join Room</button>
