@@ -1,5 +1,6 @@
 import './LudoLobby.css';
 import { OnlineLudo } from './OnlineLudo';
+import { SecureOnlineLudo } from './SecureOnlineLudo';
 import React, { useEffect, useState } from 'react';
 import {
   ChevronDown,
@@ -215,7 +216,7 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
           })}
         </div>
       </div>
-      {onlineMode && <OnlineLudo mode={onlineMode} onClose={() => setOnlineMode(null)} soundEnabled={soundEnabled} onToggleSound={onToggleSound} playerStats={playerStats} />}
+      {onlineMode && (import.meta.env.VITE_SECURE_LUDO_ENABLED === 'true' ? <SecureOnlineLudo mode={onlineMode} onClose={() => setOnlineMode(null)} soundEnabled={soundEnabled} onToggleSound={onToggleSound} playerStats={playerStats} /> : <OnlineLudo mode={onlineMode} onClose={() => setOnlineMode(null)} soundEnabled={soundEnabled} onToggleSound={onToggleSound} playerStats={playerStats} />)}
     </div>
   );
 };
