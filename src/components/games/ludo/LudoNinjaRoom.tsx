@@ -1,3 +1,4 @@
+import { createDuelBot } from './duelBot';
 import type { GameBalanceAdjuster } from '../../../wallet';
 import './LudoStart.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -315,6 +316,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   } | null>(null);
 
   // Refs for async safety (prevent stale closures or orphaned timers)
+  const duelBot = useRef(createDuelBot());
   const matchGenRef = useRef<number>(0);
   const seatsRef = useRef<LudoSeat[]>(seats);
   const turnIndexRef = useRef<number>(turnIndex);
@@ -592,6 +594,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           }
         }
 
+        if (finalSeats.length === 2) duelBot.current.afterMove(finalSeats, movedToken, diceVal);
         seatsRef.current = finalSeats;
         setSeats(finalSeats);
 
@@ -666,7 +669,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         phaseRef.current = 'choose_token';
         setTimeout(() => {
           if (matchGenRef.current !== gen) return;
-          const chosen = pickBestAiToken(seatsRef.current, activeSeat.color, diceVal);
+          const chosen = seatsRef.current.length === 2
+            ? duelBot.current.choose(seatsRef.current, diceVal)
+            : pickBestAiToken(seatsRef.current, activeSeat.color, diceVal);
           if (chosen) {
             executeTokenMove(activeSeat.color, chosen.id, diceVal);
           } else {
@@ -785,6 +790,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const prepareMatchBoard = useCallback(
     (contest: LudoContest) => {
       matchGenRef.current += 1;
+      duelBot.current = createDuelBot();
       const deck = generateShared24Deck();
       const freshSeats = createInitialSeats(player.playerName, contest.playerCount);
 
