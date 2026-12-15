@@ -4,6 +4,7 @@ import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
 import { DvtMenuModal } from '../dragonTiger/DvtSubModals';
 import { ChipFlightOverlay, useChipFlightController } from '../shared/ChipFlightLayer';
+import { useCrashAudio } from './useCrashAudio';
 
 type CrashPhase = 'preparing' | 'flying' | 'crashed';
 
@@ -106,6 +107,11 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
   const [multiplier, setMultiplier] = useState<number>(1.0);
   const [flightSec, setFlightSec] = useState<number>(0);
   const [history, setHistory] = useState<number[]>(INITIAL_CRASH_HISTORY);
+  const { audioReady, unlockAudio, playCashout } = useCrashAudio(
+    player.soundEnabled,
+    player.musicEnabled,
+    phase
+  );
 
   // User betting controls
   const [betAmount, setBetAmount] = useState<number>(1);
@@ -177,6 +183,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
       const profit = Number((payout - stake).toFixed(2));
       userCashedRef.current = atMult;
       setUserCashedAt(atMult);
+      playCashout();
       soundFX.playWin();
       onAdjustRef.current(payout, `CRASH Cash Out (${atMult.toFixed(2)}x)`, 0);
       chipFlight.throwBurst(
@@ -212,7 +219,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
         },
       ]);
     },
-    [flashToast, chipFlight]
+    [flashToast, chipFlight, playCashout]
   );
 
   // Preparing phase countdown (4.5s -> launches flight)
@@ -472,6 +479,17 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
   return (
     <div className="fixed inset-0 z-40 bg-[#0d111a] flex items-center justify-center sm:py-3">
       <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-400/25 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-[#141923] overflow-hidden flex flex-col select-none">
+        {player.soundEnabled && !audioReady && (
+          <button
+            type="button"
+            onPointerDown={unlockAudio}
+            onClick={unlockAudio}
+            className="absolute z-[90] top-[72px] left-1/2 -translate-x-1/2 rounded-full border border-cyan-200/70 bg-[#081521]/95 px-5 py-2 text-[12px] font-black tracking-wide text-cyan-100 shadow-[0_0_18px_rgba(34,211,238,0.45)] active:scale-95"
+          >
+            🔊 TAP FOR SOUND
+          </button>
+        )}
+
         {/* ================= TOP BAR (Menu | ₹8.72 | Bonus | Add Cash) ================= */}
         <div className="relative z-20 shrink-0 bg-[#10141d] px-3 pt-2.5 pb-2 flex items-center justify-between border-b border-white/5">
           <button
@@ -979,3 +997,4 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
     </div>
   );
 };
+

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 type CrashPhase = 'preparing' | 'flying' | 'crashed';
 
@@ -14,14 +14,18 @@ type CrashCue = Exclude<keyof typeof tracks, 'background'>;
 export function useCrashAudio(soundEnabled: boolean, musicEnabled: boolean, phase: CrashPhase) {
   const musicRef = useRef<HTMLAudioElement | null>(null);
   const effectsRef = useRef(new Map<CrashCue, HTMLAudioElement>());
+  const unlockRef = useRef<() => void>(() => {});
+  const [audioReady, setAudioReady] = useState(false);
 
   useEffect(() => {
+    setAudioReady(false);
     if (!soundEnabled) return;
+    let disposed = false;
     const effects = effectsRef.current;
     for (const cue of ['launch', 'crash', 'cashout'] as const) {
       const audio = new Audio(tracks[cue]);
       audio.preload = 'auto';
-      audio.volume = cue === 'crash' ? 0.72 : 0.58;
+      audio.volume = cue === 'crash' ? 1 : 0.9;
       effects.set(cue, audio);
     }
 
@@ -30,25 +34,47 @@ export function useCrashAudio(soundEnabled: boolean, musicEnabled: boolean, phas
     if (music) {
       music.preload = 'auto';
       music.loop = true;
-      music.volume = 0.22;
+      music.volume = 0.68;
     }
 
     const sync = () => {
+      if (disposed) return;
       if (document.hidden) {
         music?.pause();
         for (const audio of effects.values()) audio.pause();
-      } else if (music?.paused) {
-        void music.play().catch(() => {});
+        return;
+      }
+      if (!music) {
+        setAudioReady(true);
+        return;
+      }
+      if (music.paused) {
+        void music.play()
+          .then(() => { if (!disposed) setAudioReady(true); })
+          .catch(() => { if (!disposed) setAudioReady(false); });
+      } else {
+        setAudioReady(true);
       }
     };
+    unlockRef.current = sync;
     sync();
+
+    const eventOptions: AddEventListenerOptions = { capture: true, passive: true };
     document.addEventListener('visibilitychange', sync);
-    window.addEventListener('pointerdown', sync);
-    window.addEventListener('keydown', sync);
+    window.addEventListener('pointerdown', sync, eventOptions);
+    window.addEventListener('pointerup', sync, eventOptions);
+    window.addEventListener('touchstart', sync, eventOptions);
+    window.addEventListener('click', sync, eventOptions);
+    window.addEventListener('keydown', sync, true);
     return () => {
+      disposed = true;
+      unlockRef.current = () => {};
       document.removeEventListener('visibilitychange', sync);
-      window.removeEventListener('pointerdown', sync);
-      window.removeEventListener('keydown', sync);
+      window.removeEventListener('pointerdown', sync, true);
+      window.removeEventListener('pointerup', sync, true);
+      window.removeEventListener('touchstart', sync, true);
+      window.removeEventListener('click', sync, true);
+      window.removeEventListener('keydown', sync, true);
       music?.pause();
       musicRef.current = null;
       for (const audio of effects.values()) {
@@ -65,7 +91,9 @@ export function useCrashAudio(soundEnabled: boolean, musicEnabled: boolean, phas
     if (!audio) return;
     audio.pause();
     audio.currentTime = 0;
-    void audio.play().catch(() => {});
+    void audio.play()
+      .then(() => setAudioReady(true))
+      .catch(() => setAudioReady(false));
   }, [soundEnabled]);
 
   const previousPhase = useRef<CrashPhase>('preparing');
@@ -76,6 +104,10 @@ export function useCrashAudio(soundEnabled: boolean, musicEnabled: boolean, phas
     if (phase === 'crashed') play('crash');
   }, [phase, play]);
 
-  return { playCashout: useCallback(() => play('cashout'), [play]) };
+  return {
+    audioReady,
+    unlockAudio: useCallback(() => unlockRef.current(), []),
+    playCashout: useCallback(() => play('cashout'), [play]),
+  };
 }
 
