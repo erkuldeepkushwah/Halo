@@ -62,7 +62,7 @@ export const LUDO_CARDS: GameItem[] = [
     id: 'snakes-ladders',
     title: 'Snakes & Ladders',
     category: 'ludo',
-    sprite: '/assets/aistudio/play-free-online-games-snakes-and-ladders_6d6598b4.webp',
+    sprite: '/assets/snakes-ladders/snakes-logo.jpg',
     engine: 'ludo',
     accentColor: '#7c3aed',
     subtitle: 'Climb & Race Plus',

@@ -613,10 +613,18 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
 
   return (
     <div className="relative w-[min(100cqw,calc(100cqh*0.9),406px)] mx-auto shrink-0 rounded-[18px] p-[6px] bg-gradient-to-b from-[#13329c] via-[#0b1f6e] to-[#08154f] border border-[#3a6dff]/60 shadow-[0_14px_38px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(147,197,253,0.4)] select-none flex flex-col">
-      {/* 10 x 10 Square Board Area */}
+      {/* User-supplied 10 x 10 playing board; transparent cells preserve exact token coordinates. */}
       <div className="relative w-full aspect-square rounded-[10px] overflow-hidden bg-[#0a174d] p-[2px]">
+        <img
+          src="/assets/snakes-ladders/snakes-board.jpg"
+          alt="Snakes and Ladders board"
+          draggable={false}
+          className="pointer-events-none absolute inset-[2px] z-0 h-[calc(100%-4px)] w-[calc(100%-4px)] rounded-[8px] object-fill select-none"
+        />
         <div
-          className="grid w-full h-full gap-[1.5px]"
+          aria-hidden="true"
+          className="grid w-full h-full gap-[1.5px] opacity-0 pointer-events-none"
+
           style={{
             gridTemplateColumns: 'repeat(10, minmax(0, 1fr))',
             gridTemplateRows: 'repeat(10, minmax(0, 1fr))',
@@ -664,7 +672,7 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
         {/* SVG Overlay: Exact 3D Metallic Blue Ladders + Tapered Spotted Cartoon Green Snakes */}
         <svg
           viewBox="0 0 100 100"
-          className="pointer-events-none absolute inset-[2px] w-[calc(100%-4px)] h-[calc(100%-4px)] z-10 overflow-visible"
+          className="hidden pointer-events-none absolute inset-[2px] w-[calc(100%-4px)] h-[calc(100%-4px)] z-10 overflow-visible"
           aria-hidden="true"
         >
           <defs>
