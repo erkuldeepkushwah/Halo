@@ -23,6 +23,7 @@ interface LudoBoardProps {
   onSelectToken: (color: LudoColor, tokenId: number) => void;
   captureFlash: { coord: Coord; id: number } | null;
   highlightDestCoord: Coord | null;
+  showYardTokens?: boolean;
 }
 
 /** Determine cell background and decorative marker for any (r, c) in the 15x15 grid */
@@ -80,7 +81,11 @@ const CornerYard: React.FC<{
   seat?: LudoSeat;
   isActive: boolean;
   gridArea: string;
-}> = ({ color, seat, isActive, gridArea }) => {
+  showYardTokens?: boolean;
+  canHumanPick?: boolean;
+  movableTokenKeys?: Set<string>;
+  onSelectToken?: (color: LudoColor, id: number) => void;
+}> = ({ color, seat, isActive, gridArea, showYardTokens, canHumanPick, movableTokenKeys, onSelectToken }) => {
   const theme = COLOR_THEME[color];
 
   return (
@@ -91,6 +96,18 @@ const CornerYard: React.FC<{
       {/* Subtle glossy top-to-bottom sheen */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/14 via-transparent to-black/16" />
 
+      {showYardTokens && seat?.tokens.filter(t => t.step < 0).map(t => {
+        const positions = [[14, 12], [86, 12], [14, 76], [86, 76]];
+        const [x, y] = positions[t.id];
+        const selectable = Boolean(canHumanPick && movableTokenKeys?.has(color + '-' + t.id));
+        return <button key={t.id} type="button" disabled={!selectable}
+          aria-label={`Move ${color} yard pawn ${t.id + 1}`}
+          onClick={() => selectable && onSelectToken?.(color, t.id)}
+          style={{ left: x + '%', top: y + '%' }}
+          className={`absolute -translate-x-1/2 -translate-y-1/2 z-20 rounded-full ${selectable ? 'ring-2 ring-amber-200 bg-amber-200/35 animate-pulse' : ''}`}>
+          <LudoPawnSvg color={color} size={18} uid={`yard-${color}-${t.id}`} />
+        </button>;
+      })}
       {seat ? (
         <>
           {/* White Score Circle with bright glowing concentric ring when active */}
@@ -145,6 +162,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   onSelectToken,
   captureFlash,
   highlightDestCoord,
+  showYardTokens = false,
 }) => {
   const seatByColor = useMemo(() => {
     const map: Partial<Record<LudoColor, LudoSeat>> = {};
@@ -184,6 +202,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
 
     for (const seat of seats) {
       for (const token of seat.tokens) {
+        if (token.step < 0) continue;
         if (token.step >= HOME_STEP) {
           finished[seat.color].push(token);
           continue;
@@ -223,24 +242,40 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
           <CornerYard
             color="blue"
             seat={seatByColor.blue}
+            showYardTokens={showYardTokens}
+            canHumanPick={canHumanPick}
+            movableTokenKeys={movableTokenKeys}
+            onSelectToken={onSelectToken}
             isActive={activeColor === 'blue'}
             gridArea="1 / 1 / 7 / 7"
           />
           <CornerYard
             color="red"
             seat={seatByColor.red}
+            showYardTokens={showYardTokens}
+            canHumanPick={canHumanPick}
+            movableTokenKeys={movableTokenKeys}
+            onSelectToken={onSelectToken}
             isActive={activeColor === 'red'}
             gridArea="1 / 10 / 7 / 16"
           />
           <CornerYard
             color="yellow"
             seat={seatByColor.yellow}
+            showYardTokens={showYardTokens}
+            canHumanPick={canHumanPick}
+            movableTokenKeys={movableTokenKeys}
+            onSelectToken={onSelectToken}
             isActive={activeColor === 'yellow'}
             gridArea="10 / 1 / 16 / 7"
           />
           <CornerYard
             color="green"
             seat={seatByColor.green}
+            showYardTokens={showYardTokens}
+            canHumanPick={canHumanPick}
+            movableTokenKeys={movableTokenKeys}
+            onSelectToken={onSelectToken}
             isActive={activeColor === 'green'}
             gridArea="10 / 10 / 16 / 16"
           />
@@ -469,3 +504,4 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
     </div>
   );
 };
+
