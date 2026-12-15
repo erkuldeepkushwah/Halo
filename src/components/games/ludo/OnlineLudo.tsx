@@ -1,15 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
-import { httpsCallable, getFunctions } from 'firebase/functions';
 import { auth, db } from '../../../firebase';
 import { LudoBoard } from './LudoBoard';
-import { calculateSeatScore, LudoColor, LudoSeat } from './ludoTypes';
+import { calculateSeatScore, LudoSeat } from './ludoTypes';
 
-type Mode = '1v1' | '2v2';
-type RoomPlayer = { uid: string; name: string; color: LudoColor; team: number };
-type Game = { tokens: number[][]; turn: number; phase: 'roll' | 'move' | 'finished'; roll: number; revision: number; deadline: number; winner: number };
-type Room = { mode: Mode; owner: string; status: 'waiting' | 'playing' | 'finished' | 'closed'; players: RoomPlayer[]; state?: Game };
-const callRoom = httpsCallable<Record<string, unknown>, { code: string }>(getFunctions(undefined, 'us-central1'), 'ludoRoom');
+import { callRoom } from './onlineLudoStore';
+import type { Mode, Room, Game } from './onlineLudoStore';
 const storageKey = () => 'halo-online-ludo:' + (auth.currentUser?.uid || 'guest');
 function savedCode() { try { return localStorage.getItem(storageKey()); } catch { return null; } }
 function saveCode(code: string | null) {
@@ -17,7 +13,7 @@ function saveCode(code: string | null) {
 }
 function message(e: unknown) {
   const code = (e as { code?: string } | null)?.code;
-  if (code === 'functions/not-found' || code === 'functions/unavailable') return 'Online server unavailable. Check Firebase deployment and connection.';
+  if (code === 'PERMISSION_DENIED' || code === 'permission-denied') return 'RTDB room permission denied. Publish the updated database.rules.json first.';
   return e instanceof Error ? e.message.replace(/^Firebase: /, '') : 'Connection failed. Please try again.';
 }
 
@@ -165,7 +161,7 @@ export function OnlineLudo({ mode, onClose }: { mode: Mode; onClose: () => void 
         {Array.from({ length: capacity }, (_, i) => <div key={i} className="rounded-lg bg-white/10 p-3 text-sm">
           {room.players[i] ? room.players[i].name + (room.players[i].uid === uid ? ' (You)' : '') + (room.mode === '2v2' ? ' · Team ' + (room.players[i].team + 1) : '') : 'Waiting for player…'}
         </div>)}
-        <button disabled={busy} onClick={() => void run({ action: 'leave', code })} className="rounded-lg bg-red-900/70 p-2">Leave room</button>
+        {room.owner === uid ? <button disabled={busy} onClick={() => void run({ action: 'leave', code })} className="rounded-lg bg-red-900/70 p-2">Close room</button> : <button onClick={onClose} className="rounded-lg bg-white/10 p-2">Back to lobby</button>}
       </div>}
       {screen === 'room' && room && game && <div className="grid gap-3">
         <p className="text-center text-sm text-indigo-200">{room.mode === '2v2' ? 'Team 1: Yellow + Red · Team 2: Blue + Green' : 'Head-to-head'}</p>

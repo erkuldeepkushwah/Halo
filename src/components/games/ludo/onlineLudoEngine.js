@@ -62,5 +62,5 @@ function updateGame(room, action, uid, revision, tokenId, die, now) {
   state.revision++;
   return { ...room, state, status: state.phase === 'finished' ? 'finished' : 'playing' };
 }
-module.exports = { colorsFor, playerAt, initialState, legalMoves, updateGame, TURN_MS };
+export { colorsFor, playerAt, initialState, legalMoves, updateGame, TURN_MS };
 

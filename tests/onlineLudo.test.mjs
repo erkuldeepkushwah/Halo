@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { playerAt, initialState, legalMoves, updateGame, TURN_MS } = require('./engine.cjs');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { playerAt, initialState, legalMoves, updateGame, TURN_MS } from '../src/components/games/ludo/onlineLudoEngine.js';
 function room(mode = '2v2') {
   const n = mode === '1v1' ? 2 : 4;
   return { mode, status: 'playing', players: Array.from({length:n}, (_,i) => playerAt('u'+i, 'Player '+i, mode, i)), state: initialState(n, 1000) };

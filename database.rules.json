@@ -89,10 +89,205 @@
     },
     "haloLudoRooms": {
       "$code": {
-        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && (data.child('players/0/uid').val() === auth.uid || data.child('players/1/uid').val() === auth.uid || data.child('players/2/uid').val() === auth.uid || data.child('players/3/uid').val() === auth.uid)",
-        ".write": false
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child(auth.uid).child('welcomeBonusClaimed').val() === true && $code.matches(/^[1-9][0-9]{5}$/)",
+        ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child(auth.uid).child('welcomeBonusClaimed').val() === true && $code.matches(/^[1-9][0-9]{5}$/) && newData.child('owner').exists() && (!data.exists() || data.child('status').val() === 'waiting' || (data.child('status').val() === 'playing' && (((data.child('state/turn').val() === 0 && data.child('players/0/uid').val() === auth.uid) || (data.child('state/turn').val() === 1 && data.child('players/1/uid').val() === auth.uid) || (data.child('state/turn').val() === 2 && data.child('players/2/uid').val() === auth.uid) || (data.child('state/turn').val() === 3 && data.child('players/3/uid').val() === auth.uid)) || ((data.child('players/0/uid').val() === auth.uid || data.child('players/1/uid').val() === auth.uid || data.child('players/2/uid').val() === auth.uid || data.child('players/3/uid').val() === auth.uid) && now >= data.child('state/deadline').val())))))",
+        ".validate": "((newData.hasChildren([\"mode\",\"owner\",\"createdAt\",\"status\",\"players\"]) && newData.child('players/0').exists() && (!newData.child('players/2').exists() || newData.child('players/1').exists()) && (!newData.child('players/3').exists() || newData.child('players/2').exists()) && (newData.child('mode').val() === '2v2' || (!newData.child('players/2').exists() && !newData.child('players/3').exists())) && ((!data.child('players/0').exists() || newData.child('players/0').exists()) && (!data.child('players/1').exists() || newData.child('players/1').exists()) && (!data.child('players/2').exists() || newData.child('players/2').exists()) && (!data.child('players/3').exists() || newData.child('players/3').exists())) && ((!newData.child('players/1').exists() || newData.child('players/0/uid').val() !== newData.child('players/1/uid').val()) && (!newData.child('players/2').exists() || newData.child('players/0/uid').val() !== newData.child('players/2/uid').val()) && (!newData.child('players/3').exists() || newData.child('players/0/uid').val() !== newData.child('players/3/uid').val()) && (!newData.child('players/2').exists() || newData.child('players/1/uid').val() !== newData.child('players/2/uid').val()) && (!newData.child('players/3').exists() || newData.child('players/1/uid').val() !== newData.child('players/3/uid').val()) && (!newData.child('players/3').exists() || newData.child('players/2/uid').val() !== newData.child('players/3/uid').val()))) && ((!data.exists() && newData.child('status').val() === 'waiting' && newData.child('owner').val() === auth.uid && newData.child('players/0/uid').val() === auth.uid && !newData.child('players/1').exists() && !newData.child('state').exists()) || (data.exists() && data.child('status').val() === 'waiting' && ((newData.child('status').val() === 'closed' && data.child('owner').val() === auth.uid && (newData.child('players/0').exists() === data.child('players/0').exists() && newData.child('players/1').exists() === data.child('players/1').exists() && newData.child('players/2').exists() === data.child('players/2').exists() && newData.child('players/3').exists() === data.child('players/3').exists()) && !newData.child('state').exists()) || (((!data.child('players/1').exists() && newData.child('players/1').exists()) || (!data.child('players/2').exists() && newData.child('players/2').exists()) || (!data.child('players/3').exists() && newData.child('players/3').exists())) && ((newData.child('status').val() === 'waiting' && !((newData.child('mode').val() === '1v1' && newData.child('players/1').exists()) || (newData.child('mode').val() === '2v2' && newData.child('players/3').exists())) && !newData.child('state').exists()) || (newData.child('status').val() === 'playing' && ((newData.child('mode').val() === '1v1' && newData.child('players/1').exists()) || (newData.child('mode').val() === '2v2' && newData.child('players/3').exists())) && newData.child('state').exists())) && now <= data.child('createdAt').val() + 1800000))) || (data.child('status').val() === 'playing' && (newData.child('players/0').exists() === data.child('players/0').exists() && newData.child('players/1').exists() === data.child('players/1').exists() && newData.child('players/2').exists() === data.child('players/2').exists() && newData.child('players/3').exists() === data.child('players/3').exists()) && (newData.child('status').val() === 'playing' || newData.child('status').val() === 'finished') && newData.child('state').exists() && newData.child('state/revision').val() === data.child('state/revision').val() + 1)))",
+        "mode": {
+          ".validate": "((newData.val() === '1v1' || newData.val() === '2v2') && (!data.exists() || newData.val() === data.val()))"
+        },
+        "owner": {
+          ".validate": "(newData.isString() && (!data.exists() || newData.val() === data.val()))"
+        },
+        "createdAt": {
+          ".validate": "(newData.isNumber() && ((!data.exists() && newData.val() >= now - 120000 && newData.val() <= now + 120000) || newData.val() === data.val()))"
+        },
+        "status": {
+          ".validate": "(newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished' || newData.val() === 'closed')"
+        },
+        "$other": {
+          ".validate": "false"
+        },
+        "players": {
+          ".validate": "newData.hasChildren([\"0\"])",
+          "$other": {
+            ".validate": "false"
+          },
+          "0": {
+            ".validate": "(newData.hasChildren([\"uid\",\"name\",\"color\",\"team\"]) && ((data.exists() && (newData.child('uid').val() === data.child('uid').val() && newData.child('name').val() === data.child('name').val() && newData.child('color').val() === data.child('color').val() && newData.child('team').val() === data.child('team').val())) || (!data.exists() && (newData.child('uid').val() === auth.uid && newData.child('name').val() === root.child('haloPlayers').child(auth.uid).child('profile/playerName').val() && newData.child('color').val() === 'yellow' && newData.child('team').val() === 0))))",
+            "uid": {
+              ".validate": "newData.isString()"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 18"
+            },
+            "color": {
+              ".validate": "newData.isString()"
+            },
+            "team": {
+              ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1)"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          },
+          "1": {
+            ".validate": "(newData.hasChildren([\"uid\",\"name\",\"color\",\"team\"]) && ((data.exists() && (newData.child('uid').val() === data.child('uid').val() && newData.child('name').val() === data.child('name').val() && newData.child('color').val() === data.child('color').val() && newData.child('team').val() === data.child('team').val())) || (!data.exists() && (newData.child('uid').val() === auth.uid && newData.child('name').val() === root.child('haloPlayers').child(auth.uid).child('profile/playerName').val() && newData.child('color').val() === (newData.parent().parent().child('mode').val() === '1v1' ? 'red' : 'blue') && newData.child('team').val() === 1))))",
+            "uid": {
+              ".validate": "newData.isString()"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 18"
+            },
+            "color": {
+              ".validate": "newData.isString()"
+            },
+            "team": {
+              ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1)"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          },
+          "2": {
+            ".validate": "(newData.hasChildren([\"uid\",\"name\",\"color\",\"team\"]) && ((data.exists() && (newData.child('uid').val() === data.child('uid').val() && newData.child('name').val() === data.child('name').val() && newData.child('color').val() === data.child('color').val() && newData.child('team').val() === data.child('team').val())) || (!data.exists() && (newData.child('uid').val() === auth.uid && newData.child('name').val() === root.child('haloPlayers').child(auth.uid).child('profile/playerName').val() && newData.child('color').val() === 'red' && newData.child('team').val() === 0))))",
+            "uid": {
+              ".validate": "newData.isString()"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 18"
+            },
+            "color": {
+              ".validate": "newData.isString()"
+            },
+            "team": {
+              ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1)"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          },
+          "3": {
+            ".validate": "(newData.hasChildren([\"uid\",\"name\",\"color\",\"team\"]) && ((data.exists() && (newData.child('uid').val() === data.child('uid').val() && newData.child('name').val() === data.child('name').val() && newData.child('color').val() === data.child('color').val() && newData.child('team').val() === data.child('team').val())) || (!data.exists() && (newData.child('uid').val() === auth.uid && newData.child('name').val() === root.child('haloPlayers').child(auth.uid).child('profile/playerName').val() && newData.child('color').val() === 'green' && newData.child('team').val() === 1))))",
+            "uid": {
+              ".validate": "newData.isString()"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 18"
+            },
+            "color": {
+              ".validate": "newData.isString()"
+            },
+            "team": {
+              ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 1)"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          }
+        },
+        "state": {
+          ".validate": "(newData.hasChildren([\"tokens\",\"turn\",\"phase\",\"roll\",\"revision\",\"deadline\",\"winner\"]) && ((!data.exists() && newData.child('phase').val() === 'roll' && newData.child('turn').val() === 0 && newData.child('roll').val() === 0 && newData.child('revision').val() === 0 && newData.child('winner').val() === -1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1 && ((now >= data.child('deadline').val() && newData.child('phase').val() === 'roll' && newData.child('turn').val() === ((data.child('turn').val() + 1) % (newData.parent().child('mode').val() === '1v1' ? 2 : 4)) && newData.child('roll').val() === data.child('roll').val()) || (now < data.child('deadline').val() && data.child('phase').val() === 'roll' && ((newData.child('phase').val() === 'move' && newData.child('turn').val() === data.child('turn').val()) || (newData.child('phase').val() === 'roll' && newData.child('turn').val() === ((data.child('turn').val() + 1) % (newData.parent().child('mode').val() === '1v1' ? 2 : 4)))) && newData.child('roll').val() >= 1) || (now < data.child('deadline').val() && data.child('phase').val() === 'move' && ((newData.child('phase').val() === 'roll' && (newData.child('turn').val() === data.child('turn').val() || newData.child('turn').val() === ((data.child('turn').val() + 1) % (newData.parent().child('mode').val() === '1v1' ? 2 : 4)))) || (newData.child('phase').val() === 'finished' && newData.child('turn').val() === data.child('turn').val())) && newData.child('roll').val() === data.child('roll').val())))))",
+          "turn": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() < (newData.parent().parent().child('mode').val() === '1v1' ? 2 : 4)"
+          },
+          "phase": {
+            ".validate": "(newData.val() === 'roll' || newData.val() === 'move' || newData.val() === 'finished')"
+          },
+          "roll": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 6"
+          },
+          "revision": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
+          },
+          "deadline": {
+            ".validate": "(newData.isNumber() && ((newData.parent().child('phase').val() === 'finished' && newData.val() === 0) || (newData.parent().child('phase').val() !== 'finished' && newData.val() > now && newData.val() <= now + 65000)))"
+          },
+          "winner": {
+            ".validate": "newData.isNumber() && (newData.val() === -1 || newData.val() === 0 || newData.val() === 1)"
+          },
+          "$other": {
+            ".validate": "false"
+          },
+          "tokens": {
+            ".validate": "(newData.hasChildren([\"0\",\"1\"]) && (newData.parent().parent().child('mode').val() === '1v1' || newData.hasChildren([\"2\",\"3\"])))",
+            "$other": {
+              ".validate": "false"
+            },
+            "0": {
+              ".validate": "newData.hasChildren([\"0\",\"1\",\"2\",\"3\"])",
+              "$other": {
+                ".validate": "false"
+              },
+              "0": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 0 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 0 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "1": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 0 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 0 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "2": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 0 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 0 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "3": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 0 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 0 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              }
+            },
+            "1": {
+              ".validate": "newData.hasChildren([\"0\",\"1\",\"2\",\"3\"])",
+              "$other": {
+                ".validate": "false"
+              },
+              "0": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 1 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 1 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "1": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 1 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 1 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "2": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 1 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 1 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "3": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 1 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 1 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              }
+            },
+            "2": {
+              ".validate": "(newData.hasChildren([\"0\",\"1\",\"2\",\"3\"]) && newData.parent().parent().parent().child('mode').val() === '2v2')",
+              "$other": {
+                ".validate": "false"
+              },
+              "0": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 2 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 0 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "1": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 2 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 0 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "2": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 2 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 0 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "3": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 2 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 0 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              }
+            },
+            "3": {
+              ".validate": "(newData.hasChildren([\"0\",\"1\",\"2\",\"3\"]) && newData.parent().parent().parent().child('mode').val() === '2v2')",
+              "$other": {
+                ".validate": "false"
+              },
+              "0": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 3 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 1 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "1": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 3 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 1 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "2": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 3 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 1 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              },
+              "3": {
+                ".validate": "(newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 3 && ((data.val() === -1 && newData.val() === 0 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6) || (data.val() >= 0 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 1 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1)))))))"
+              }
+            }
+          }
+        }
       }
     }
   }
 }
-
