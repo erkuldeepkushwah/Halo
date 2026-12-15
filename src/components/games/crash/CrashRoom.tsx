@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { List, TrendingUp, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
 import { DvtMenuModal } from '../dragonTiger/DvtSubModals';
@@ -453,6 +454,46 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
     return { x: px, y: py };
   };
 
+  const resultListRef = useRef<HTMLDivElement | null>(null);
+  const manualScrollUntilRef = useRef(0);
+  const reduceMotion = useReducedMotion();
+  const pauseAutoScroll = () => {
+    manualScrollUntilRef.current = performance.now() + 5000;
+  };
+
+  // Scroll the records gently without fighting manual touch/wheel scrolling.
+  useEffect(() => {
+    const list = resultListRef.current;
+    if (!list) return;
+    if (phase === 'preparing') {
+      list.scrollTop = 0;
+      manualScrollUntilRef.current = 0;
+      return;
+    }
+    if (phase !== 'flying' || reduceMotion) return;
+    let frame = 0;
+    let previous = performance.now();
+    let remainder = 0;
+    const scroll = (now: number) => {
+      const elapsed = Math.min(50, Math.max(0, now - previous));
+      previous = now;
+      const atEnd = list.scrollTop >= list.scrollHeight - list.clientHeight - 1;
+      if (!document.hidden && now >= manualScrollUntilRef.current && !atEnd) {
+        remainder += elapsed * 0.022; // 22px/sec, independent of frame rate
+        const step = Math.floor(remainder);
+        if (step > 0) {
+          list.scrollTop += step;
+          remainder -= step;
+        }
+      } else {
+        remainder = 0;
+      }
+      frame = requestAnimationFrame(scroll);
+    };
+    frame = requestAnimationFrame(scroll);
+    return () => cancelAnimationFrame(frame);
+  }, [phase, reduceMotion]);
+
   const recent7 = history.slice(-7);
   const cashedCount = bots.filter((b) => b.cashedOutAt !== null).length;
 
@@ -883,16 +924,27 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
           </div>
 
           {/* Scrollable Player Rows */}
-          <div className="flex-1 overflow-y-auto modal-scroll divide-y divide-white/5">
-            {sortedBots.map((row) => {
+          <motion.div
+            ref={resultListRef}
+            layoutScroll
+            onPointerDown={pauseAutoScroll}
+            onTouchMove={pauseAutoScroll}
+            onWheel={pauseAutoScroll}
+            style={{ overflowAnchor: 'none' }}
+            className="flex-1 overflow-y-auto modal-scroll divide-y divide-white/5"
+          >
+            {sortedBots.map((row, rowIndex) => {
               const hasCashedOut = row.cashedOutAt !== null;
               const isBang = phase === 'crashed' && !hasCashedOut;
               const isGreen = phase === 'flying' || (phase === 'crashed' && hasCashedOut);
               const resultNumberColor = isGreen ? 'text-[#4ee624]' : isBang ? 'text-[#e04856]' : 'text-slate-400';
               const resultBadgeBackground = isGreen ? 'bg-[#193b27]' : isBang ? 'bg-[#381822]' : 'bg-white/5';
               return (
-                <div
+                <motion.div
                   key={row.id}
+                  layout={reduceMotion ? false : 'position'}
+                  layoutDependency={rowIndex}
+                  transition={{ layout: { duration: 0.85, ease: [0.22, 0.61, 0.36, 1] } }}
                   className={`grid grid-cols-12 items-center px-3 py-1.5 text-[11.5px] ${
                     row.isUser ? 'bg-emerald-500/12' : ''
                   }`}
@@ -938,10 +990,10 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
                       <span className="text-slate-500 font-medium">Betting</span>
                     )}
                   </div>
-                </div>
+                </motion.div>
               );
             })}
-          </div>
+          </motion.div>
         </div>
 
         {/* GPU-Accelerated Smooth Chip & Coin Flight Layer */}
