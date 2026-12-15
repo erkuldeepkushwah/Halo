@@ -174,3 +174,41 @@
 .ninja-list [data-joined=true] { border-color: #40e3af; }
 .ninja-list [data-joined=true] time { color: #70ffce; }
 .ninja-list [data-joined=true] .ninja-entry { opacity: 1; background: #40e3af; color: #03392a; }
+
+/* Snakes & Ladders has its own green lobby; keep Ludo's blue theme intact. */
+.ninja-lobby[data-game=snakes] {
+  background: linear-gradient(#0b392b, #09271f);
+  color: #e0f8e9;
+}
+.ninja-lobby[data-game=snakes] header { background: #0a3025; }
+.ninja-lobby[data-game=snakes] nav { border-color: #275c46; }
+.ninja-lobby[data-game=snakes] nav button {
+  background: #174d39; border-color: #347256; color: #c1e5d0;
+}
+.ninja-lobby[data-game=snakes] nav button[aria-pressed=true] {
+  background: #216746; color: white; border-color: #bcf5d3;
+}
+.ninja-lobby[data-game=snakes] .ninja-list article {
+  background: linear-gradient(#23764b, #124830);
+  border-color: #389363;
+}
+.ninja-lobby[data-game=snakes] .ninja-list h3,
+.ninja-lobby[data-game=snakes] .ninja-list h3[data-tone] {
+  background: linear-gradient(115deg, #a3f1b9, #50ce81);
+  color: #123c25;
+}
+.ninja-lobby[data-game=snakes] .ninja-row strong,
+.ninja-lobby[data-game=snakes] .ninja-row time { background: #103d2b; }
+.ninja-lobby[data-game=snakes] .ninja-row time { color: #ffd180; }
+.ninja-lobby[data-game=snakes] .ninja-row small { color: #c1ebd0; }
+.ninja-lobby[data-game=snakes] .ninja-list footer,
+.ninja-lobby[data-game=snakes] .ninja-payouts {
+  background: #103d2b; border-color: #286345; color: #c3e5d0;
+}
+.ninja-lobby[data-game=snakes] .ninja-list footer svg { color: #9fe6b4; }
+.ninja-lobby[data-game=snakes] .ninja-list [data-joined=true] { border-color: #60b6ff; }
+.ninja-lobby[data-game=snakes] .ninja-list [data-joined=true] .ninja-entry {
+  opacity: 1; background: linear-gradient(#68c3ff, #2685e0);
+  border-color: #a5d9ff; color: #082b50; box-shadow: 0 .6cqw 0 #125a9b;
+}
+.ninja-lobby[data-game=snakes] .ninja-list [data-joined=true] time { color: #a5d9ff; }

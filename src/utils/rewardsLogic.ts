@@ -1,6 +1,9 @@
 import { PlayerState } from '../types/app';
 
-export const SCRATCH_VALIDITY_DAYS = 30;
+// Daily scratch cards reset at midnight IST without a pass expiry.
+export function getScratchDateKey(date: Date = new Date()): string {
+  return new Date(date.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+}
 export const GULLAK_CASHBACK_RATE = 0.005; // 0.5% of every bet
 const GULLAK_SCALE = 10000; // 4-decimal fixed-point precision (0.0001)
 
@@ -38,27 +41,27 @@ export interface ScratchCardStatus {
 
 /**
  * Computes the user's daily Scratch Card eligibility under the
- * 1-card-per-day, 30-day validity rule.
+ * one free card per day rule.
  */
 export function getScratchCardStatus(
   state: Pick<
     PlayerState,
     'scratchValidityStartDate' | 'scratchLastClaimedDate' | 'scratchDaysClaimed'
   >,
-  todayKey: string = getLocalDateKey()
+  todayKey: string = getScratchDateKey()
 ): ScratchCardStatus {
   const validityStartDate = state.scratchValidityStartDate || todayKey;
   const daysElapsed = diffCalendarDays(validityStartDate, todayKey);
   const dayNumber = daysElapsed + 1;
   const cardsClaimed = Math.max(0, state.scratchDaysClaimed || 0);
-  const daysRemaining = Math.max(0, SCRATCH_VALIDITY_DAYS - daysElapsed);
-  const isExpired = daysElapsed >= SCRATCH_VALIDITY_DAYS || cardsClaimed >= SCRATCH_VALIDITY_DAYS;
+  const isExpired = false; // Daily cards do not expire permanently.
+  const daysRemaining = 1;
   const claimedToday = state.scratchLastClaimedDate === todayKey;
   const canScratchToday = !isExpired && !claimedToday;
 
   return {
     validityStartDate,
-    dayNumber: Math.min(SCRATCH_VALIDITY_DAYS, dayNumber),
+    dayNumber,
     daysRemaining,
     cardsClaimed,
     claimedToday,
@@ -80,7 +83,7 @@ export function pickDailyScratchReward(rng: () => number = Math.random): number 
 
 /**
  * Applies a completed daily scratch card reveal to PlayerState:
- * enforces 1-per-day & 30-day validity and credits cash directly to main wallet.
+ * enforces 1-per-day and credits cash directly to main wallet.
  */
 export function applyDailyScratchClaim(
   state: Pick<

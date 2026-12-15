@@ -2,10 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, Clock, Sparkles, X } from 'lucide-react';
 import { PlayerState } from '../../types/app';
 import {
-  getLocalDateKey,
+  getScratchDateKey,
   getScratchCardStatus,
   pickDailyScratchReward,
-  SCRATCH_VALIDITY_DAYS,
 } from '../../utils/rewardsLogic';
 import { soundFX } from '../../utils/sound';
 
@@ -26,12 +25,21 @@ const SCRATCH_ODDS_TIERS = [
   { icon: '🐃', label: 'CASH · 0.5%', range: '₹10,000', pct: '0.5%' },
 ] as const;
 
-export const ScratchCardModal: React.FC<ScratchCardModalProps> = ({
+export const ScratchCardModal: React.FC<ScratchCardModalProps> = (props) => {
+  const [day, setDay] = useState(getScratchDateKey);
+  useEffect(() => {
+    const timer = window.setInterval(() => setDay(getScratchDateKey()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <DailyScratchCard key={day} {...props} />;
+};
+
+const DailyScratchCard: React.FC<ScratchCardModalProps> = ({
   player,
   onClose,
   onScratchComplete,
 }) => {
-  const todayKey = getLocalDateKey();
+  const todayKey = getScratchDateKey();
   const status = useMemo(() => getScratchCardStatus(player, todayKey), [player, todayKey]);
 
   const [showRules, setShowRules] = useState(true);
@@ -53,7 +61,7 @@ export const ScratchCardModal: React.FC<ScratchCardModalProps> = ({
   const hasCreditedRef = useRef(status.claimedToday);
   const sampleTickRef = useRef(0);
 
-  const cardsLeft = Math.max(0, SCRATCH_VALIDITY_DAYS - status.cardsClaimed);
+  const cardsLeft = status.canScratchToday ? 1 : 0;
 
   // Paint shimmering golden-silver metallic scratch foil inside the LUCKY ticket
   const drawFoilSurface = useCallback(() => {
@@ -294,14 +302,14 @@ export const ScratchCardModal: React.FC<ScratchCardModalProps> = ({
 
         {/* Green Arched Panel */}
         <div className="relative z-20 rounded-t-[26px] bg-gradient-to-b from-[#2ca468] via-[#1f7d52] to-[#175e42] border-x-2 border-t-2 border-[#6ee09e] pt-5 px-3 pb-4 shadow-xl">
-          {/* Top 30-Day Pass Bar */}
+          {/* Daily availability bar */}
           <div className="rounded-lg bg-[#0d4a2d]/90 border border-emerald-300/25 px-3 py-1.5 mb-3 flex items-center justify-between gap-2 text-[11px] font-bold text-white/95">
             <span className="flex items-center gap-1.5 min-w-0 truncate">
               <CalendarDays className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span className="truncate">1 Card / Day · 30-Day Pass</span>
+              <span className="truncate">1 Free Card / Day</span>
             </span>
             <span className="text-[#ffe45e] font-extrabold whitespace-nowrap tabular-nums">
-              {status.daysRemaining}d · {cardsLeft}/{SCRATCH_VALIDITY_DAYS} Left
+              {cardsLeft}/1 Left Today
             </span>
           </div>
 
@@ -336,9 +344,9 @@ export const ScratchCardModal: React.FC<ScratchCardModalProps> = ({
               <div className="flex-1 min-w-0 p-2 flex flex-col items-center justify-center text-center">
                 {status.isExpired ? (
                   <div className="px-1">
-                    <div className="text-[13px] font-black text-[#0f5132]">30-Day Pass Ended</div>
+                    <div className="text-[13px] font-black text-[#0f5132]">Daily card unavailable</div>
                     <p className="mt-0.5 text-[10px] font-bold text-[#7c3f09]">
-                      All 30 daily scratch cards completed.
+                      Come back tomorrow for a free card.
                     </p>
                   </div>
                 ) : status.canScratchToday && !isFullyRevealed ? (
@@ -439,7 +447,7 @@ export const ScratchCardModal: React.FC<ScratchCardModalProps> = ({
                 Daily Scratch Rules &amp; Odds
               </div>
               <p className="mt-1 text-[10px] font-semibold text-rose-100/95 leading-snug">
-                • 1 free scratch card per day for 30 days (max 30 cards). Swipe to scratch off the
+                • 1 free scratch card per day. Resets at 12 AM IST. Swipe to scratch off the
                 foil and auto-credit cash to your wallet.
               </p>
               <div className="mt-2 grid grid-cols-2 gap-1.5">

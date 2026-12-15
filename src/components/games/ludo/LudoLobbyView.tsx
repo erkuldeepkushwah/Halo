@@ -100,7 +100,7 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85">
-      <div className="ninja-lobby">
+      <div className="ninja-lobby" data-game={gameMode}>
         <header>
           <button onClick={action(onBack)} aria-label="Back to main lobby"><ChevronLeft /></button>
           {gameMode === 'snakes' ? (

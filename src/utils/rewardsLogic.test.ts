@@ -13,7 +13,7 @@ import {
   validateGiftPackPurchase,
 } from './rewardsLogic';
 
-test('Scratch Card: dispenses 1 card per day within 30-day validity and blocks 2nd card same day', () => {
+test('Scratch Card: dispenses one card per day and blocks a second claim', () => {
   const initial = {
     balance: 10,
     scratchValidityStartDate: null,
@@ -26,7 +26,7 @@ test('Scratch Card: dispenses 1 card per day within 30-day validity and blocks 2
   const day1Status = getScratchCardStatus(initial, '2026-12-01');
   assert.equal(day1Status.canScratchToday, true);
   assert.equal(day1Status.dayNumber, 1);
-  assert.equal(day1Status.daysRemaining, 30);
+  assert.equal(day1Status.daysRemaining, 1);
 
   const claim1 = applyDailyScratchClaim(initial, 15, '2026-12-01');
   assert.equal(claim1.ok, true);
@@ -52,7 +52,7 @@ test('Scratch Card: dispenses 1 card per day within 30-day validity and blocks 2
   const day2Status = getScratchCardStatus(afterDay1, '2026-12-02');
   assert.equal(day2Status.canScratchToday, true);
   assert.equal(day2Status.dayNumber, 2);
-  assert.equal(day2Status.daysRemaining, 29);
+  assert.equal(day2Status.daysRemaining, 1);
 
   // Day 30 (29 days elapsed) is still valid
   const day30Status = getScratchCardStatus(afterDay1, '2026-12-30');
@@ -60,11 +60,11 @@ test('Scratch Card: dispenses 1 card per day within 30-day validity and blocks 2
   assert.equal(day30Status.daysRemaining, 1);
   assert.equal(day30Status.canScratchToday, true);
 
-  // Day 31 (30 days elapsed) is expired
+  // Day 31 remains available for the daily card
   const day31Status = getScratchCardStatus(afterDay1, '2026-12-31');
-  assert.equal(day31Status.isExpired, true);
-  assert.equal(day31Status.daysRemaining, 0);
-  assert.equal(day31Status.canScratchToday, false);
+  assert.equal(day31Status.isExpired, false);
+  assert.equal(day31Status.daysRemaining, 1);
+  assert.equal(day31Status.canScratchToday, true);
 });
 
 test('Gullak (Piggy Bank): accurately calculates 0.5% cashback for small and decimal bets without float drift', () => {
