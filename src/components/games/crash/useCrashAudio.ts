@@ -3,10 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type CrashPhase = 'preparing' | 'flying' | 'crashed';
 
 const tracks = {
-  background: '/assets/crash/audio/background.mp3',
-  launch: '/assets/crash/audio/launch.mp3',
-  crash: '/assets/crash/audio/crash.mp3',
-  cashout: '/assets/crash/audio/cashout.mp3',
+  background: '/assets/crash/audio/background.mp3?v=clean2',
+  launch: '/assets/crash/audio/launch.mp3?v=clean2',
+  crash: '/assets/crash/audio/crash.mp3?v=clean2',
+  cashout: '/assets/crash/audio/cashout.mp3?v=clean2',
 } as const;
 
 type CrashCue = Exclude<keyof typeof tracks, 'background'>;
@@ -34,7 +34,7 @@ export function useCrashAudio(soundEnabled: boolean, musicEnabled: boolean, phas
     if (music) {
       music.preload = 'auto';
       music.loop = true;
-      music.volume = 0.68;
+      music.volume = 0.78;
     }
 
     const sync = () => {
@@ -89,8 +89,11 @@ export function useCrashAudio(soundEnabled: boolean, musicEnabled: boolean, phas
     if (!soundEnabled || document.hidden) return;
     const audio = effectsRef.current.get(cue);
     if (!audio) return;
-    audio.pause();
-    audio.currentTime = 0;
+    // Keep cues isolated: a crash interrupts launch or cashout, never the music loop.
+    for (const effect of effectsRef.current.values()) {
+      effect.pause();
+      effect.currentTime = 0;
+    }
     void audio.play()
       .then(() => setAudioReady(true))
       .catch(() => setAudioReady(false));
@@ -100,6 +103,12 @@ export function useCrashAudio(soundEnabled: boolean, musicEnabled: boolean, phas
   useEffect(() => {
     if (previousPhase.current === phase) return;
     previousPhase.current = phase;
+    if (phase === 'preparing') {
+      for (const effect of effectsRef.current.values()) {
+        effect.pause();
+        effect.currentTime = 0;
+      }
+    }
     if (phase === 'flying') play('launch');
     if (phase === 'crashed') play('crash');
   }, [phase, play]);
@@ -110,4 +119,5 @@ export function useCrashAudio(soundEnabled: boolean, musicEnabled: boolean, phas
     playCashout: useCallback(() => play('cashout'), [play]),
   };
 }
+
 

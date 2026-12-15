@@ -184,7 +184,6 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
       userCashedRef.current = atMult;
       setUserCashedAt(atMult);
       playCashout();
-      soundFX.playWin();
       onAdjustRef.current(payout, `CRASH Cash Out (${atMult.toFixed(2)}x)`, 0);
       chipFlight.throwBurst(
         payout,
@@ -353,10 +352,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
         setPhase('crashed');
         setHistory((h) => [...h.slice(-34), finalCrash]);
         if (userBetRef.current > 0 && userCashedRef.current === null) {
-          soundFX.playLoss();
           flashToast(`BANG at ${finalCrash.toFixed(2)}x!`);
-        } else {
-          soundFX.playClick();
         }
         return;
       }
@@ -997,4 +993,5 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
     </div>
   );
 };
+
 
