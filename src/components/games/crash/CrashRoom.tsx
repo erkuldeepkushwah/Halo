@@ -885,9 +885,11 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
           {/* Scrollable Player Rows */}
           <div className="flex-1 overflow-y-auto modal-scroll divide-y divide-white/5">
             {sortedBots.map((row) => {
-              const isBang = phase === 'crashed' && row.cashedOutAt === null;
-              const resultNumberColor = phase === 'flying' ? 'text-[#4ee624]' : phase === 'crashed' ? 'text-[#e04856]' : 'text-slate-400';
-              const resultBadgeBackground = phase === 'flying' ? 'bg-[#193b27]' : phase === 'crashed' ? 'bg-[#381822]' : 'bg-white/5';
+              const hasCashedOut = row.cashedOutAt !== null;
+              const isBang = phase === 'crashed' && !hasCashedOut;
+              const isGreen = phase === 'flying' || (phase === 'crashed' && hasCashedOut);
+              const resultNumberColor = isGreen ? 'text-[#4ee624]' : isBang ? 'text-[#e04856]' : 'text-slate-400';
+              const resultBadgeBackground = isGreen ? 'bg-[#193b27]' : isBang ? 'bg-[#381822]' : 'bg-white/5';
               return (
                 <div
                   key={row.id}
