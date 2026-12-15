@@ -915,12 +915,11 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
         </button>
         <div className={`ludo-stage${seats.length > 2 ? ' four' : ''}`}>
           <div className="flex flex-col items-center pt-8 pb-4 px-5">
-            <div className="w-[74%] max-w-[260px] rounded-[20px] p-1 bg-gradient-to-b from-[#ffe27a] via-[#f59e0b] to-[#92400e] shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
+            <div className="flex justify-center items-center w-full">
               <img
-                src="/assets/snakes-ladders/snakes-logo-new.webp"
+                src="/assets/snakes-ladders/snakes-joined-logo.png"
                 alt="Snakes and Ladders"
-                referrerPolicy="no-referrer"
-                className="w-full aspect-[4/3] object-cover rounded-[16px] block"
+                className="w-[112px] h-[90px] object-contain block"
               />
             </div>
             <div className="mt-3 text-center">
