@@ -20,9 +20,6 @@ import { soundFX } from '../../../utils/sound';
 
 interface LudoLobbyViewProps {
   balance: number;
-  soundEnabled?: boolean;
-  playerStats?: { totalMatches?: number; totalWins?: number; totalLosses?: number };
-  onToggleSound?: () => void;
   initialFilter: ContestFilter;
   gameMode?: 'ludo' | 'snakes';
   joinedContestId?: string | null;
@@ -64,9 +61,6 @@ const FILTER_TABS: { id: ContestFilter; label: string }[] = [
 
 export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
   balance,
-  soundEnabled = true,
-  playerStats,
-  onToggleSound,
   initialFilter,
   gameMode = 'ludo',
   joinedContestId = null,
@@ -215,9 +209,8 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
           })}
         </div>
       </div>
-      {onlineMode && <OnlineLudo mode={onlineMode} onClose={() => setOnlineMode(null)} soundEnabled={soundEnabled} onToggleSound={onToggleSound} playerStats={playerStats} />}
+      {onlineMode && <OnlineLudo mode={onlineMode} onClose={() => setOnlineMode(null)} />}
     </div>
   );
 };
-
 
