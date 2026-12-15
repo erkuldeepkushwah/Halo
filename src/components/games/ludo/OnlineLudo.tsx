@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
 import { auth, db } from '../../../firebase';
-import { OnlineMatchScene } from './OnlineMatchScene';
-import { PracticeLudo } from './PracticeLudo';
-import { soundFX } from '../../../utils/sound';
+import { LudoBoard } from './LudoBoard';
+import { calculateSeatScore, LudoSeat } from './ludoTypes';
 
 import { callRoom } from './onlineLudoStore';
 import type { Mode, Room, Game } from './onlineLudoStore';
@@ -40,11 +39,9 @@ function useAnimatedTokens(game: Game | undefined) {
     }
     const move = moving as { seat: number; id: number; start: number; end: number };
     const started = performance.now();
-    let lastStep = move.start;
     setAnimating(true);
     const draw = (time: number) => {
       const step = Math.min(move.end, move.start + Math.floor((time - started) / 105));
-      if (step > lastStep) { soundFX.playLudo('step'); lastStep = step; }
       const next = copy(target);
       next[move.seat][move.id] = step;
       previous.current = next; setVisual(next);
@@ -57,11 +54,7 @@ function useAnimatedTokens(game: Game | undefined) {
   return { visual, animating };
 }
 
-export function OnlineLudo({ mode, onClose, soundEnabled = true, onToggleSound = () => {}, playerStats }: {
-  mode: Mode; onClose: () => void; soundEnabled?: boolean; onToggleSound?: () => void;
-  playerStats?: { totalMatches?: number; totalWins?: number; totalLosses?: number };
-}) {
-  const [practice, setPractice] = useState(false);
+export function OnlineLudo({ mode, onClose }: { mode: Mode; onClose: () => void }) {
   const [screen, setScreen] = useState<'options' | 'join' | 'room'>('options');
   const [code, setCode] = useState('');
   const [input, setInput] = useState('');
@@ -117,6 +110,19 @@ export function OnlineLudo({ mode, onClose, soundEnabled = true, onToggleSound =
 
   const game = room?.state;
   const { visual, animating } = useAnimatedTokens(game);
+  const myIndex = room?.players.findIndex(p => p.uid === uid) ?? -1;
+  const seats = useMemo<LudoSeat[]>(() => !room || !game ? [] : room.players.map((p, i) => {
+    const tokens = (visual?.[i] ?? game.tokens[i]).map((step, id) => ({ id, color: p.color, step }));
+    return { color: p.color, name: p.name, avatarIndex: i % 4, isHuman: p.uid === uid,
+      moverLabel: p.name, tokens: tokens.filter(t => t.step >= 0),
+      score: calculateSeatScore(tokens.map(t => ({ ...t, step: Math.max(0, t.step) }))),
+      movesUsed: 0, skips: 0, hasLeft: false, cutsMade: 0, homesReached: tokens.filter(t => t.step === 56).length };
+  }), [room, game, uid, visual]);
+  const moves = useMemo(() => !game || myIndex < 0 || game.turn !== myIndex || game.phase !== 'move' ? [] :
+    game.tokens[myIndex].flatMap((step, i) => (step === -1 ? game.roll === 6 : step < 56 && step + game.roll <= 56) ? [i] : []),
+    [game, myIndex]);
+  const keys = new Set(moves.map(i => (room?.players[myIndex]?.color || '') + '-' + i));
+  const turnColor = room?.players[game?.turn ?? 0]?.color || 'yellow';
   const act = (action: 'roll' | 'move', tokenId?: number) => {
     if (game) void run({ action, code, revision: game.revision, tokenId: tokenId ?? null });
   };
@@ -124,12 +130,6 @@ export function OnlineLudo({ mode, onClose, soundEnabled = true, onToggleSound =
     try { await navigator.clipboard.writeText(code); setCopied(true); }
     catch { setError('Copy unavailable. Select and copy the room code.'); }
   };
-  if (practice) return <PracticeLudo mode={mode} onClose={() => setPractice(false)} soundEnabled={soundEnabled} onToggleSound={onToggleSound} />;
-  if (screen === 'room' && room && game) {
-    return <OnlineMatchScene room={room} visual={visual} animating={animating} now={now}
-      uid={uid} busy={busy} error={error} playerStats={playerStats} soundEnabled={soundEnabled} onToggleSound={onToggleSound}
-      onAction={act} onClose={() => { if (game.phase === 'finished') saveCode(null); onClose(); }} />;
-  }
   return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3" role="dialog" aria-modal="true" aria-label="Online Ludo">
     <div className="w-full max-w-[440px] max-h-[95dvh] overflow-y-auto rounded-2xl border border-indigo-400/40 bg-[#101944] p-4 text-white shadow-2xl">
       <div className="flex items-center justify-between gap-2 mb-4">
@@ -139,8 +139,6 @@ export function OnlineLudo({ mode, onClose, soundEnabled = true, onToggleSound =
       {error && <p role="alert" className="mb-3 rounded bg-red-950 p-2 text-sm text-red-200">{error}</p>}
       {screen === 'options' && <div className="grid gap-3">
         <p className="text-sm text-indigo-200">Free private room · {capacity} players{mode === '2v2' ? ' · 2 teams' : ''}</p>
-        <button onClick={() => setPractice(true)} className="rounded-xl bg-white/10 p-3 font-bold">Free Practice · CPU</button>
-        <p className="text-xs text-indigo-200">Practice is local. No wallet balance or cash prizes.</p>
         {!uid && <p className="text-sm text-amber-300">Sign in to play online.</p>}
         <button disabled={busy || !uid} className="rounded-xl bg-emerald-600 p-3 font-bold disabled:opacity-50" onClick={() => void run({ action: 'create', mode })}>Create Room</button>
         <button disabled={busy || !uid} className="rounded-xl bg-blue-600 p-3 font-bold disabled:opacity-50" onClick={() => { setError(''); setScreen('join'); }}>Join Room</button>
@@ -165,8 +163,24 @@ export function OnlineLudo({ mode, onClose, soundEnabled = true, onToggleSound =
         </div>)}
         {room.owner === uid ? <button disabled={busy} onClick={() => void run({ action: 'leave', code })} className="rounded-lg bg-red-900/70 p-2">Close room</button> : <button onClick={onClose} className="rounded-lg bg-white/10 p-2">Back to lobby</button>}
       </div>}
+      {screen === 'room' && room && game && <div className="grid gap-3">
+        <p className="text-center text-sm text-indigo-200">{room.mode === '2v2' ? 'Team 1: Yellow + Red · Team 2: Blue + Green' : 'Head-to-head'}</p>
+        <p className="text-center font-bold">{game.phase === 'finished' ? 'Team ' + (game.winner + 1) + ' wins!' : room.players[game.turn].name + "'s turn · " + Math.max(0, Math.ceil((game.deadline - now) / 1000)) + 's'}</p>
+        <div className="relative aspect-square w-full [container-type:size]">
+          <LudoBoard seats={seats} activeColor={turnColor} movableTokenKeys={keys} canHumanPick={!busy && !animating && moves.length > 0}
+            onSelectToken={(color, id) => { if (color === room.players[myIndex]?.color && moves.includes(id)) act('move', id); }}
+            captureFlash={null} highlightDestCoord={null} />
+        </div>
+        <p className="text-center text-sm">Last roll: {game.roll || '—'}</p>
+        {game.phase === 'roll' && game.turn === myIndex && <button disabled={busy || animating} onClick={() => act('roll')} className="rounded-xl bg-amber-500 p-3 font-black text-black">Roll Dice</button>}
+        {game.phase === 'move' && game.turn === myIndex && <div className="grid gap-2">
+          <p className="text-sm">Choose a pawn</p>
+          <div className="flex gap-2">{moves.map(id => <button key={id} disabled={busy || animating} onClick={() => act('move', id)}
+            className="flex-1 rounded-lg bg-blue-600 p-2">Pawn {id + 1}</button>)}</div>
+        </div>}
+        {game.phase === 'finished' && <button className="rounded-xl bg-blue-600 p-3" onClick={() => { saveCode(null); onClose(); }}>Done</button>}
+      </div>}
     </div>
   </div>;
 }
-
 
