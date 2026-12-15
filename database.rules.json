@@ -86,6 +86,13 @@
           ".validate": false
         }
       }
+    },
+    "haloLudoRooms": {
+      "$code": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && (data.child('players/0/uid').val() === auth.uid || data.child('players/1/uid').val() === auth.uid || data.child('players/2/uid').val() === auth.uid || data.child('players/3/uid').val() === auth.uid)",
+        ".write": false
+      }
     }
   }
 }
+
