@@ -45,6 +45,7 @@ interface DragonVsTigerRoomProps {
   player: PlayerState;
   onExit: () => void;
   onMinimize: () => void;
+  onRoundStart: () => void;
   isVisible: boolean;
   onRoundActiveChange: (active: boolean) => void;
   onAdjustBalance: (delta: number, label: string, wagered: number) => void;
@@ -276,6 +277,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   player,
   onExit,
   onMinimize,
+  onRoundStart,
   isVisible,
   onRoundActiveChange,
   onAdjustBalance,
@@ -394,6 +396,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   const seatBetsRef = useRef<Record<string, Record<BetZone, number>>>(createEmptySeatBets());
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const isVisibleRef = useRef(isVisible);
+  isVisibleRef.current = isVisible;
   const timerRef = useRef(timer);
   timerRef.current = timer;
   const roundWinnerRef = useRef<DvtOutcome | null>(roundWinner);
@@ -653,6 +657,11 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
         setPhase('stop');
         setTimer(1);
         setShowStartIntro(false);
+        // Only reopen a minimized table if the player has a stake in this round.
+        const bets = myBetsRef.current;
+        if (!isVisibleRef.current && bets.D + bets.T + bets.Tie > 0) {
+          onRoundStart();
+        }
         playEffect('timer-end');
         return;
       }
@@ -1021,7 +1030,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
     }, 1000);
 
     return () => window.clearInterval(tick);
-  }, [chipFlight, flashRoomToast, getZoneRef, scheduleTimeout]);
+  }, [chipFlight, flashRoomToast, getZoneRef, scheduleTimeout, onRoundStart]);
 
   const totalStaked = myBets.D + myBets.T + myBets.Tie;
   const committedRound = totalStaked > 0 && phase !== 'waiting';

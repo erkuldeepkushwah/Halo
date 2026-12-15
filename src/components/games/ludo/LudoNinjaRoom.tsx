@@ -47,6 +47,7 @@ interface LudoNinjaRoomProps {
   initialMode: 'ludo-2p' | 'ludo-4p' | 'ludo-2v2';
   onExit: () => void;
   onMinimize: () => void;
+  onRoundStart: () => void;
   isVisible: boolean;
   onRoundActiveChange: (active: boolean) => void;
   onAdjustBalance: GameBalanceAdjuster;
@@ -270,6 +271,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   initialMode,
   onExit,
   onMinimize,
+  onRoundStart,
   isVisible,
   onRoundActiveChange,
   onAdjustBalance,
@@ -889,9 +891,11 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       }
       setPendingJoin(null);
       setView('playing');
+      // Bring the already joined match forward exactly when its countdown ends.
+      if (!isVisibleRef.current) onRoundStart();
       flashBanner('24 Shared Moves Ready · Your Turn!', 1800);
     }
-  }, [pendingJoin, view, prepareMatchBoard, flashBanner]);
+  }, [pendingJoin, view, prepareMatchBoard, flashBanner, onRoundStart]);
 
   // Derived UI state
   const activeSeat = seats[turnIndex] || seats[0];

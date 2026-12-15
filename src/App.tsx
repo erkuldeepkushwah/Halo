@@ -4,7 +4,7 @@ import { GUEST_SESSION, guestActive, selectGuest } from './guest';
 import { usePlayer } from './usePlayer';
 import { useReferrals } from './useReferrals';
 import { creditWallet, spendWallet, withdrawWallet, refundEntryWallet, validAmount, type GameBalanceAdjuster } from './wallet';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { CategorySwitcher } from './components/CategorySwitcher';
 import { LobbyStage } from './components/LobbyStage';
@@ -176,6 +176,9 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
     setGameRoundActive(true);
     setGameMinimized(true);
   };
+  const openJoinedRound = useCallback(() => {
+    setGameMinimized(false);
+  }, []);
   const closeCommittedGame = () => {
     setGameMinimized(false);
     setGameRoundActive(false);
@@ -925,6 +928,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 player={player}
                 isVisible={!gameMinimized}
                 onMinimize={minimizeCommittedGame}
+                onRoundStart={openJoinedRound}
                 onRoundActiveChange={setGameRoundActive}
                 onExit={closeCommittedGame}
                 onAdjustBalance={handleAdjustBalance}
@@ -1052,6 +1056,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 initialMode={activeGame.id}
                 isVisible={!gameMinimized}
                 onMinimize={minimizeCommittedGame}
+                onRoundStart={openJoinedRound}
                 onRoundActiveChange={setGameRoundActive}
                 onExit={closeCommittedGame}
                 onAdjustBalance={handleAdjustBalance}
