@@ -23,6 +23,7 @@ import {
   useChipFlightController,
 } from '../shared/ChipFlightLayer';
 import { runRafStepSequence } from '../shared/rafUtils';
+import { useAndarBaharAudio } from './useAndarBaharAudio';
 
 interface AndarBaharRoomProps {
   player: PlayerState;
@@ -189,6 +190,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
   onToggleSound,
 }) => {
   const [phase, setPhase] = useState<'betting' | 'dealing' | 'showdown'>('betting');
+  useAndarBaharAudio(player.soundEnabled, player.musicEnabled, phase);
   const [timer, setTimer] = useState(12);
   const [jokerCard, setJokerCard] = useState<PlayingCard>({ rank: 10, suit: '♥' });
   const [andarCards, setAndarCards] = useState<PlayingCard[]>([]);
@@ -1556,3 +1558,4 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
     </div>
   );
 };
+
