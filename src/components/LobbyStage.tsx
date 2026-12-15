@@ -165,25 +165,39 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
       {/* LUDO Rounded Cards (2x2 on mobile, 4-across on desktop) */}
       {category === 'ludo' && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-4 w-full max-w-[360px] sm:max-w-[400px] md:max-w-[740px] mx-auto my-auto">
-          {games.map((game) => (
-            <button
-              key={game.id}
-              type="button"
-              onClick={() => handleClick(game)}
-              data-mode={game.id}
-              className="lobby-ludo-card group relative w-full aspect-[412/335] rounded-[18px] p-0.5 flex items-center justify-center overflow-hidden shadow-[0_8px_18px_rgba(0,0,0,0.38)] active:scale-95 hover:scale-[1.02] transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
-            >
-              <img
-                src={game.sprite}
-                alt={game.title}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-contain object-center rounded-[16px] block"
-              />
-              <div className="lobby-mode-caption">
-                <LobbyGameTitle title={game.title} card />
-              </div>
-            </button>
-          ))}
+          {games.map((game) => {
+            const isSnakesCover = game.id === 'snakes-ladders';
+            return (
+              <button
+                key={game.id}
+                type="button"
+                onClick={() => handleClick(game)}
+                data-mode={game.id}
+                aria-label={game.title}
+                className={`lobby-ludo-card group relative w-full aspect-[412/335] rounded-[18px] flex items-center justify-center overflow-hidden shadow-[0_8px_18px_rgba(0,0,0,0.38)] active:scale-95 hover:scale-[1.02] transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                  isSnakesCover
+                    ? 'p-[4px] bg-gradient-to-b from-[#ffe88c] via-[#d7a436] to-[#8a6111]'
+                    : 'p-0.5'
+                }`}
+              >
+                <img
+                  src={game.sprite}
+                  alt={game.title}
+                  referrerPolicy="no-referrer"
+                  className={`w-full h-full object-center block ${
+                    isSnakesCover
+                      ? 'object-cover rounded-[14px]'
+                      : 'object-contain rounded-[16px]'
+                  }`}
+                />
+                {!isSnakesCover && (
+                  <div className="lobby-mode-caption">
+                    <LobbyGameTitle title={game.title} card />
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
 

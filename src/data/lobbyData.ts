@@ -59,13 +59,13 @@ export const LUDO_CARDS: GameItem[] = [
     subtitle: 'Team Partner Mode',
   },
   {
-    id: 'ludo-stay',
-    title: 'Stay tuned',
+    id: 'snakes-ladders',
+    title: 'Snakes & Ladders',
     category: 'ludo',
-    sprite: '/assets/sprites/ludo_stay.png',
-    engine: 'coming_soon',
-    accentColor: '#ca8a04',
-    subtitle: 'Tournament Mode Soon',
+    sprite: '/assets/aistudio/play-free-online-games-snakes-and-ladders_6d6598b4.webp',
+    engine: 'ludo',
+    accentColor: '#7c3aed',
+    subtitle: 'Climb & Race Plus',
   },
 ];
 

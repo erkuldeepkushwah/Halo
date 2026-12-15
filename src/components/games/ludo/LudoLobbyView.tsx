@@ -20,6 +20,7 @@ import { soundFX } from '../../../utils/sound';
 interface LudoLobbyViewProps {
   balance: number;
   initialFilter: ContestFilter;
+  gameMode?: 'ludo' | 'snakes';
   joinedContestId?: string | null;
   joinedSecondsLeft?: number | null;
   onBack: () => void;
@@ -60,6 +61,7 @@ const FILTER_TABS: { id: ContestFilter; label: string }[] = [
 export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
   balance,
   initialFilter,
+  gameMode = 'ludo',
   joinedContestId = null,
   joinedSecondsLeft = null,
   onBack,
@@ -101,7 +103,21 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
       <div className="ninja-lobby">
         <header>
           <button onClick={action(onBack)} aria-label="Back to main lobby"><ChevronLeft /></button>
-          <div className="ninja-brand" role="img" aria-label="Ludo Ninja" />
+          {gameMode === 'snakes' ? (
+            <div className="flex items-center gap-2 mr-auto min-w-0">
+              <img
+                src="/assets/aistudio/play-free-online-games-snakes-and-ladders_6d6598b4.webp"
+                alt="Snakes and Ladders"
+                referrerPolicy="no-referrer"
+                className="w-9 h-7 rounded-md object-cover border border-amber-300/75 shadow shrink-0"
+              />
+              <span className="font-arcade text-[15px] tracking-wide text-[#ffe87a] truncate drop-shadow">
+                SNAKES &amp; LADDERS
+              </span>
+            </div>
+          ) : (
+            <div className="ninja-brand" role="img" aria-label="Ludo Ninja" />
+          )}
           <button className="ninja-help" onClick={action(onOpenRules)} aria-label="How to play"><HelpCircle /></button>
           <button className="ninja-wallet" onClick={action(onOpenAddCash)}>
             <Wallet /> ₹{balance.toFixed(2)}
@@ -155,7 +171,7 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
                     <time><Clock />00m {String(remSec).padStart(2, '0')}s</time>
                     <small>{isJoinedThis
                       ? remSec > 5 ? 'Match starts soon...' : 'Finding players...'
-                      : `${contest.playerCount} Players · 24 Steps`}</small>
+                      : `${contest.playerCount} Players · ${gameMode === 'snakes' ? '18 Moves' : '24 Steps'}`}</small>
                   </div>
                   <div>
                     {isJoinedThis ? 'Status' : 'Entry'}

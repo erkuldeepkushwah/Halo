@@ -493,12 +493,12 @@ export const CountdownAvatar: React.FC<{
   );
 };
 
-/** Skip-life indicator dots inside dark capsule pill (matching photo) */
+/** Skip-life indicator dots inside dice speech bubble (matching reference screenshot) */
 export const SkipDots: React.FC<{ skips: number }> = ({ skips }) => {
   const remaining = Math.max(0, MAX_SKIPS - skips);
   return (
     <div
-      className="flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#070f42]"
+      className="flex items-center justify-center gap-2 px-1"
       title={`${remaining} of ${MAX_SKIPS} skip lives left`}
     >
       {Array.from({ length: MAX_SKIPS }, (_, i) => {
@@ -506,9 +506,9 @@ export const SkipDots: React.FC<{ skips: number }> = ({ skips }) => {
         return (
           <span
             key={i}
-            className={`w-2.5 h-2.5 rounded-full transition-colors ${
+            className={`w-[10px] h-[10px] rounded-full transition-colors ${
               active
-                ? 'bg-[#facc15] shadow-[0_0_5px_rgba(250,204,21,0.85)]'
+                ? 'bg-[#facc15] shadow-[0_0_6px_rgba(250,204,21,0.9)]'
                 : 'bg-[#3b4778]'
             }`}
           />

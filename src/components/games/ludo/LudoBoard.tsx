@@ -86,20 +86,23 @@ const CornerYard: React.FC<{
   return (
     <div
       style={{ gridArea, borderColor: theme.yardBorder }}
-      className={`relative bg-gradient-to-br ${theme.yardBg} border-[1px] flex flex-col items-center justify-center pt-2 pb-1.5 px-1.5 overflow-hidden select-none`}
+      className={`relative bg-gradient-to-b ${theme.yardBg} border-[0.5px] flex flex-col items-center justify-center pt-2 pb-2 px-1.5 overflow-hidden select-none`}
     >
-      {/* Subtle bevel sheen */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/15 via-transparent to-black/15" />
+      {/* Subtle glossy top-to-bottom sheen */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/14 via-transparent to-black/16" />
 
       {seat ? (
         <>
-          {/* White Score Circle with bright glowing concentric ring when active (exact match to reference photo) */}
-          <div className="relative flex items-center justify-center my-auto">
+          {/* White Score Circle with bright glowing concentric ring when active */}
+          <div className="relative flex items-center justify-center my-auto w-[48%] aspect-square max-w-[74px] min-w-[52px]">
             {isActive && !seat.hasLeft && (
-              <span className="pointer-events-none absolute -inset-[6px] rounded-full border-[3px] border-white shadow-[0_0_16px_3px_rgba(255,255,255,0.95)]" />
+              <>
+                <span className="pointer-events-none absolute -inset-[8px] rounded-full bg-white/30 blur-[8px]" />
+                <span className="pointer-events-none absolute -inset-[5.5px] rounded-full border-[3px] border-white shadow-[0_0_18px_5px_rgba(255,255,255,0.95),0_0_32px_8px_rgba(255,255,255,0.45)]" />
+              </>
             )}
             <div
-              className={`relative w-[56px] h-[56px] min-[380px]:w-[64px] min-[380px]:h-[64px] sm:w-[70px] sm:h-[70px] rounded-full bg-white shadow-[0_3px_10px_rgba(0,0,0,0.28),inset_0_-2px_4px_rgba(0,0,0,0.06)] flex flex-col items-center justify-center ${
+              className={`relative w-full h-full rounded-full bg-white shadow-[0_4px_12px_rgba(0,0,0,0.28),inset_0_-2px_4px_rgba(0,0,0,0.06)] flex flex-col items-center justify-center ${
                 seat.hasLeft ? 'opacity-60 grayscale' : ''
               }`}
             >
@@ -107,7 +110,7 @@ const CornerYard: React.FC<{
                 Score
               </span>
               <span
-                className="text-[21px] sm:text-[24px] font-extrabold leading-tight tabular-nums mt-0.5"
+                className="text-[22px] sm:text-[25px] font-extrabold leading-tight tabular-nums mt-0.5"
                 style={{ color: theme.scoreText }}
               >
                 {seat.score}
@@ -116,17 +119,17 @@ const CornerYard: React.FC<{
           </div>
 
           {/* Mover Label Pill */}
-          <div className="relative z-10 px-3 py-[2px] rounded-full bg-black/28 max-w-[94%] truncate">
-            <span className="text-[10px] sm:text-[10.5px] font-semibold text-white/95 tracking-wide whitespace-nowrap">
+          <div className="relative z-10 px-3.5 py-[3px] rounded-full bg-black/28 max-w-[94%] truncate shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+            <span className="text-[10.5px] sm:text-[11px] font-semibold text-white/95 tracking-wide whitespace-nowrap">
               {seat.hasLeft ? 'LEFT (3 Skips)' : seat.moverLabel}
             </span>
           </div>
         </>
       ) : (
         /* Inactive corner in 2-player mode */
-        <div className="w-[56px] h-[56px] rounded-full bg-white/15 border border-white/25 flex items-center justify-center">
-          <span className="text-[10px] font-extrabold text-white/60 uppercase tracking-wider">
-            Open
+        <div className="w-[45%] aspect-square max-w-[68px] min-w-[50px] rounded-full bg-white/14 border border-white/28 flex items-center justify-center shadow-[inset_0_1px_3px_rgba(255,255,255,0.12)]">
+          <span className="text-[10.5px] sm:text-[11px] font-bold text-white/75 uppercase tracking-wider">
+            OPEN
           </span>
         </div>
       )}
@@ -206,11 +209,11 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   }, [seats]);
 
   return (
-    <div className="relative w-full max-w-[min(97vw,398px,calc(100dvh-290px))] mx-auto aspect-square shrink-0 rounded-[18px] p-[5px] sm:p-[6px] bg-gradient-to-b from-[#0b40a3] via-[#0a2f7a] to-[#061c52] shadow-[0_14px_36px_rgba(0,0,0,0.68),inset_0_1.5px_1px_rgba(147,197,253,0.35)] select-none">
-      <div className="relative w-full h-full rounded-[10px] overflow-hidden bg-[#bcc4d1] p-[1.5px] border border-[#0f172a]/50">
+    <div className="relative w-[min(100cqw,100cqh,406px)] mx-auto aspect-square shrink-0 rounded-[18px] p-[5px] sm:p-[6px] bg-gradient-to-b from-[#1752c7] via-[#0e368f] to-[#081f5c] ring-1 ring-[#3b82f6]/55 shadow-[0_14px_36px_rgba(0,0,0,0.72),inset_0_1.5px_1px_rgba(147,197,253,0.45)] select-none">
+      <div className="relative w-full h-full rounded-[10px] overflow-hidden bg-[#bfc7d4] p-[1.5px] border border-[#0f172a]/50">
         {/* 15 x 15 Grid */}
         <div
-          className="grid w-full h-full gap-[1.5px] bg-[#bcc4d1]"
+          className="grid w-full h-full gap-[1.5px] bg-[#bfc7d4]"
           style={{
             gridTemplateColumns: 'repeat(15, minmax(0, 1fr))',
             gridTemplateRows: 'repeat(15, minmax(0, 1fr))',

@@ -19,6 +19,7 @@ import { CricketBattleRoom } from './components/games/cricketBattle/CricketBattl
 import { DragonVsTigerRoom } from './components/games/dragonTiger/DragonVsTigerRoom';
 import { GaneshaGoldRoom } from './components/games/ganeshaGold/GaneshaGoldRoom';
 import { LudoNinjaRoom } from './components/games/ludo/LudoNinjaRoom';
+import { SnakesLaddersRoom } from './components/games/snakesLadders/SnakesLaddersRoom';
 import { MineSweeperRoom } from './components/games/mineSweeper/MineSweeperRoom';
 import { RedVsBlackRoom } from './components/games/redBlack/RedVsBlackRoom';
 import { TeenPattiRoom } from './components/games/teenPatti/TeenPattiRoom';
@@ -102,6 +103,7 @@ function extractGameName(label: string): string {
     ['Bomb Blast', 'Mine Sweeper'],
     ['Teen Patti', 'Teen Patti'],
     ['Ludo Ninja', 'Ludo Ninja'],
+    ['Snakes & Ladders', 'Snakes & Ladders'],
     ['Lucky Spin', 'Lucky Spin'],
   ];
   for (const [prefix, displayName] of prefixes) {
@@ -854,7 +856,12 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
             className="mx-3 my-1 shrink-0 rounded-xl border border-amber-300/70 bg-[#20365b] px-3 py-2 text-center text-xs font-bold text-white"
             onClick={() => setGameMinimized(false)}
           >
-            {gameRoundActive ? 'Round in progress' : 'Round completed'} · Resume {activeGame.id === 'dragon-tiger' ? 'Dragon Tiger' : 'Ludo'}
+            {gameRoundActive ? 'Round in progress' : 'Round completed'} · Resume{' '}
+            {activeGame.id === 'dragon-tiger'
+              ? 'Dragon Tiger'
+              : activeGame.id === 'snakes-ladders'
+              ? 'Snakes & Ladders'
+              : 'Ludo'}
           </button>
         )}
 
@@ -1068,6 +1075,23 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
               />
             )}
 
+            {activeGame.id === 'snakes-ladders' && (
+              <SnakesLaddersRoom
+                player={player}
+                isVisible={!gameMinimized}
+                onMinimize={minimizeCommittedGame}
+                onRoundStart={openJoinedRound}
+                onRoundActiveChange={setGameRoundActive}
+                onExit={closeCommittedGame}
+                onAdjustBalance={handleAdjustBalance}
+                onRecordMatchOutcome={handleRecordMatchOutcome}
+                onOpenLobbyModal={setActiveModal}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+              />
+            )}
+
             {![
               'dragon-tiger',
               'cricket-battle',
@@ -1082,6 +1106,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
               'ludo-2p',
               'ludo-4p',
               'ludo-2v2',
+              'snakes-ladders',
             ].includes(activeGame.id) && (
               <MiniGameModal
                 game={activeGame}
