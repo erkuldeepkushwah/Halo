@@ -886,6 +886,8 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
           <div className="flex-1 overflow-y-auto modal-scroll divide-y divide-white/5">
             {sortedBots.map((row) => {
               const isBang = phase === 'crashed' && row.cashedOutAt === null;
+              const resultNumberColor = phase === 'flying' ? 'text-[#4ee624]' : phase === 'crashed' ? 'text-[#e04856]' : 'text-slate-400';
+              const resultBadgeBackground = phase === 'flying' ? 'bg-[#193b27]' : phase === 'crashed' ? 'bg-[#381822]' : 'bg-white/5';
               return (
                 <div
                   key={row.id}
@@ -911,25 +913,25 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
 
                   <div className="col-span-2 flex justify-center">
                     {row.cashedOutAt !== null ? (
-                      <span className="px-1.5 py-[1px] rounded bg-[#381822] text-[#e04856] font-bold text-[10.5px] tabular-nums">
+                      <span className={`px-1.5 py-[1px] rounded ${resultBadgeBackground} ${resultNumberColor} font-bold text-[10.5px] tabular-nums`}>
                         {row.cashedOutAt.toFixed(2)}x
                       </span>
                     ) : isBang ? (
-                      <span className="text-slate-500 font-semibold">Bang</span>
+                      <span className="text-[#e04856] font-semibold">Bang</span>
                     ) : (
                       <span className="text-slate-500 font-medium">Betting</span>
                     )}
                   </div>
 
-                  <div className="col-span-2 text-right text-slate-400 font-semibold tabular-nums">
+                  <div className={`col-span-2 text-right ${resultNumberColor} font-semibold tabular-nums`}>
                     ₹{row.amount}
                   </div>
 
                   <div className="col-span-3 text-right font-bold tabular-nums">
                     {row.profit !== null ? (
-                      <span className="text-[#e04856]">₹{row.profit.toFixed(2)}</span>
+                      <span className={resultNumberColor}>₹{row.profit.toFixed(2)}</span>
                     ) : isBang ? (
-                      <span className="text-slate-500 font-semibold">Bang</span>
+                      <span className="text-[#e04856] font-semibold">Bang</span>
                     ) : (
                       <span className="text-slate-500 font-medium">Betting</span>
                     )}
