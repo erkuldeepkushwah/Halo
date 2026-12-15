@@ -11,8 +11,8 @@ type Modal = 'rules' | 'rank' | 'history' | 'leave' | 'result' | null;
 type Roll = { revision: number; color: LudoColor; value: number; name: string };
 
 export function OnlineMatchScene({ room, visual, animating, now, uid, busy, soundEnabled, error, playerStats,
-  onToggleSound, onAction, onClose }: {
-  room: Room; visual: number[][] | null; animating: boolean; now: number; uid: string | undefined;
+  onToggleSound, onAction, onClose, practice = false }: {
+  practice?: boolean; room: Room; visual: number[][] | null; animating: boolean; now: number; uid: string | undefined;
   busy: boolean; soundEnabled: boolean; error: string;
   playerStats?: { totalMatches?: number; totalWins?: number; totalLosses?: number }; onToggleSound: () => void;
   onAction: (action: 'roll' | 'move', id?: number) => void; onClose: () => void;
@@ -172,7 +172,7 @@ export function OnlineMatchScene({ room, visual, animating, now, uid, busy, soun
             <li>Start and star squares are safe. Landing on an opponent elsewhere sends their pawn back to the yard.</li>
             <li>A 6, capture or home grants another turn. Exact rolls are needed to reach home.</li>
             <li>Each roll or move has a 60-second limit. In 2 vs 2, both teammates must bring all four pawns home to win.</li>
-            <li>Online rooms are free play. Rolls are generated on the client.</li>
+            <li>{practice ? 'Local practice with CPU opponents. No cash prizes.' : 'Online rooms are free play. Rolls are generated on the client.'}</li>
           </ul>}
           {(modal === 'rank' || modal === 'result') && <div className="space-y-2">
             {modal === 'result' && <p className="text-center font-black text-amber-300"><Trophy className="inline w-5 h-5 mr-1" />
@@ -187,7 +187,7 @@ export function OnlineMatchScene({ room, visual, animating, now, uid, busy, soun
             {history.length ? [...history].reverse().map(r => <div key={r.revision} className="flex justify-between rounded-lg bg-black/30 p-2"><span>{r.name}</span><b>{r.value}</b></div>) : <p>No rolls yet.</p>}
           </div>}
           {modal === 'leave' && <div className="grid gap-3 text-xs">
-            <p>The match stays active. Resume this room before your turn expires.</p>
+            <p>{practice ? 'Leaving ends this local practice match.' : 'The match stays active. Resume this room before your turn expires.'}</p>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => setModal(null)} className="rounded-xl bg-white/15 p-2 font-bold">Stay & Play</button>
               <button onClick={onClose} className="rounded-xl bg-red-700 p-2 font-bold">Back to Lobby</button>
