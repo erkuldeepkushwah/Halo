@@ -456,13 +456,13 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
   const recent7 = history.slice(-7);
   const cashedCount = bots.filter((b) => b.cashedOutAt !== null).length;
 
-  // Sort table like reference screenshots: cashed out winners first during flight, otherwise active bets
+  // Keep active bets above completed cashouts; highlight the user first within their group.
   const sortedBots = [...bots].sort((a, b) => {
-    if (a.isUser) return -1;
-    if (b.isUser) return 1;
-    if (a.cashedOutAt && !b.cashedOutAt) return -1;
-    if (!a.cashedOutAt && b.cashedOutAt) return 1;
-    return (b.cashedOutAt || 0) - (a.cashedOutAt || 0);
+    const aCashedOut = a.cashedOutAt !== null;
+    const bCashedOut = b.cashedOutAt !== null;
+    if (aCashedOut !== bCashedOut) return aCashedOut ? 1 : -1;
+    if (a.isUser !== b.isUser) return a.isUser ? -1 : 1;
+    return (b.cashedOutAt ?? 0) - (a.cashedOutAt ?? 0);
   });
 
   const yTicks =
