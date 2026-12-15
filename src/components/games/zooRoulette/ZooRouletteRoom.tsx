@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { List, MessageCircle, TrendingUp, Users, Volume2, X } from 'lucide-react';
 import { TICKER_ANNOUNCEMENTS } from '../../../data/lobbyData';
 import { ModalType, PlayerState } from '../../../types/app';
-import { soundFX } from '../../../utils/sound';
+import { useZooAudio } from './useZooAudio';
 import {
   BetChipsModal,
   DvtMenuModal,
@@ -362,6 +362,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
   onOpenLobbyModal,
   onToggleSound,
 }) => {
+  const playZoo = useZooAudio(player.soundEnabled);
   const [phase, setPhase] = useState<'betting' | 'spinning' | 'result'>('betting');
   const [timer, setTimer] = useState<number>(12);
   const [showStartBanner, setShowStartBanner] = useState<boolean>(true);
@@ -614,6 +615,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         });
       }
 
+      if (seatsChanged || onlineChanged || otherThrew) playZoo('chip', 0.24);
       if (seatsChanged) {
         setSeats(seatsRef.current.map((s) => ({ ...s })));
       }
@@ -635,7 +637,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
       });
     }, 520);
     return () => window.clearInterval(iv);
-  }, [phase, chipFlight]);
+  }, [phase, chipFlight, playZoo]);
 
   const runZooSpin = useCallback(() => {
     const targetSlot = pickWeightedZooSlot();
@@ -661,7 +663,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         setActiveSlot(cur);
         setTrailSlots([cur, (cur + 27) % 28, (cur + 26) % 28, (cur + 25) % 28]);
         const step = stepIdx + 1;
-        if (step % 2 === 0 || step > totalSteps - 10) soundFX.playClick();
+        if (step % 2 === 0 || step > totalSteps - 10) playZoo('spin', 0.23);
       },
       () => {
         if (!mountedRef.current) return;
@@ -740,11 +742,10 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         const payout = calcZooPayout(bets);
 
         if (payout > 0) {
-          soundFX.playWin();
+          playZoo('result', 0.26);
+          playZoo('credit', 0.92);
           onAdjustRef.current(payout, `Zoo Roulette (${winDef.name})`, 0);
           flashToast(`YOU WON ₹${payout.toFixed(2)} ON ${winDef.name}!`);
-        } else if (totalStaked > 0) {
-          soundFX.playLoss();
         }
         if (totalStaked > 0) setLastRoundBets({ ...bets });
 
@@ -901,6 +902,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
 
           setPeriod((p) => p + 1);
           setPhase('betting');
+          playZoo('start', 0.28);
           setTimer(14);
           setShowStartBanner(true);
           window.setTimeout(() => {
@@ -909,20 +911,23 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         }, 3200);
       }
     );
-  }, [flashToast, chipFlight]);
+  }, [flashToast, chipFlight, playZoo]);
 
   useEffect(() => {
     if (phase !== 'betting') return;
-    const iv = window.setInterval(() => {
-      setTimer((prev) => {
-        if (prev > 1) return prev - 1;
-        setPhase('spinning');
-        runZooSpin();
-        return 0;
-      });
+    if (timer > 0 && timer <= 3) playZoo('countdown', 0.65);
+    const tick = window.setTimeout(() => {
+      if (timer > 1) {
+        setTimer(timer - 1);
+        return;
+      }
+      setTimer(0);
+      setPhase('spinning');
+      playZoo('close');
+      runZooSpin();
     }, 1000);
-    return () => window.clearInterval(iv);
-  }, [phase, runZooSpin]);
+    return () => window.clearTimeout(tick);
+  }, [phase, timer, playZoo, runZooSpin]);
 
   const placeZooBet = (betId: ZooBetId) => {
     if (phase !== 'betting') {
@@ -930,12 +935,11 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
       return;
     }
     if (player.balance < selectedChip) {
-      soundFX.playLoss();
       flashToast('Insufficient balance! Tap Add Cash.');
       onOpenLobbyModal('add_cash');
       return;
     }
-    soundFX.playClick();
+    playZoo('chip', 1.4);
     onAdjustBalance(-selectedChip, `Zoo Roulette (${betId.toUpperCase()})`, selectedChip);
     setMyBets((prev) => ({ ...prev, [betId]: prev[betId] + selectedChip }));
     setTablePools((prev) => ({ ...prev, [betId]: prev[betId] + selectedChip }));
@@ -964,12 +968,11 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
       return;
     }
     if (player.balance < needed) {
-      soundFX.playLoss();
       flashToast('Not enough balance for REBET!');
       onOpenLobbyModal('add_cash');
       return;
     }
-    soundFX.playCoin();
+    playZoo('chip', 1.4);
     onAdjustBalance(-needed, 'Zoo Roulette Rebet', needed);
     setMyBets((prev) => {
       const next = { ...prev };
@@ -1051,7 +1054,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFX.playClick();
                 setSubModal('menu');
               }}
               aria-label="Game menu"
@@ -1064,7 +1066,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  soundFX.playClick();
                   onOpenLobbyModal('bonus_pot');
                 }}
                 className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
@@ -1086,7 +1087,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  soundFX.playClick();
                   onOpenLobbyModal('add_cash');
                 }}
                 className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
@@ -1142,7 +1142,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                     }}
                     type="button"
                     onClick={() => {
-                      soundFX.playClick();
                       setSelectedPlayerInfo({
                         id: seat.id,
                         name: seat.fullName,
@@ -1304,7 +1303,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      soundFX.playClick();
                       setSubModal('trend');
                     }}
                     aria-label="Open Zoo Trend"
@@ -1367,7 +1365,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                     }}
                     type="button"
                     onClick={() => {
-                      soundFX.playClick();
                       setSelectedPlayerInfo({
                         id: seat.id,
                         name: seat.fullName,
@@ -1573,7 +1570,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFX.playClick();
                 setSubModal('jackpot');
               }}
               aria-label="Lucky 3Patti Jackpot"
@@ -1584,7 +1580,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFX.playClick();
                 setSubModal('emote');
               }}
               aria-label="Open Chat"
@@ -1608,7 +1603,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               ref={onlinePlayersBtnRef}
               type="button"
               onClick={() => {
-                soundFX.playClick();
                 setSubModal('players');
               }}
               aria-label="Online players"
@@ -1633,7 +1627,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundFX.playClick();
                 setSubModal('chips');
               }}
               aria-label="Bet chips"
@@ -1651,7 +1644,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               key={val}
               type="button"
               onClick={() => {
-                soundFX.playClick();
+                playZoo('chip', 0.7);
                 setSelectedChip(val);
               }}
               className="cursor-pointer rounded-full"
