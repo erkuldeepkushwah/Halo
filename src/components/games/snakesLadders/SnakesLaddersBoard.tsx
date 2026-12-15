@@ -602,7 +602,7 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
         )}
         <SnakePawnSvg
           color={color}
-          size={19}
+          size={24}
           highlight={isClickable}
           countBadge={tokens.length > 1 ? tokens.length : undefined}
           uid={`dock-${color}`}
@@ -612,11 +612,11 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
   };
 
   return (
-    <div className="relative w-[min(100cqw,calc(100cqh*0.9),406px)] mx-auto shrink-0 rounded-[18px] p-[6px] bg-gradient-to-b from-[#13329c] via-[#0b1f6e] to-[#08154f] border border-[#3a6dff]/60 shadow-[0_14px_38px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(147,197,253,0.4)] select-none flex flex-col">
+    <div className="relative w-[min(100cqw,calc(100cqh*0.98),430px)] mx-auto shrink-0 rounded-[18px] p-[4px] bg-gradient-to-b from-[#13329c] via-[#0b1f6e] to-[#08154f] border border-[#3a6dff]/60 shadow-[0_14px_38px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(147,197,253,0.4)] select-none flex flex-col">
       {/* User-supplied 10 x 10 playing board; transparent cells preserve exact token coordinates. */}
       <div className="relative w-full aspect-square rounded-[10px] overflow-hidden bg-[#0a174d] p-[2px]">
         <img
-          src="/assets/snakes-ladders/snakes-board.jpg"
+          src="/assets/snakes-ladders/snakes-board-soft.jpg"
           alt="Snakes and Ladders board"
           draggable={false}
           className="pointer-events-none absolute inset-[2px] z-0 h-[calc(100%-4px)] w-[calc(100%-4px)] rounded-[8px] object-fill select-none"
@@ -852,10 +852,10 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
                 const [ox, oy] = offsets[idx % offsets.length];
                 const pawnSize =
                   colorsPresent.length === 1
-                    ? 23
+                    ? 30
                     : colorsPresent.length === 2
-                    ? 19
-                    : 16;
+                    ? 25
+                    : 21;
 
                 return (
                   <button

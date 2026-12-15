@@ -976,7 +976,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85">
       <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-indigo-400/35 bg-[radial-gradient(ellipse_at_50%_18%,#11227a_0%,#08124d_52%,#04092e_100%)] text-white flex flex-col overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
         {/* Top Row: Back (left), Prominent MOVES LEFT + Rank (center), Settings & Sound (right) */}
-        <div className="relative h-[68px] shrink-0 flex items-center justify-between px-3 pt-1">
+        <div className="relative h-[92px] shrink-0 flex items-center justify-between px-3 pt-1">
           <button
             type="button"
             onClick={() => {
@@ -993,51 +993,37 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
             <ChevronLeft className="w-5 h-5" />
           </button>
 
-          {/* Center MOVES LEFT (exact match to attachment #2) + Rank pill */}
-          <div className="flex flex-col items-center">
-            <div className="flex items-center gap-1.5">
-              <span
-                className={`font-black text-[30px] leading-none tabular-nums ${
-                  isBonusSpin ? 'text-amber-300 animate-pulse text-[20px]' : 'text-white'
-                }`}
-              >
-                {isBonusSpin ? 'BONUS!' : humanMovesLeft}
-              </span>
-              <div className="text-[10px] font-extrabold uppercase leading-[1.1] tracking-wider text-white/95 text-left">
-                {isBonusSpin ? (
-                  <>
-                    <div>FREE</div>
-                    <div>ROLL</div>
-                  </>
-                ) : (
-                  <>
-                    <div>MOVES</div>
-                    <div>LEFT</div>
-                  </>
-                )}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                setShowTopRank(true);
-              }}
-              className={`mt-0.5 px-2.5 py-[1.5px] rounded-full border shadow flex items-center gap-1 text-[9.5px] font-black leading-tight cursor-pointer active:scale-95 transition whitespace-nowrap ${
-                humanLiveRank === 1
-                  ? 'bg-gradient-to-r from-[#1d318a] via-[#2641b0] to-[#1d318a] border-[#eab838] text-[#fde068]'
-                  : 'bg-[#101c61]/95 border-[#60a5fa]/55 text-indigo-100'
+          {/* Large centered counter matching the supplied reference photo. */}
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playClick();
+              setShowTopRank(true);
+            }}
+            aria-label={`Moves left ${humanMovesLeft}; rank ${humanLiveRank}`}
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center gap-2.5 cursor-pointer active:scale-95 transition"
+          >
+            <span
+              className={`font-black text-[58px] leading-[0.82] tracking-[-0.06em] tabular-nums drop-shadow-[0_3px_2px_rgba(0,0,0,0.32)] ${
+                isBonusSpin ? 'text-amber-300 animate-pulse text-[34px]' : 'text-white'
               }`}
             >
-              <Trophy className="w-2.5 h-2.5 text-[#facc15] shrink-0" />
-              <span className="uppercase tracking-wide tabular-nums">
-                Rank #{humanLiveRank}
-              </span>
-              {humanLivePrize > 0 && (
-                <span className="text-[#34f5a8] tabular-nums">₹{humanLivePrize}</span>
+              {isBonusSpin ? 'BONUS' : humanMovesLeft}
+            </span>
+            <span className="text-[20px] font-black uppercase leading-[0.95] tracking-wide text-white text-left drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)]">
+              {isBonusSpin ? (
+                <>
+                  <span className="block">FREE</span>
+                  <span className="block">ROLL</span>
+                </>
+              ) : (
+                <>
+                  <span className="block">MOVES</span>
+                  <span className="block">LEFT</span>
+                </>
               )}
-            </button>
-          </div>
+            </span>
+          </button>
 
           <div className="flex items-center gap-1.5">
             <button
@@ -1067,7 +1053,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
         </div>
 
         {/* Center 10x10 Board Slot (container-query safe so it never clips) */}
-        <div className="relative px-2 py-1 flex-1 flex items-center justify-center min-h-0 w-full [container-type:size]">
+        <div className="relative px-1 py-0.5 flex-1 flex items-center justify-center min-h-0 w-full [container-type:size]">
           {bannerText && (
             <div className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#f59e0b] via-[#fbbf24] to-[#f59e0b] border-2 border-white text-[#451a03] text-[11px] font-black uppercase tracking-wide shadow-[0_6px_20px_rgba(0,0,0,0.6)] whitespace-nowrap flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
