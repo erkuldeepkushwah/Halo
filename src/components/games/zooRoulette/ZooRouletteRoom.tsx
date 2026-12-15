@@ -362,11 +362,11 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
   onOpenLobbyModal,
   onToggleSound,
 }) => {
-  const playZoo = useZooAudio(player.soundEnabled);
   const [phase, setPhase] = useState<'betting' | 'spinning' | 'result'>('betting');
   const [timer, setTimer] = useState<number>(12);
   const [showStartBanner, setShowStartBanner] = useState<boolean>(true);
   const [period, setPeriod] = useState<number>(202612092335);
+  const playZoo = useZooAudio(player.soundEnabled, player.musicEnabled && phase !== 'result', period);
   const [history, setHistory] = useState<ZooOutcomeId[]>(INITIAL_ZOO_HISTORY);
   const [specialTimes, setSpecialTimes] = useState({
     winmore: '10:08:59am',
@@ -902,7 +902,6 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
 
           setPeriod((p) => p + 1);
           setPhase('betting');
-          playZoo('start', 0.28);
           setTimer(14);
           setShowStartBanner(true);
           window.setTimeout(() => {

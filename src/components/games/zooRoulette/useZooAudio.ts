@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 const clips = {
-  start: '/assets/zoo/audio/start.mp3',
   countdown: '/assets/zoo/audio/countdown.mp3',
   close: '/assets/zoo/audio/close.mp3',
   spin: '/assets/zoo/audio/spin.mp3',
@@ -11,8 +10,35 @@ const clips = {
 };
 type Cue = keyof typeof clips;
 
-export function useZooAudio(enabled: boolean) {
-  const enteredAt = useRef(performance.now());
+export function useZooAudio(enabled: boolean, music: boolean, period: number) {
+  const track = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    if (!enabled || !music) return;
+    const audio = new Audio('/assets/zoo/audio/round.mp3');
+    track.current = audio;
+    audio.loop = true;
+    audio.volume = 0.21;
+    const sync = () => {
+      if (document.hidden) audio.pause();
+      else if (audio.paused) void audio.play().catch(() => {});
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pointerdown', sync);
+    window.addEventListener('keydown', sync);
+    return () => {
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('pointerdown', sync);
+      window.removeEventListener('keydown', sync);
+      audio.pause();
+      track.current = null;
+    };
+  }, [enabled, music]);
+
+  useEffect(() => {
+    if (track.current) track.current.currentTime = 0;
+  }, [period]);
+
   const play = useRef<((cue: Cue, volume: number) => void) | null>(null);
   useEffect(() => {
     if (!enabled || !window.AudioContext) return;
@@ -21,7 +47,6 @@ export function useZooAudio(enabled: boolean) {
     const buffers = new Map<Cue, AudioBuffer>();
     let nextChip = 0;
     let nextSpin = 0;
-    let startBy = enteredAt.current + 1000;
     const trigger = (cue: Cue, volume: number) => {
       if (document.hidden || abort.signal.aborted) return;
       const buffer = buffers.get(cue);
@@ -44,14 +69,8 @@ export function useZooAudio(enabled: boolean) {
       source.start();
     };
     play.current = trigger;
-    const intro = () => {
-      if (ctx.state === 'running' && buffers.has('start') && performance.now() < startBy) {
-        startBy = 0;
-        trigger('start', 0.28);
-      }
-    };
     const unlock = () => {
-      if (ctx.state === 'suspended') void ctx.resume().then(intro).catch(() => {});
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
     };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
@@ -62,7 +81,6 @@ export function useZooAudio(enabled: boolean) {
         .then(buffer => {
           if (abort.signal.aborted) return;
           buffers.set(cue, buffer);
-          if (cue === 'start') intro();
         })
         .catch(() => {});
     }
