@@ -917,7 +917,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
           <div className="flex flex-col items-center pt-8 pb-4 px-5">
             <div className="flex justify-center items-center w-full">
               <img
-                src="/assets/snakes-ladders/snakes-joined-logo.png"
+                src="/assets/snakes-ladders/snakes-joined-clear.webp"
                 alt="Snakes and Ladders"
                 className="w-[112px] h-[90px] object-contain block"
               />

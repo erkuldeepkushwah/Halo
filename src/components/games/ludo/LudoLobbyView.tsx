@@ -106,7 +106,7 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
           {gameMode === 'snakes' ? (
             <div className="flex items-center gap-2 mr-auto min-w-0">
               <img
-                src="/assets/snakes-ladders/snakes-joined-logo.png"
+                src="/assets/snakes-ladders/snakes-joined-clear.webp"
                 alt="Snakes and Ladders"
                 onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/assets/snakes-ladders/snakes-logo-new.webp"; }}
                 referrerPolicy="no-referrer"
