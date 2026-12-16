@@ -39,7 +39,7 @@ const titleWidths: Record<string, number> = {
   Zoo: 62, Roulette: 137, 'Andar &': 142, Bahar: 103, Car: 61,
   Cricket: 111, Battle: 99, Dragon: 120, 'VS tiger': 137,
   'Red VS': 118, Blacke: 108, CRASH: 115, Teenpatti: 151,
-  '2 Players': 132, '4 Players': 132, '2 VS 2': 96, 'Stay tuned': 148,
+  '2 Players': 132, '4 Players': 132, '2 VS 2': 96, Online: 108, 'Stay tuned': 148,
 };
 
 const LobbyGameTitle: React.FC<{ title: string; card?: boolean }> = ({ title, card }) => {

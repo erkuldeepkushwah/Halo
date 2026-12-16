@@ -51,12 +51,12 @@ export const LUDO_CARDS: GameItem[] = [
   },
   {
     id: 'ludo-2v2',
-    title: '2 VS 2',
+    title: 'Online',
     category: 'ludo',
     sprite: '/assets/sprites/ludo_2v2.png',
     engine: 'ludo',
     accentColor: '#0284c7',
-    subtitle: 'Team Partner Mode',
+    subtitle: 'Create & Join Rooms',
   },
   {
     id: 'snakes-ladders',

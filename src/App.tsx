@@ -19,6 +19,7 @@ import { CricketBattleRoom } from './components/games/cricketBattle/CricketBattl
 import { DragonVsTigerRoom } from './components/games/dragonTiger/DragonVsTigerRoom';
 import { GaneshaGoldRoom } from './components/games/ganeshaGold/GaneshaGoldRoom';
 import { LudoNinjaRoom } from './components/games/ludo/LudoNinjaRoom';
+import { OnlineLudo } from './components/games/ludo/OnlineLudo';
 import { SnakesLaddersRoom } from './components/games/snakesLadders/SnakesLaddersRoom';
 import { MineSweeperRoom } from './components/games/mineSweeper/MineSweeperRoom';
 import { RedVsBlackRoom } from './components/games/redBlack/RedVsBlackRoom';
@@ -875,7 +876,9 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
               return;
             }
             if (gameMinimized && activeGame) {
-              const sameLudoRoom = activeGame.id.startsWith('ludo-') && game.id.startsWith('ludo-');
+              const sameLudoRoom =
+                (activeGame.id === 'ludo-2p' || activeGame.id === 'ludo-4p') &&
+                (game.id === 'ludo-2p' || game.id === 'ludo-4p');
               if (game.id === activeGame.id || sameLudoRoom) {
                 setGameMinimized(false);
                 return;
@@ -1056,8 +1059,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
             )}
 
             {(activeGame.id === 'ludo-2p' ||
-              activeGame.id === 'ludo-4p' ||
-              activeGame.id === 'ludo-2v2') && (
+              activeGame.id === 'ludo-4p') && (
               <LudoNinjaRoom
                 player={player}
                 initialMode={activeGame.id}
@@ -1072,6 +1074,16 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 onToggleSound={() =>
                   setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
                 }
+              />
+            )}
+
+            {activeGame.id === 'ludo-2v2' && (
+              <OnlineLudo
+                mode="1v1"
+                balance={player.balance}
+                onOpenAddCash={() => setActiveModal('add_cash')}
+                onAdjustBalance={handleAdjustBalance}
+                onClose={closeCommittedGame}
               />
             )}
 

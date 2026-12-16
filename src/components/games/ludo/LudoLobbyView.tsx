@@ -209,7 +209,14 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
           })}
         </div>
       </div>
-      {onlineMode && <OnlineLudo mode={onlineMode} onClose={() => setOnlineMode(null)} />}
+      {onlineMode && (
+        <OnlineLudo
+          mode={onlineMode}
+          balance={balance}
+          onOpenAddCash={onOpenAddCash}
+          onClose={() => setOnlineMode(null)}
+        />
+      )}
     </div>
   );
 };

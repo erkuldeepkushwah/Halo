@@ -97,6 +97,10 @@
   pointer-events: none;
 }
 
+.lobby-ludo-card[data-mode="ludo-2v2"] .lobby-mode-caption {
+  bottom: 2.5%;
+  height: 23%;
+}
 .lobby-ludo-card[data-mode="ludo-stay"] .lobby-mode-caption { bottom: 34%; }
 .lobby-mode-caption .lobby-game-name {
   top: 50%;

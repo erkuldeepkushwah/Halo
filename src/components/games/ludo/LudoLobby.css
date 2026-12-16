@@ -58,6 +58,44 @@
   color: #481b06;
   font-weight: 800;
 }
+.online-ludo-top {
+  width: 100%;
+  container-type: inline-size;
+  flex: none;
+}
+.online-ludo-top header {
+  display: flex;
+  align-items: center;
+  height: 12.5cqw;
+  padding: 0 2.5cqw;
+  background: #08123b;
+  border-bottom: 1px solid rgba(59, 108, 214, 0.28);
+  gap: 2cqw;
+  font-size: 2.95cqw;
+  font-weight: 800;
+  color: #dce6ff;
+}
+.online-ludo-top header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqw;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.online-ludo-top header button:active:not(:disabled) { transform: scale(.97); }
+.online-ludo-top header button:first-child { width: 7.5cqw; }
+.online-ludo-top header button:first-child svg { width: 5.6cqw; height: 5.6cqw; }
+.online-ludo-top .ninja-help {
+  width: 7.7cqw;
+  height: 7.7cqw;
+  border-radius: 50%;
+  color: #ffdc61;
+  border: 1px solid #897133;
+  background: #201d2b;
+}
+.online-ludo-top .ninja-help svg { width: 3.8cqw; height: 3.8cqw; }
+.online-ludo-top .ninja-wallet svg { width: 3cqw; height: 3cqw; }
 .ninja-wallet { height: 7.2cqw; min-width: 24.7cqw; padding: 0 2cqw; }
 .ninja-lobby nav {
   flex: none;
