@@ -32,6 +32,7 @@ import {
   MAX_SKIPS,
   TOTAL_MOVES,
   calculateSeatScore,
+  getBoardCorners,
   getTokenGridCoord,
 } from './ludoTypes';
 import { callRoom } from './onlineLudoStore';
@@ -603,8 +604,8 @@ export function OnlineLudo({
 
   useEffect(() => {
     if (!room?.state || room.status !== 'playing' || !offsetReadyRef.current) return;
-    if (now < room.state.deadline + 1200 || busyRef.current) return;
-    if (Date.now() - timeoutAttempt.current < 5000) return;
+    if (now < room.state.deadline + 1000 || busyRef.current) return;
+    if (Date.now() - timeoutAttempt.current < 2000) return;
     timeoutAttempt.current = Date.now();
     void callRoom({ action: 'timeout', code, revision: room.state.revision }).catch(() => {
       // Another client may already have advanced the turn. The listener supplies the latest state.
@@ -805,10 +806,13 @@ export function OnlineLudo({
 
   const isActiveMatch = screen === 'room' && Boolean(room) && Boolean(game);
 
-  const topLeftSeat = seats.find((s) => s.color === 'blue');
-  const topRightSeat = seats.find((s) => s.color === 'red');
-  const bottomLeftSeat = seats.find((s) => s.color === 'yellow');
-  const bottomRightSeat = seats.find((s) => s.color === 'green');
+  const myColor: LudoColor = (myIndex >= 0 ? room?.players[myIndex]?.color : undefined) ?? 'yellow';
+  const boardCorners = useMemo(() => getBoardCorners(myColor), [myColor]);
+
+  const topLeftSeat = seats.find((s) => s.color === boardCorners.tl);
+  const topRightSeat = seats.find((s) => s.color === boardCorners.tr);
+  const bottomLeftSeat = seats.find((s) => s.color === boardCorners.bl);
+  const bottomRightSeat = seats.find((s) => s.color === boardCorners.br);
 
   const rankedSeats = useMemo(() => {
     return [...seats].sort((a, b) => {
@@ -848,7 +852,7 @@ export function OnlineLudo({
     return counts;
   }, [sharedDeck, myMovesUsed]);
 
-  /** Renders a corner dock (avatar + name badge + speech-bubble Dice Callout) matching LudoNinjaRoom */
+  /** Renders a corner dock (avatar + name badge + speech-bubble Dice Callout) without horizontal overlap */
   const renderCornerDock = (
     seat: LudoSeat | undefined,
     side: 'left' | 'right',
@@ -885,7 +889,9 @@ export function OnlineLudo({
           maxSeconds={ONLINE_TURN_SECONDS}
           hasLeft={seat.hasLeft}
           color={seat.color}
-          size={58}
+          size={54}
+          showTimerBadge
+          timerBadgePosition={side === 'left' ? 'top-left' : 'top-right'}
         />
       </button>
     );
@@ -898,7 +904,7 @@ export function OnlineLudo({
             soundFX.playClick();
             setInspectedSeatColor(seat.color);
           }}
-          className="h-[22px] px-3.5 rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] text-[11.5px] font-bold text-white max-w-[126px] truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition"
+          className="h-[22px] px-2.5 sm:px-3.5 rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] text-[11px] font-bold text-white max-w-[106px] sm:max-w-[122px] truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition"
         >
           {seat.isHuman ? `${seat.name} (You)` : seat.name}
         </button>
@@ -953,20 +959,20 @@ export function OnlineLudo({
           </>
         )}
 
-        <div className="flex items-center gap-2">
-          <DiceFace value={diceVal} rolling={isRolling} size={26} />
-          <span className="font-black text-[22px] text-white tabular-nums leading-none">
+        <div className="flex items-center gap-1.5">
+          <DiceFace value={diceVal} rolling={isRolling} size={22} />
+          <span className="font-black text-[20px] text-white tabular-nums leading-none">
             {diceVal}
           </span>
         </div>
 
         <div className="h-[14px] flex items-center justify-center">
           {showPickPrompt ? (
-            <span className="px-2 py-[1.5px] rounded-full bg-lime-400/20 text-[9.5px] font-black leading-none tracking-wider text-lime-300 uppercase whitespace-nowrap">
+            <span className="px-2 py-[1.5px] rounded-full bg-lime-400/20 text-[9px] font-black leading-none tracking-wider text-lime-300 uppercase whitespace-nowrap">
               TAP GOTI
             </span>
           ) : canTapBubbleRoll ? (
-            <span className="px-2 py-[1.5px] rounded-full bg-sky-400/25 text-[9.5px] font-black leading-none tracking-wider text-sky-200 uppercase whitespace-nowrap">
+            <span className="px-2 py-[1.5px] rounded-full bg-sky-400/25 text-[9px] font-black leading-none tracking-wider text-sky-200 uppercase whitespace-nowrap">
               {isBonusTurn ? 'FREE ROLL!' : 'TAP DICE'}
             </span>
           ) : (
@@ -984,46 +990,22 @@ export function OnlineLudo({
             act('roll');
           }}
           aria-label="Tap to roll dice"
-          className={`relative h-[54px] min-w-[92px] box-border px-3.5 py-0.5 rounded-[14px] border-[2px] flex flex-col items-center justify-center gap-1 whitespace-nowrap transition-transform ${bubbleClass}`}
+          className={`relative h-[50px] min-w-[84px] sm:min-w-[90px] box-border px-2.5 sm:px-3 py-0.5 rounded-[14px] border-[2px] flex flex-col items-center justify-center gap-0.5 whitespace-nowrap transition-transform ${bubbleClass}`}
         >
           {bubbleInner}
         </button>
       ) : (
         <div
-          className={`relative h-[54px] min-w-[92px] box-border px-3.5 py-0.5 rounded-[14px] border-[2px] flex flex-col items-center justify-center gap-1 whitespace-nowrap ${bubbleClass}`}
+          className={`relative h-[50px] min-w-[84px] sm:min-w-[90px] box-border px-2.5 sm:px-3 py-0.5 rounded-[14px] border-[2px] flex flex-col items-center justify-center gap-0.5 whitespace-nowrap ${bubbleClass}`}
         >
           {bubbleInner}
         </div>
       )
     ) : null;
 
-    if (row === 'top') {
-      return (
-        <div className="flex items-start gap-2.5 shrink-0">
-          {side === 'left' ? (
-            <>
-              <div className="flex flex-col items-center shrink-0">
-                {avatarEl}
-                <div className="mt-1">{nameEl}</div>
-              </div>
-              {bubbleEl && <div className="mt-[2px]">{bubbleEl}</div>}
-            </>
-          ) : (
-            <>
-              {bubbleEl && <div className="mt-[2px]">{bubbleEl}</div>}
-              <div className="flex flex-col items-center shrink-0">
-                {avatarEl}
-                <div className="mt-1">{nameEl}</div>
-              </div>
-            </>
-          )}
-        </div>
-      );
-    }
-
     return (
       <div className={`flex flex-col ${side === 'right' ? 'items-end' : 'items-start'} shrink-0`}>
-        <div className="h-[58px] flex items-center gap-2.5">
+        <div className="h-[56px] flex items-center gap-2">
           {side === 'left' ? (
             <>
               {avatarEl}
@@ -1036,7 +1018,7 @@ export function OnlineLudo({
             </>
           )}
         </div>
-        <div className="h-[24px] flex items-center mt-0.5">{nameEl}</div>
+        <div className="h-[22px] flex items-center mt-0.5">{nameEl}</div>
       </div>
     );
   };
@@ -1059,7 +1041,7 @@ export function OnlineLudo({
         {isActiveMatch && room && game ? (
           <>
             {/* Top Row: Back Button (left), Centered MOVES LEFT + Rank Badge, Rules & Sound (right) */}
-            <div className="relative h-[72px] shrink-0 flex items-start justify-between px-3.5 pt-2">
+            <div className="relative min-h-[80px] shrink-0 flex items-start justify-between px-3.5 pt-2 pb-1">
               <button
                 type="button"
                 onClick={() => {
@@ -1155,7 +1137,7 @@ export function OnlineLudo({
             </div>
 
             {/* Upper HUD Row */}
-            <div className="h-[86px] shrink-0 px-3.5 flex items-center justify-between gap-2">
+            <div className="h-[84px] shrink-0 px-3 pt-0.5 pb-1 flex items-center justify-between gap-2">
               {renderCornerDock(topLeftSeat, 'left', 'top')}
               {renderCornerDock(topRightSeat, 'right', 'top')}
             </div>
@@ -1190,11 +1172,12 @@ export function OnlineLudo({
                 }}
                 captureFlash={captureFlash}
                 highlightDestCoord={null}
+                perspectiveColor={myColor}
               />
             </div>
 
             {/* Lower HUD Row */}
-            <div className="h-[90px] shrink-0 px-3.5 pt-1 pb-0.5 flex items-center justify-between gap-2">
+            <div className="h-[84px] shrink-0 px-3 pt-1 pb-0.5 flex items-center justify-between gap-2">
               {renderCornerDock(bottomLeftSeat, 'left', 'bottom')}
               {renderCornerDock(bottomRightSeat, 'right', 'bottom')}
             </div>
@@ -2025,6 +2008,11 @@ export function OnlineLudo({
                   4 pawns start open on your start square (no 6 needed to unlock). Rolling a{' '}
                   <strong>6</strong>, cutting an opponent, or reaching Home grants a{' '}
                   <strong>Free Bonus Dice Roll</strong>!
+                </li>
+                <li>
+                  <strong className="text-amber-300">60s Turn Timer &amp; 3-Skip Forfeit:</strong>{' '}
+                  Each turn has a <strong>60-second</strong> countdown. Missing a turn skips that
+                  move; after <strong>3 skips</strong>, that player leaves the match!
                 </li>
                 <li>
                   <strong className="text-amber-300">Entry &amp; Winning Payout:</strong> Both

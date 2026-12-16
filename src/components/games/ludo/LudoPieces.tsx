@@ -435,6 +435,7 @@ export const CountdownAvatar: React.FC<{
   color: LudoColor;
   size?: number;
   showTimerBadge?: boolean;
+  timerBadgePosition?: 'top-right' | 'top-left';
 }> = ({
   avatarIndex,
   isActive,
@@ -444,6 +445,7 @@ export const CountdownAvatar: React.FC<{
   color,
   size = 56,
   showTimerBadge = false,
+  timerBadgePosition = 'top-right',
 }) => {
   const radius = size / 2 - 3.5;
   const circumference = 2 * Math.PI * radius;
@@ -545,7 +547,9 @@ export const CountdownAvatar: React.FC<{
 
       {showTimerBadge && isActive && !hasLeft && (
         <span
-          className={`absolute -top-1 -right-1 min-w-[22px] px-1 py-0.5 rounded-full text-[9px] font-black tabular-nums border border-white/70 shadow ${
+          className={`absolute -top-1 ${
+            timerBadgePosition === 'top-left' ? '-left-1' : '-right-1'
+          } min-w-[24px] px-1 py-0.5 rounded-full text-[9.5px] font-black tabular-nums border border-white/80 shadow z-10 ${
             timeLeft <= 7 ? 'bg-red-600 text-white animate-pulse' : 'bg-[#0b1136] text-amber-300'
           }`}
         >

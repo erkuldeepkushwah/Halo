@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import {
   COLOR_THEME,
   Coord,
-  HOME_CENTER_POS,
   HOME_STEP,
   HOME_STRETCH,
   LudoColor,
@@ -11,9 +10,26 @@ import {
   OUTER_TRACK,
   STAR_PERIMETER_INDICES,
   START_OFFSET,
+  getBoardCorners,
+  getPerspectiveSteps,
   getTokenGridCoord,
+  rotateBoardCoord,
 } from './ludoTypes';
 import { LudoPawnCluster, LudoPawnSvg } from './LudoPieces';
+
+const HOME_TRIANGLE_FILL: Record<LudoColor, string> = {
+  red: '#e02424',
+  green: '#1fb04b',
+  yellow: '#efc21f',
+  blue: '#2862e3',
+};
+
+const ARROW_DIRS = ['up', 'right', 'down', 'left'] as const;
+type ArrowDir = (typeof ARROW_DIRS)[number];
+
+function rotateArrowDir(dir: ArrowDir, steps: number): ArrowDir {
+  return ARROW_DIRS[(ARROW_DIRS.indexOf(dir) + steps) % 4];
+}
 
 interface LudoBoardProps {
   seats: LudoSeat[];
@@ -23,14 +39,16 @@ interface LudoBoardProps {
   onSelectToken: (color: LudoColor, tokenId: number) => void;
   captureFlash: { coord: Coord; id: number } | null;
   highlightDestCoord: Coord | null;
+  perspectiveColor?: LudoColor;
 }
 
 /** Determine cell background and decorative marker for any (r, c) in the 15x15 grid */
 function getTrackCellStyle(r: number, c: number): {
   kind: 'white' | 'colored' | 'star' | 'arrow';
   bg: string;
-  marker?: 'star' | 'up' | 'down' | 'left' | 'right';
+  marker?: 'star' | ArrowDir;
   markerColor?: string;
+  boxedArrow?: boolean;
 } {
   // Colored Start squares (safe)
   if (r === 13 && c === 6) return { kind: 'colored', bg: COLOR_THEME.yellow.cellBg };
@@ -54,7 +72,7 @@ function getTrackCellStyle(r: number, c: number): {
 
   // Entry directional arrow squares
   if (r === 14 && c === 7) return { kind: 'arrow', bg: '#f8fafc', marker: 'up', markerColor: '#eab308' };
-  if (r === 7 && c === 0) return { kind: 'arrow', bg: '#f8fafc', marker: 'right', markerColor: '#2563eb' };
+  if (r === 7 && c === 0) return { kind: 'arrow', bg: '#f8fafc', marker: 'right', markerColor: '#2563eb', boxedArrow: true };
   if (r === 0 && c === 7) return { kind: 'arrow', bg: '#f8fafc', marker: 'down', markerColor: '#dc2626' };
   if (r === 7 && c === 14) return { kind: 'arrow', bg: '#f8fafc', marker: 'left', markerColor: '#16a34a' };
 
@@ -194,7 +212,11 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   onSelectToken,
   captureFlash,
   highlightDestCoord,
+  perspectiveColor = 'yellow',
 }) => {
+  const corners = useMemo(() => getBoardCorners(perspectiveColor), [perspectiveColor]);
+  const rotSteps = getPerspectiveSteps(perspectiveColor);
+
   const seatByColor = useMemo(() => {
     const map: Partial<Record<LudoColor, LudoSeat>> = {};
     for (const s of seats) map[s.color] = s;
@@ -214,7 +236,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
     return cells;
   }, []);
 
-  // Group active tokens by cell so stacked tokens render crisply in 3D clusters
+  // Group active tokens by rotated visual cell so stacked tokens render crisply in 3D clusters
   const { boardTokenGroups, homeFinishedByColor, yardTokensByColor } = useMemo(() => {
     const groups = new Map<
       string,
@@ -247,8 +269,9 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
           finished[seat.color].push(token);
           continue;
         }
-        const coord = getTokenGridCoord(seat.color, token.step);
-        if (!coord) continue;
+        const rawCoord = getTokenGridCoord(seat.color, token.step);
+        if (!rawCoord) continue;
+        const coord = rotateBoardCoord(rawCoord, perspectiveColor);
         const key = `${coord.r},${coord.c}`;
         let group = groups.get(key);
         if (!group) {
@@ -266,7 +289,28 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
       homeFinishedByColor: finished,
       yardTokensByColor: yard,
     };
-  }, [seats]);
+  }, [seats, perspectiveColor]);
+
+  const visualHighlightCoord = useMemo(
+    () => (highlightDestCoord ? rotateBoardCoord(highlightDestCoord, perspectiveColor) : null),
+    [highlightDestCoord, perspectiveColor]
+  );
+
+  const visualCaptureCoord = useMemo(
+    () => (captureFlash ? rotateBoardCoord(captureFlash.coord, perspectiveColor) : null),
+    [captureFlash, perspectiveColor]
+  );
+
+  const homeCenterPosByColor = useMemo<Record<LudoColor, { xPct: number; yPct: number }>>(
+    () =>
+      ({
+        [corners.bl]: { xPct: 50, yPct: 55.2 },
+        [corners.tl]: { xPct: 44.8, yPct: 50 },
+        [corners.tr]: { xPct: 50, yPct: 44.8 },
+        [corners.br]: { xPct: 55.2, yPct: 50 },
+      }) as Record<LudoColor, { xPct: number; yPct: number }>,
+    [corners]
+  );
 
   return (
     <div className="relative w-[min(100cqw,100cqh,406px)] mx-auto aspect-square shrink-0 rounded-[18px] p-[5px] sm:p-[6px] bg-gradient-to-b from-[#1752c7] via-[#0e368f] to-[#081f5c] ring-1 ring-[#3b82f6]/55 shadow-[0_14px_36px_rgba(0,0,0,0.72),inset_0_1.5px_1px_rgba(147,197,253,0.45)] select-none">
@@ -279,45 +323,45 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
             gridTemplateRows: 'repeat(15, minmax(0, 1fr))',
           }}
         >
-          {/* 4 Corner Yards */}
+          {/* 4 Corner Yards rotated to match viewer perspective */}
           <CornerYard
-            color="blue"
-            seat={seatByColor.blue}
-            yardTokens={yardTokensByColor.blue}
+            color={corners.tl}
+            seat={seatByColor[corners.tl]}
+            yardTokens={yardTokensByColor[corners.tl]}
             movableTokenKeys={movableTokenKeys}
             canHumanPick={canHumanPick}
             onSelectToken={onSelectToken}
-            isActive={activeColor === 'blue'}
+            isActive={activeColor === corners.tl}
             gridArea="1 / 1 / 7 / 7"
           />
           <CornerYard
-            color="red"
-            seat={seatByColor.red}
-            yardTokens={yardTokensByColor.red}
+            color={corners.tr}
+            seat={seatByColor[corners.tr]}
+            yardTokens={yardTokensByColor[corners.tr]}
             movableTokenKeys={movableTokenKeys}
             canHumanPick={canHumanPick}
             onSelectToken={onSelectToken}
-            isActive={activeColor === 'red'}
+            isActive={activeColor === corners.tr}
             gridArea="1 / 10 / 7 / 16"
           />
           <CornerYard
-            color="yellow"
-            seat={seatByColor.yellow}
-            yardTokens={yardTokensByColor.yellow}
+            color={corners.bl}
+            seat={seatByColor[corners.bl]}
+            yardTokens={yardTokensByColor[corners.bl]}
             movableTokenKeys={movableTokenKeys}
             canHumanPick={canHumanPick}
             onSelectToken={onSelectToken}
-            isActive={activeColor === 'yellow'}
+            isActive={activeColor === corners.bl}
             gridArea="10 / 1 / 16 / 7"
           />
           <CornerYard
-            color="green"
-            seat={seatByColor.green}
-            yardTokens={yardTokensByColor.green}
+            color={corners.br}
+            seat={seatByColor[corners.br]}
+            yardTokens={yardTokensByColor[corners.br]}
             movableTokenKeys={movableTokenKeys}
             canHumanPick={canHumanPick}
             onSelectToken={onSelectToken}
-            isActive={activeColor === 'green'}
+            isActive={activeColor === corners.br}
             gridArea="10 / 10 / 16 / 16"
           />
 
@@ -327,39 +371,56 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
             className="relative w-full h-full overflow-hidden rounded-[2px] border border-[#334155]/60"
           >
             <svg viewBox="0 0 100 100" className="w-full h-full block">
-              {/* Top = Red */}
-              <polygon points="0,0 100,0 50,50" fill="#e02424" stroke="#1e293b" strokeWidth="1.6" />
-              {/* Right = Green */}
+              {/* Top */}
+              <polygon
+                points="0,0 100,0 50,50"
+                fill={HOME_TRIANGLE_FILL[corners.tr]}
+                stroke="#1e293b"
+                strokeWidth="1.6"
+              />
+              {/* Right */}
               <polygon
                 points="100,0 100,100 50,50"
-                fill="#1fb04b"
+                fill={HOME_TRIANGLE_FILL[corners.br]}
                 stroke="#1e293b"
                 strokeWidth="1.6"
               />
-              {/* Bottom = Yellow */}
+              {/* Bottom */}
               <polygon
                 points="0,100 100,100 50,50"
-                fill="#efc21f"
+                fill={HOME_TRIANGLE_FILL[corners.bl]}
                 stroke="#1e293b"
                 strokeWidth="1.6"
               />
-              {/* Left = Blue */}
-              <polygon points="0,0 0,100 50,50" fill="#2862e3" stroke="#1e293b" strokeWidth="1.6" />
+              {/* Left */}
+              <polygon
+                points="0,0 0,100 50,50"
+                fill={HOME_TRIANGLE_FILL[corners.tl]}
+                stroke="#1e293b"
+                strokeWidth="1.6"
+              />
             </svg>
           </div>
 
           {/* All 72 Track Cells (3D raised rounded tiles) */}
           {trackCells.map(({ r, c }) => {
             const style = getTrackCellStyle(r, c);
+            const visual = rotateBoardCoord({ r, c }, perspectiveColor);
+            const visualMarker =
+              style.marker && style.marker !== 'star'
+                ? rotateArrowDir(style.marker, rotSteps)
+                : style.marker;
             const isDest =
-              highlightDestCoord && highlightDestCoord.r === r && highlightDestCoord.c === c;
+              visualHighlightCoord &&
+              visualHighlightCoord.r === visual.r &&
+              visualHighlightCoord.c === visual.c;
 
             return (
               <div
                 key={`${r}-${c}`}
                 style={{
-                  gridRow: r + 1,
-                  gridColumn: c + 1,
+                  gridRow: visual.r + 1,
+                  gridColumn: visual.c + 1,
                   background:
                     style.kind === 'colored'
                       ? style.bg
@@ -373,7 +434,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
                     : 'shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_0.5px_0.5px_rgba(15,23,42,0.25)] border-[0.5px] border-[#9aa5b4]/70'
                 }`}
               >
-                {style.marker === 'star' && (
+                {visualMarker === 'star' && (
                   <svg
                     viewBox="0 0 24 24"
                     className="w-[74%] h-[74%] drop-shadow-[0_1px_1.5px_rgba(180,130,20,0.45)]"
@@ -387,27 +448,24 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
                     />
                   </svg>
                 )}
-                {style.marker === 'up' && (
-                  <svg viewBox="0 0 20 20" className="w-[62%] h-[62%]">
-                    <polygon points="10,3 17,15 3,15" fill={style.markerColor} />
-                  </svg>
-                )}
-                {style.marker === 'down' && (
-                  <svg viewBox="0 0 20 20" className="w-[62%] h-[62%]">
-                    <polygon points="10,17 17,5 3,5" fill={style.markerColor} />
-                  </svg>
-                )}
-                {style.marker === 'right' && (
-                  <div className="w-[74%] h-[74%] rounded-[3px] bg-[#2563eb] flex items-center justify-center shadow-sm">
-                    <svg viewBox="0 0 20 20" className="w-[72%] h-[72%]">
-                      <polygon points="15,10 6,4 6,16" fill="#ffffff" />
+                {visualMarker && visualMarker !== 'star' && (
+                  style.boxedArrow ? (
+                    <div className="w-[74%] h-[74%] rounded-[3px] bg-[#2563eb] flex items-center justify-center shadow-sm">
+                      <svg viewBox="0 0 20 20" className="w-[72%] h-[72%]">
+                        {visualMarker === 'up' && <polygon points="10,4 16,14 4,14" fill="#ffffff" />}
+                        {visualMarker === 'down' && <polygon points="10,16 16,6 4,6" fill="#ffffff" />}
+                        {visualMarker === 'right' && <polygon points="15,10 6,4 6,16" fill="#ffffff" />}
+                        {visualMarker === 'left' && <polygon points="5,10 14,4 14,16" fill="#ffffff" />}
+                      </svg>
+                    </div>
+                  ) : (
+                    <svg viewBox="0 0 20 20" className="w-[62%] h-[62%]">
+                      {visualMarker === 'up' && <polygon points="10,3 17,15 3,15" fill={style.markerColor} />}
+                      {visualMarker === 'down' && <polygon points="10,17 17,5 3,5" fill={style.markerColor} />}
+                      {visualMarker === 'right' && <polygon points="17,10 5,3 5,17" fill={style.markerColor} />}
+                      {visualMarker === 'left' && <polygon points="3,10 15,3 15,17" fill={style.markerColor} />}
                     </svg>
-                  </div>
-                )}
-                {style.marker === 'left' && (
-                  <svg viewBox="0 0 20 20" className="w-[62%] h-[62%]">
-                    <polygon points="3,10 15,3 15,17" fill={style.markerColor} />
-                  </svg>
+                  )
                 )}
                 {isDest && (
                   <span className="absolute inset-0.5 rounded-sm border-2 border-amber-400 bg-amber-300/35 animate-pulse pointer-events-none" />
@@ -421,7 +479,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
         {(Object.keys(homeFinishedByColor) as LudoColor[]).map((color) => {
           const list = homeFinishedByColor[color];
           if (list.length === 0) return null;
-          const pos = HOME_CENTER_POS[color];
+          const pos = homeCenterPosByColor[color];
           return (
             <div
               key={`home-${color}`}
@@ -528,12 +586,12 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
           })}
 
           {/* Capture Starburst Effect */}
-          {captureFlash && (
+          {captureFlash && visualCaptureCoord && (
             <div
               key={captureFlash.id}
               style={{
-                left: `${((captureFlash.coord.c + 0.5) / 15) * 100}%`,
-                top: `${((captureFlash.coord.r + 0.5) / 15) * 100}%`,
+                left: `${((visualCaptureCoord.c + 0.5) / 15) * 100}%`,
+                top: `${((visualCaptureCoord.r + 0.5) / 15) * 100}%`,
               }}
               className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-50 flex flex-col items-center"
             >

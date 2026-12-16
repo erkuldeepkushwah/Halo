@@ -266,6 +266,50 @@ export function getTokenGridCoord(color: LudoColor, step: number): Coord | null 
   return HOME_STRETCH[color][step - 51];
 }
 
+/** Clockwise 90-degree rotation count needed to place `perspective` color at Bottom-Left */
+export function getPerspectiveSteps(perspective: LudoColor): 0 | 1 | 2 | 3 {
+  switch (perspective) {
+    case 'green':
+      return 1;
+    case 'red':
+      return 2;
+    case 'blue':
+      return 3;
+    case 'yellow':
+    default:
+      return 0;
+  }
+}
+
+/** Visual corner color assignments so `perspective` color always sits at Bottom-Left */
+export function getBoardCorners(perspective: LudoColor): {
+  tl: LudoColor;
+  tr: LudoColor;
+  bl: LudoColor;
+  br: LudoColor;
+} {
+  switch (perspective) {
+    case 'green':
+      return { tl: 'yellow', tr: 'blue', bl: 'green', br: 'red' };
+    case 'red':
+      return { tl: 'green', tr: 'yellow', bl: 'red', br: 'blue' };
+    case 'blue':
+      return { tl: 'red', tr: 'green', bl: 'blue', br: 'yellow' };
+    case 'yellow':
+    default:
+      return { tl: 'blue', tr: 'red', bl: 'yellow', br: 'green' };
+  }
+}
+
+/** Rotate a 15x15 logical grid coordinate clockwise so `perspective` color sits at Bottom-Left */
+export function rotateBoardCoord(coord: Coord, perspective: LudoColor): Coord {
+  const steps = getPerspectiveSteps(perspective);
+  if (steps === 1) return { r: coord.c, c: 14 - coord.r };
+  if (steps === 2) return { r: 14 - coord.r, c: 14 - coord.c };
+  if (steps === 3) return { r: 14 - coord.c, c: coord.r };
+  return coord;
+}
+
 /** Compute exact total score for a player from their 4 tokens */
 export function calculateSeatScore(tokens: LudoToken[]): number {
   return tokens.reduce((sum, t) => {
