@@ -132,22 +132,27 @@ test('team wins immediately when both teammates reach home', () => {
 });
 
 for (const mode of ['1v1', '2v2']) {
-  test(mode + ' plays distinct opening and closing rolls and identical middle rolls', () => {
-    const r = room(mode);
-    const rolls = r.players.map((player, seat) => {
-      const restored = JSON.parse(JSON.stringify(r));
-      restored.state.turn = seat;
-      return Array.from({ length: TOTAL_MOVES }, (_, i) => {
-        restored.state.movesUsed[seat] = i;
-        return updateGame(restored, 'roll', player.uid, 0, null, 1, 1100).state.roll;
+  for (const mixedRollsMatch of [true, false]) {
+    test(`${mode} plays all 24 moves when mixed rolls ${mixedRollsMatch ? 'match' : 'differ'}`, t => {
+      // Exercise both branches of the per-move coin flip deterministically.
+      t.mock.method(crypto, 'getRandomValues', values => values.fill(mixedRollsMatch ? 0 : 1));
+      const r = room(mode);
+      const rolls = r.players.map((player, seat) => {
+        const restored = JSON.parse(JSON.stringify(r));
+        restored.state.turn = seat;
+        return Array.from({ length: TOTAL_MOVES }, (_, i) => {
+          restored.state.movesUsed[seat] = i;
+          return updateGame(restored, 'roll', player.uid, 0, null, 1, 1100).state.roll;
+        });
       });
+      for (let move = 1; move <= 24; move++) {
+        const values = rolls.map(row => row[move - 1]);
+        assert.ok(values.every(n => Number.isInteger(n) && n >= 1 && n <= 6));
+        let expected = mixedRollsMatch ? 1 : r.players.length;
+        if (move <= 6 || move >= 23) expected = r.players.length;
+        if (move >= 13 && move <= 16) expected = 1;
+        assert.equal(new Set(values).size, expected, `move ${move}`);
+      }
     });
-    for (let i = 0; i < TOTAL_MOVES; i++) {
-      const values = rolls.map(row => row[i]);
-      assert.ok(values.every(n => Number.isInteger(n) && n >= 1 && n <= 6));
-      const edge = i === 0 || i === TOTAL_MOVES - 1;
-      assert.equal(new Set(values).size, edge ? r.players.length : 1);
-    }
-    assert.notDeepEqual(room(mode).state.deck.slice(1, -1), r.state.deck.slice(1, -1));
-  });
+  }
 }

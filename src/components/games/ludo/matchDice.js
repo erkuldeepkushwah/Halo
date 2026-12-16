@@ -16,13 +16,19 @@ function shuffle(values) {
   return values;
 }
 
-// The two edge rounds each draw without replacement. The 22 middle
-// rounds come from the same shuffled pool for everyone in this match.
+export const MATCH_DICE_RULES =
+  'Players roll different numbers on moves 1–6 and 23–24. On moves 7–12 and 17–22, rolls can match or differ. Moves 13–16 are shared.';
+
 /** @returns {(number | number[])[]} */
 export function createMatchDeck(seatCount) {
-  const edge = () => shuffle([...faces]).slice(0, seatCount);
-  const pool = faces.flatMap(face => Array(4).fill(face));
-  return [edge(), ...shuffle(pool).slice(0, TOTAL_MOVES - 2), edge()];
+  const pool = shuffle(faces.flatMap(face => Array(4).fill(face)));
+  return pool.map((face, index) => {
+    const move = index + 1;
+    if (move >= 13 && move <= 16) return face;
+    const mixed = (move >= 7 && move <= 12) || (move >= 17 && move <= 22);
+    if (mixed && randomInt(2) === 0) return face;
+    return shuffle([...faces]).slice(0, seatCount);
+  });
 }
 
 /** @param {(number | number[])[]} deck */

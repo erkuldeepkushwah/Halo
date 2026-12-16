@@ -1,4 +1,4 @@
-import { createMatchDeck, dieForSeat } from './matchDice.js';
+import { createMatchDeck, dieForSeat, MATCH_DICE_RULES } from './matchDice.js';
 import { createDuelBot } from './duelBot';
 import type { GameBalanceAdjuster } from '../../../wallet';
 import './LudoStart.css';
@@ -1587,7 +1587,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                 <div>
                   <h3 className="font-arcade text-xl text-amber-300">Your 24 Moves</h3>
                   <p className="text-[11px] text-indigo-200">
-                    First and last rolls differ by player. Moves 2–23 are shared.
+                    {MATCH_DICE_RULES}
                   </p>
                 </div>
                 <button
@@ -1850,8 +1850,7 @@ const RulesModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
       </div>
       <ul className="space-y-2 text-xs text-indigo-100 leading-relaxed">
         <li>
-          <strong className="text-amber-300">24 Regular Moves:</strong> Every match has a new sequence. Players get different
-          first and last rolls and share moves 2–23. Tap <strong>VIEW ALL</strong> to inspect upcoming numbers.
+          <strong className="text-amber-300">24 Regular Moves:</strong> Every match has a new sequence. {MATCH_DICE_RULES} Tap <strong>VIEW ALL</strong> to inspect upcoming numbers.
         </li>
         <li>
           <strong className="text-amber-300">Open Tokens &amp; Scoring:</strong> All 4 tokens start

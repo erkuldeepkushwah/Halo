@@ -13,6 +13,7 @@ import {
 import {
   ContestFilter,
   LUDO_CONTESTS,
+  TOTAL_MOVES,
   LudoContest,
 } from './ludoTypes';
 import { soundFX } from '../../../utils/sound';
@@ -172,7 +173,7 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
                     <time><Clock />00m {String(remSec).padStart(2, '0')}s</time>
                     <small>{isJoinedThis
                       ? remSec > 5 ? 'Match starts soon...' : 'Finding players...'
-                      : `${contest.playerCount} Players · ${gameMode === 'snakes' ? '18 Moves' : '24 Steps'}`}</small>
+                      : `${contest.playerCount} Players · ${TOTAL_MOVES} ${gameMode === 'snakes' ? 'Moves' : 'Steps'}`}</small>
                   </div>
                   <div>
                     {isJoinedThis ? 'Status' : 'Entry'}

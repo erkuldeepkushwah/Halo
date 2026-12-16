@@ -16,6 +16,7 @@ import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
 import '../ludo/LudoStart.css';
 import { LudoLobbyView } from '../ludo/LudoLobbyView';
+import { createMatchDeck, dieForSeat, MATCH_DICE_RULES } from '../ludo/matchDice.js';
 import { CountdownAvatar, DiceFace } from '../ludo/LudoPieces';
 import { MatchResultScreen } from '../ludo/MatchResultScreen';
 import { BOT_PLAYERS, LUDO_CONTESTS, LudoColor, LudoContest } from '../ludo/ludoTypes';
@@ -35,7 +36,6 @@ import {
   SnakeToken,
   calculateSnakeSeatScore,
   canSnakeTokenMove,
-  generateSnakeSharedDeck,
 } from './snakesTypes';
 
 interface SnakesLaddersRoomProps {
@@ -195,7 +195,6 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
 }) => {
   const [view, setView] = useState<RoomView>('lobby');
   const [activeContest, setActiveContest] = useState<LudoContest>(LUDO_CONTESTS[2]);
-  const [sharedDeck, setSharedDeck] = useState<number[]>(() => generateSnakeSharedDeck());
   const [seats, setSeats] = useState<SnakeSeat[]>(() =>
     createInitialSnakeSeats(player.playerName, 4)
   );
@@ -236,7 +235,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
   const seatsRef = useRef<SnakeSeat[]>(seats);
   const turnIndexRef = useRef<number>(turnIndex);
   const phaseRef = useRef<TurnPhase>(phase);
-  const sharedDeckRef = useRef<number[]>(sharedDeck);
+  const matchDeckRef = useRef<ReturnType<typeof createMatchDeck>>([]);
   const isBonusSpinRef = useRef<boolean>(isBonusSpin);
   const consecutiveSixesRef = useRef<number>(0);
   const activeContestRef = useRef<LudoContest>(activeContest);
@@ -252,7 +251,6 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
   seatsRef.current = seats;
   turnIndexRef.current = turnIndex;
   phaseRef.current = phase;
-  sharedDeckRef.current = sharedDeck;
   isBonusSpinRef.current = isBonusSpin;
   activeContestRef.current = activeContest;
   pendingJoinRef.current = pendingJoin;
@@ -588,7 +586,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
     const bonusRoll = isBonusSpinRef.current;
     const diceVal = bonusRoll
       ? Math.floor(Math.random() * 6) + 1
-      : sharedDeckRef.current[Math.min(SNAKE_TOTAL_MOVES - 1, activeSeat.movesUsed)];
+      : dieForSeat(matchDeckRef.current, turnIndexRef.current, activeSeat.movesUsed);
 
     setTimeout(() => {
       if (matchGenRef.current !== gen) return;
@@ -735,24 +733,17 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
   const prepareMatchBoard = useCallback(
     (contest: LudoContest) => {
       matchGenRef.current += 1;
-      const deck = generateSnakeSharedDeck();
       const freshSeats = createInitialSnakeSeats(player.playerName, contest.playerCount);
 
       setActiveContest(contest);
       activeContestRef.current = contest;
-      setSharedDeck(deck);
-      sharedDeckRef.current = deck;
+      matchDeckRef.current = createMatchDeck(freshSeats.length);
       setSeats(freshSeats);
       seatsRef.current = freshSeats;
       setTurnIndex(0);
       turnIndexRef.current = 0;
-      setCurrentDice(deck[0]);
-      setLastDiceByColor({
-        yellow: deck[0],
-        red: deck[0],
-        blue: deck[0],
-        purple: deck[0],
-      });
+      setCurrentDice(1);
+      setLastDiceByColor({});
       setIsBonusSpin(false);
       isBonusSpinRef.current = false;
       consecutiveSixesRef.current = 0;
@@ -1354,8 +1345,8 @@ const SnakesRulesModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
       </div>
       <ul className="space-y-2 text-xs text-indigo-100 leading-relaxed">
         <li>
-          <strong className="text-amber-300">3 Pawns &amp; 18 Moves:</strong> Each player commands
-          3 pawns. Every square climbed gives <strong>+1 pt</strong>. Reaching square{' '}
+          <strong className="text-amber-300">3 Pawns &amp; {SNAKE_TOTAL_MOVES} Moves:</strong> Each player commands
+          3 pawns. {MATCH_DICE_RULES} Every square climbed gives <strong>+1 pt</strong>. Reaching square{' '}
           <strong>100</strong> awards a <strong>+100 Home Bonus</strong>!
         </li>
         <li>
@@ -1370,7 +1361,7 @@ const SnakesRulesModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
         </li>
         <li>
           <strong className="text-amber-300">Highest Score Wins:</strong> Highest total score after
-          all 18 moves (or bringing all 3 pawns to 100) wins the prize pool!
+          all {SNAKE_TOTAL_MOVES} moves (or bringing all 3 pawns to 100) wins the prize pool!
         </li>
       </ul>
       <button

@@ -49,7 +49,7 @@ export interface SnakeLink {
   waypoints: [number, number][];
 }
 
-export const SNAKE_TOTAL_MOVES = 18;
+export { TOTAL_MOVES as SNAKE_TOTAL_MOVES } from '../ludo/matchDice.js';
 export const SNAKE_MAX_SKIPS = 3;
 export const SNAKE_TURN_SECONDS = 30;
 export const SNAKE_HOME_POS = 100;
@@ -282,19 +282,4 @@ export function calculateSnakeSeatScore(tokens: SnakeToken[]): number {
     }
     return sum + t.pos;
   }, 0);
-}
-
-/** Balanced shared dice deck (every face 1..6 appears 3 times = 18 moves) */
-export function generateSnakeSharedDeck(): number[] {
-  const deck: number[] = [];
-  for (let face = 1; face <= 6; face++) {
-    for (let k = 0; k < 3; k++) {
-      deck.push(face);
-    }
-  }
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
 }

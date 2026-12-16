@@ -1,5 +1,5 @@
 import './LudoLobby.css';
-import { dieForSeat } from './matchDice.js';
+import { dieForSeat, MATCH_DICE_RULES } from './matchDice.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
 import {
@@ -2005,8 +2005,7 @@ export function OnlineLudo({
               </div>
               <ul className="space-y-2 text-xs text-indigo-100 leading-relaxed">
                 <li>
-                  <strong className="text-amber-300">24 Regular Moves:</strong> New matches give each player a different first and
-                  last roll. Everyone shares the same sequence on moves 2–23.
+                  <strong className="text-amber-300">24 Regular Moves:</strong> {MATCH_DICE_RULES}
                 </li>
                 <li>
                   <strong className="text-amber-300">Open Pawns &amp; Free Roll on 6:</strong> All
