@@ -1,3 +1,4 @@
+import { createMatchDeck, dieForSeat } from './matchDice.js';
 import { createDuelBot } from './duelBot';
 import type { GameBalanceAdjuster } from '../../../wallet';
 import './LudoStart.css';
@@ -37,7 +38,6 @@ import {
   TURN_SECONDS,
   calculateSeatScore,
   canTokenMove,
-  generateShared24Deck,
   getPerimeterIndex,
   getTokenGridCoord,
 } from './ludoTypes';
@@ -284,7 +284,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
   const [view, setView] = useState<RoomView>('lobby');
   const [activeContest, setActiveContest] = useState<LudoContest>(LUDO_CONTESTS[0]);
-  const [sharedDeck, setSharedDeck] = useState<number[]>(() => generateShared24Deck());
+  const [matchDeck, setMatchDeck] = useState(() => createMatchDeck(2));
   const [seats, setSeats] = useState<LudoSeat[]>(() => createInitialSeats(player.playerName, 2));
   const [turnIndex, setTurnIndex] = useState<number>(0);
   const [phase, setPhase] = useState<TurnPhase>('waiting_roll');
@@ -329,7 +329,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const seatsRef = useRef<LudoSeat[]>(seats);
   const turnIndexRef = useRef<number>(turnIndex);
   const phaseRef = useRef<TurnPhase>(phase);
-  const sharedDeckRef = useRef<number[]>(sharedDeck);
+  const matchDeckRef = useRef(matchDeck);
   const isBonusSpinRef = useRef<boolean>(isBonusSpin);
   const activeContestRef = useRef<LudoContest>(activeContest);
   const pendingJoinRef = useRef(pendingJoin);
@@ -344,7 +344,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   seatsRef.current = seats;
   turnIndexRef.current = turnIndex;
   phaseRef.current = phase;
-  sharedDeckRef.current = sharedDeck;
+  matchDeckRef.current = matchDeck;
   isBonusSpinRef.current = isBonusSpin;
   activeContestRef.current = activeContest;
   pendingJoinRef.current = pendingJoin;
@@ -632,7 +632,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     [advanceToNextTurn, flashBanner]
   );
 
-  /** Roll dice (draws exact next number from shared 24-move deck, or random 1..6 on Bonus Spin) */
+  /** Roll dice (draws exact next number from active seat’s 24-move deck, or random 1..6 on Bonus Spin) */
   const triggerRoll = useCallback(() => {
     if (phaseRef.current !== 'waiting_roll') return;
     const activeSeat = seatsRef.current[turnIndexRef.current];
@@ -644,10 +644,10 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     phaseRef.current = 'rolling';
 
     const bonusRoll = isBonusSpinRef.current;
-    const captureRoll = findTargetCaptureRoll(seatsRef.current, activeSeat.color);
+    const captureRoll = bonusRoll ? findTargetCaptureRoll(seatsRef.current, activeSeat.color) : null;
     const standardRoll = bonusRoll
       ? Math.floor(Math.random() * 6) + 1
-      : sharedDeckRef.current[Math.min(TOTAL_MOVES - 1, activeSeat.movesUsed)];
+      : dieForSeat(matchDeckRef.current, turnIndexRef.current, activeSeat.movesUsed);
     const diceVal =
       captureRoll !== null && Math.random() < CAPTURE_ASSIST_CHANCE
         ? captureRoll
@@ -801,24 +801,24 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     return () => clearTimeout(t);
   }, [view, phase, turnIndex, isBonusSpin, seats, triggerRoll]);
 
-  // Initialize seats, 24-move shared deck, and board state for a contest
+  // Initialize seats, 24-move deck, and board state for a contest
   const prepareMatchBoard = useCallback(
     (contest: LudoContest) => {
       matchGenRef.current += 1;
       duelBot.current = createDuelBot();
-      const deck = generateShared24Deck();
+      const deck = createMatchDeck(contest.playerCount);
       const freshSeats = createInitialSeats(player.playerName, contest.playerCount);
 
       setActiveContest(contest);
       activeContestRef.current = contest;
-      setSharedDeck(deck);
-      sharedDeckRef.current = deck;
+      setMatchDeck(deck);
+      matchDeckRef.current = deck;
       setSeats(freshSeats);
       seatsRef.current = freshSeats;
       setTurnIndex(0);
       turnIndexRef.current = 0;
-      setCurrentDice(deck[0]);
-      setLastDiceByColor({ yellow: deck[0], blue: deck[0], red: deck[0], green: deck[0] });
+      setCurrentDice(1);
+      setLastDiceByColor({});
       setIsBonusSpin(false);
       isBonusSpinRef.current = false;
       setTimeLeft(TURN_SECONDS);
@@ -893,7 +893,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       setView('playing');
       // Bring the already joined match forward exactly when its countdown ends.
       if (!isVisibleRef.current) onRoundStart();
-      flashBanner('24 Shared Moves Ready · Your Turn!', 1800);
+      flashBanner('24 Moves Ready · Your Turn!', 1800);
     }
   }, [pendingJoin, view, prepareMatchBoard, flashBanner, onRoundStart]);
 
@@ -930,19 +930,19 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     return keys;
   }, [phase, activeSeat, currentDice]);
 
-  // The strip shows the fallback sequence. Capture assistance may override an eligible roll.
+  const myDeck = useMemo(() => matchDeck.map((_, i) => dieForSeat(matchDeck, 0, i)), [matchDeck]);
   const upcomingMoves = useMemo(() => {
-    return sharedDeck.slice(humanSeat.movesUsed, humanSeat.movesUsed + 9);
-  }, [sharedDeck, humanSeat.movesUsed]);
+    return myDeck.slice(humanSeat.movesUsed, humanSeat.movesUsed + 9);
+  }, [myDeck, humanSeat.movesUsed]);
 
   // Count how many of each 1..6 remain for VIEW ALL modal
   const remainingByFace = useMemo(() => {
     const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    for (let i = humanSeat.movesUsed; i < sharedDeck.length; i++) {
-      counts[sharedDeck[i]] = (counts[sharedDeck[i]] || 0) + 1;
+    for (let i = humanSeat.movesUsed; i < myDeck.length; i++) {
+      counts[myDeck[i]] = (counts[myDeck[i]] || 0) + 1;
     }
     return counts;
-  }, [sharedDeck, humanSeat.movesUsed]);
+  }, [myDeck, humanSeat.movesUsed]);
 
   // Live standings for current rank badge under MOVES LEFT
   const rankedSeats = useMemo(() => {
@@ -1453,7 +1453,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           </div>
         </div>
 
-        {/* Bottom 24-Step Shared Sequence Strip + VIEW ALL Button */}
+        {/* Bottom 24-Step Sequence Strip + VIEW ALL Button */}
         <div className="shrink-0 px-3 pb-3 pt-1">
           <div className="h-[52px] w-full relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#09154a] rounded-full pl-2.5 pr-2 py-1.5 shadow-[0_6px_22px_rgba(12,35,120,0.65)]">
             <div className="flex items-center justify-between gap-1 overflow-hidden rounded-full bg-[#050b33]/95 px-2 py-1.5 flex-1 mr-2">
@@ -1585,9 +1585,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
             >
               <div className="flex items-center justify-between mb-2">
                 <div>
-                  <h3 className="font-arcade text-xl text-amber-300">All 24 Shared Moves</h3>
+                  <h3 className="font-arcade text-xl text-amber-300">Your 24 Moves</h3>
                   <p className="text-[11px] text-indigo-200">
-                    Fallback sequence; capture assist has a 30% chance when a capture is available
+                    First and last rolls differ by player. Moves 2–23 are shared.
                   </p>
                 </div>
                 <button
@@ -1616,7 +1616,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
               {/* Full 24-move grid */}
               <div className="grid grid-cols-6 gap-2">
-                {sharedDeck.map((val, idx) => {
+                {myDeck.map((val, idx) => {
                   const used = idx < humanSeat.movesUsed;
                   const isNext = idx === humanSeat.movesUsed;
                   return (
@@ -1850,9 +1850,8 @@ const RulesModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
       </div>
       <ul className="space-y-2 text-xs text-indigo-100 leading-relaxed">
         <li>
-          <strong className="text-amber-300">24 Shared Moves:</strong> Numbers 1 to 6 each appear
-          exactly 4 times (24 total), randomly shuffled. You and Computer get the exact same
-          sequence! Tap <strong>VIEW ALL</strong> to inspect upcoming numbers.
+          <strong className="text-amber-300">24 Regular Moves:</strong> Every match has a new sequence. Players get different
+          first and last rolls and share moves 2–23. Tap <strong>VIEW ALL</strong> to inspect upcoming numbers.
         </li>
         <li>
           <strong className="text-amber-300">Open Tokens &amp; Scoring:</strong> All 4 tokens start

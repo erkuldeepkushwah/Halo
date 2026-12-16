@@ -31,13 +31,10 @@ function room(mode = '2v2', deck) {
   };
 }
 
-test('all pawns start open at step 0, fixed 24-move deck has 1-6 four times each, and 6 grants free bonus roll', () => {
+test('all pawns start open at step 0 and a six grants a free bonus roll', () => {
   const r0 = room('1v1');
   assert.deepEqual(r0.state.tokens[0], [0, 0, 0, 0]);
   assert.equal(r0.state.deck.length, 24);
-  for (let face = 1; face <= 6; face++) {
-    assert.equal(r0.state.deck.filter(n => n === face).length, 4);
-  }
   assert.deepEqual(legalMoves([0, 0, 55, 56], 6), [0, 1]);
   assert.deepEqual(legalMoves([0, 0, 0, 0], 3), [0, 1, 2, 3]);
 
@@ -133,3 +130,24 @@ test('team wins immediately when both teammates reach home', () => {
   assert.equal(r.status, 'finished');
   assert.equal(r.state.winner, 0);
 });
+
+for (const mode of ['1v1', '2v2']) {
+  test(mode + ' plays distinct opening and closing rolls and identical middle rolls', () => {
+    const r = room(mode);
+    const rolls = r.players.map((player, seat) => {
+      const restored = JSON.parse(JSON.stringify(r));
+      restored.state.turn = seat;
+      return Array.from({ length: TOTAL_MOVES }, (_, i) => {
+        restored.state.movesUsed[seat] = i;
+        return updateGame(restored, 'roll', player.uid, 0, null, 1, 1100).state.roll;
+      });
+    });
+    for (let i = 0; i < TOTAL_MOVES; i++) {
+      const values = rolls.map(row => row[i]);
+      assert.ok(values.every(n => Number.isInteger(n) && n >= 1 && n <= 6));
+      const edge = i === 0 || i === TOTAL_MOVES - 1;
+      assert.equal(new Set(values).size, edge ? r.players.length : 1);
+    }
+    assert.notDeepEqual(room(mode).state.deck.slice(1, -1), r.state.deck.slice(1, -1));
+  });
+}

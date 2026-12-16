@@ -1,8 +1,9 @@
+import { createMatchDeck, dieForSeat, TOTAL_MOVES } from './matchDice.js';
+
 const COLORS = ['yellow', 'blue', 'red', 'green'];
 const OFFSET = { yellow: 0, blue: 13, red: 26, green: 39 };
 const SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 const TURN_MS = 60000;
-const TOTAL_MOVES = 24;
 const MAX_SKIPS = 3;
 const HOME_STEP = 56;
 const HOME_BONUS_POINTS = 56;
@@ -14,31 +15,10 @@ function playerAt(uid, name, mode, index) {
   return { uid, name, color: colorsFor(mode)[index], team: index % 2 };
 }
 
-function defaultDeck() {
-  const deck = [];
-  for (let n = 1; n <= 6; n++) {
-    for (let k = 0; k < 4; k++) deck.push(n);
-  }
-  return deck;
-}
-
-function normalizeDeck(deck) {
-  if (!Array.isArray(deck) || deck.length !== TOTAL_MOVES) return defaultDeck();
-  const counts = [0, 0, 0, 0, 0, 0, 0];
-  for (const n of deck) {
-    if (!Number.isInteger(n) || n < 1 || n > 6) return defaultDeck();
-    counts[n]++;
-  }
-  for (let n = 1; n <= 6; n++) {
-    if (counts[n] !== 4) return defaultDeck();
-  }
-  return [...deck];
-}
-
-function initialState(count, now, deck) {
+function initialState(count, now, deck = createMatchDeck(count)) {
   return {
     tokens: Array.from({ length: count }, () => [0, 0, 0, 0]),
-    deck: normalizeDeck(deck),
+    deck,
     movesUsed: Array(count).fill(0),
     skips: Array(count).fill(0),
     bonus: false,
@@ -147,7 +127,6 @@ function updateGame(room, action, uid, revision, tokenId, die, now) {
   const state = {
     ...old,
     tokens: old.tokens.map(row => [...row]),
-    deck: Array.isArray(old.deck) ? [...old.deck] : defaultDeck(),
     movesUsed: Array.isArray(old.movesUsed) ? [...old.movesUsed] : Array(count).fill(0),
     skips: Array.isArray(old.skips) ? [...old.skips] : Array(count).fill(0),
     bonus: Boolean(old.bonus),
@@ -167,7 +146,7 @@ function updateGame(room, action, uid, revision, tokenId, die, now) {
     if (action === 'roll' && state.phase === 'roll') {
       const used = state.movesUsed[seat] || 0;
       if (!state.bonus && used >= TOTAL_MOVES) throw Error('No regular moves left.');
-      const rolled = state.bonus ? die : state.deck[used];
+      const rolled = state.bonus ? die : dieForSeat(state.deck, seat, used);
       state.roll = rolled;
       if (legalMoves(state.tokens[seat], rolled).length) {
         state.phase = 'move';

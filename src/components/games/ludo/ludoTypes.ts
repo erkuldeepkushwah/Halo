@@ -175,7 +175,7 @@ export const HOME_CENTER_POS: Record<LudoColor, { xPct: number; yPct: number }> 
 export const SAFE_PERIMETER_INDICES = new Set<number>([0, 8, 13, 21, 26, 34, 39, 47]);
 export const STAR_PERIMETER_INDICES = new Set<number>([8, 21, 34, 47]);
 
-export const TOTAL_MOVES = 24;
+export { TOTAL_MOVES } from './matchDice.js';
 export const MAX_SKIPS = 3;
 export const TURN_SECONDS = 30;
 export const HOME_STEP = 56;
@@ -230,25 +230,6 @@ export const COLOR_THEME: Record<
     ringColor: '#4ade80',
   },
 };
-
-/**
- * Generates the exact 24-move Ludo Ninja deck:
- * Every number 1 through 6 appears EXACTLY 4 times (6 x 4 = 24 moves),
- * randomly shuffled with Fisher-Yates so all players get the same fair sequence.
- */
-export function generateShared24Deck(): number[] {
-  const deck: number[] = [];
-  for (let num = 1; num <= 6; num++) {
-    for (let k = 0; k < 4; k++) {
-      deck.push(num);
-    }
-  }
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
 
 /** Get global outer perimeter index (0..51) for a token on steps 0..50, or null if in home stretch / home */
 export function getPerimeterIndex(color: LudoColor, step: number): number | null {

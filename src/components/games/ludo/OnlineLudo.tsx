@@ -1,4 +1,5 @@
 import './LudoLobby.css';
+import { dieForSeat } from './matchDice.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
 import {
@@ -839,18 +840,22 @@ export function OnlineLudo({
   // Only show the logged-in player's OWN 24 moves left & upcoming deck (never show opponent's moves)
   const myMovesUsed = myIndex >= 0 ? (game?.movesUsed?.[myIndex] ?? 0) : 0;
   const myMovesLeft = Math.max(0, TOTAL_MOVES - myMovesUsed);
-  const sharedDeck = game?.deck ?? [];
+  const deck = game?.deck;
+  const myDeck = useMemo(
+    () => deck && myIndex >= 0 ? deck.map((_, i) => dieForSeat(deck, myIndex, i)) : [],
+    [deck, myIndex]
+  );
   const myUpcomingMoves = useMemo(
-    () => sharedDeck.slice(myMovesUsed, myMovesUsed + 9),
-    [sharedDeck, myMovesUsed]
+    () => myDeck.slice(myMovesUsed, myMovesUsed + 9),
+    [myDeck, myMovesUsed]
   );
   const myRemainingByFace = useMemo(() => {
     const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    for (let i = myMovesUsed; i < sharedDeck.length; i++) {
-      counts[sharedDeck[i]] = (counts[sharedDeck[i]] || 0) + 1;
+    for (let i = myMovesUsed; i < myDeck.length; i++) {
+      counts[myDeck[i]] = (counts[myDeck[i]] || 0) + 1;
     }
     return counts;
-  }, [sharedDeck, myMovesUsed]);
+  }, [myDeck, myMovesUsed]);
 
   /** Renders a corner dock (avatar + name badge + speech-bubble Dice Callout) without horizontal overlap */
   const renderCornerDock = (
@@ -1182,7 +1187,7 @@ export function OnlineLudo({
               {renderCornerDock(bottomRightSeat, 'right', 'bottom')}
             </div>
 
-            {/* Bottom 24-Step Shared Sequence Strip (YOUR moves only) + VIEW ALL Button — 100% matching LudoNinjaRoom */}
+            {/* Bottom 24-Step Sequence Strip (YOUR moves only) + VIEW ALL Button — 100% matching LudoNinjaRoom */}
             <div className="shrink-0 px-3 pb-3 pt-1">
               <div className="h-[52px] w-full relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#09154a] rounded-full pl-2.5 pr-2 py-1.5 shadow-[0_6px_22px_rgba(12,35,120,0.65)]">
                 <div className="flex items-center justify-between gap-1 overflow-hidden rounded-full bg-[#050b33]/95 px-2 py-1.5 flex-1 mr-2">
@@ -1660,9 +1665,9 @@ export function OnlineLudo({
             >
               <div className="flex items-center justify-between mb-2">
                 <div>
-                  <h3 className="font-arcade text-xl text-amber-300">All 24 Shared Moves</h3>
+                  <h3 className="font-arcade text-xl text-amber-300">Your 24 Moves</h3>
                   <p className="text-[11px] text-indigo-200">
-                    Fixed 1–6 × 4 sequence · Free roll on 6, cut &amp; home
+                    Bonus rolls on a 6, capture or home are separate.
                   </p>
                 </div>
                 <button
@@ -1689,7 +1694,7 @@ export function OnlineLudo({
               </div>
 
               <div className="grid grid-cols-6 gap-2">
-                {sharedDeck.map((val, idx) => {
+                {myDeck.map((val, idx) => {
                   const used = idx < myMovesUsed;
                   const isNext = idx === myMovesUsed;
                   return (
@@ -2000,8 +2005,8 @@ export function OnlineLudo({
               </div>
               <ul className="space-y-2 text-xs text-indigo-100 leading-relaxed">
                 <li>
-                  <strong className="text-amber-300">24 Shared Moves:</strong> Numbers 1 to 6 each
-                  appear 4 times (24 moves per player). Both sides play with the same fair sequence!
+                  <strong className="text-amber-300">24 Regular Moves:</strong> New matches give each player a different first and
+                  last roll. Everyone shares the same sequence on moves 2–23.
                 </li>
                 <li>
                   <strong className="text-amber-300">Open Pawns &amp; Free Roll on 6:</strong> All

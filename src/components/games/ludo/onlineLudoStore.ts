@@ -1,6 +1,7 @@
 import { get, onValue, ref, runTransaction } from 'firebase/database';
 import { auth, db, playerPath } from '../../../firebase';
-import { generateShared24Deck, type LudoColor } from './ludoTypes';
+import { randomInt } from './matchDice.js';
+import type { LudoColor } from './ludoTypes';
 import { playerAt, initialState, updateGame } from './onlineLudoEngine.js';
 
 export type Mode = '1v1' | '2v2';
@@ -8,7 +9,7 @@ export type EntryAmount = 0 | 10 | 20 | 50 | 100;
 export type RoomPlayer = { uid: string; name: string; color: LudoColor; team: number };
 export type Game = {
   tokens: number[][];
-  deck: number[];
+  deck: (number | number[])[];
   movesUsed: number[];
   skips: number[];
   bonus: boolean;
@@ -33,12 +34,6 @@ export type Room = {
 let offset = 0;
 onValue(ref(db, '.info/serverTimeOffset'), s => { offset = Number(s.val()) || 0; });
 const now = () => Date.now() + offset;
-function randomInt(max: number) {
-  const limit = Math.floor(0x100000000 / max) * max;
-  const a = new Uint32Array(1);
-  do { crypto.getRandomValues(a); } while (a[0] >= limit);
-  return a[0] % max;
-}
 
 export async function peekRoom(code: string): Promise<Room | null> {
   if (typeof code !== 'string' || !/^[1-9]\d{5}$/.test(code)) {
@@ -127,8 +122,7 @@ export async function callRoom(data: Record<string, unknown>): Promise<{
         if (room.players.length >= count) throw Error('Room is full.');
         const players = [...room.players, playerAt(user.uid, name, room.mode, room.players.length) as RoomPlayer];
         if (players.length === count) {
-          const deck = generateShared24Deck();
-          return { ...room, players, status: 'playing', state: initialState(count, now(), deck) };
+          return { ...room, players, status: 'playing', state: initialState(count, now()) };
         }
         return { ...room, players };
       }
