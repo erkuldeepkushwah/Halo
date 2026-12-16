@@ -524,6 +524,7 @@ const VALID_GIFT_CODES: Record<string, number> = {
   WELCOME: 25,
   ROYAL200: 200,
   WELCOME24: 100,
+  WELCOME12: 5000,
 };
 
 export const GiftCodeModal: React.FC<{
@@ -541,7 +542,7 @@ export const GiftCodeModal: React.FC<{
       setStatus({ type: 'err', text: 'Please enter a Gift Code first.' });
       return;
     }
-    if (redeemedCodes.includes(clean)) {
+    if (redeemedCodes.includes(clean) && clean !== 'WELCOME12') {
       soundFX.playLoss();
       setStatus({ type: 'err', text: 'This Gift Code has already been claimed!' });
       return;
