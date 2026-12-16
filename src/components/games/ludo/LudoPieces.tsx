@@ -425,11 +425,12 @@ export const CouplePortraitAvatar: React.FC<{ className?: string }> = ({ classNa
   </svg>
 );
 
-/** Circular Avatar with radial 30-second countdown progress ring */
+/** Circular Avatar with radial countdown progress ring */
 export const CountdownAvatar: React.FC<{
   avatarIndex: number;
   isActive: boolean;
   timeLeft: number;
+  maxSeconds?: number;
   hasLeft: boolean;
   color: LudoColor;
   size?: number;
@@ -438,6 +439,7 @@ export const CountdownAvatar: React.FC<{
   avatarIndex,
   isActive,
   timeLeft,
+  maxSeconds = TURN_SECONDS,
   hasLeft,
   color,
   size = 56,
@@ -445,7 +447,7 @@ export const CountdownAvatar: React.FC<{
 }) => {
   const radius = size / 2 - 3.5;
   const circumference = 2 * Math.PI * radius;
-  const progress = isActive ? Math.max(0, Math.min(1, timeLeft / TURN_SECONDS)) : 0;
+  const progress = isActive ? Math.max(0, Math.min(1, timeLeft / Math.max(1, maxSeconds))) : 0;
   const dashOffset = circumference * (1 - progress);
 
   const idleRing =

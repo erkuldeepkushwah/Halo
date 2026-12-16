@@ -75,12 +75,32 @@ function isCenterHome(r: number, c: number): boolean {
   return r >= 6 && r <= 8 && c >= 6 && c <= 8;
 }
 
+const YARD_CORNER_SLOTS: { left: string; top: string }[] = [
+  { left: '15%', top: '17%' },
+  { left: '85%', top: '17%' },
+  { left: '15%', top: '71%' },
+  { left: '85%', top: '71%' },
+];
+
 const CornerYard: React.FC<{
   color: LudoColor;
   seat?: LudoSeat;
+  yardTokens?: LudoToken[];
+  movableTokenKeys: Set<string>;
+  canHumanPick: boolean;
+  onSelectToken: (color: LudoColor, tokenId: number) => void;
   isActive: boolean;
   gridArea: string;
-}> = ({ color, seat, isActive, gridArea }) => {
+}> = ({
+  color,
+  seat,
+  yardTokens = [],
+  movableTokenKeys,
+  canHumanPick,
+  onSelectToken,
+  isActive,
+  gridArea,
+}) => {
   const theme = COLOR_THEME[color];
 
   return (
@@ -91,10 +111,39 @@ const CornerYard: React.FC<{
       {/* Subtle glossy top-to-bottom sheen */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/14 via-transparent to-black/16" />
 
+      {/* Yard pawns (step === -1 in classic/online Ludo) neatly positioned in the 4 inner corners */}
+      {seat &&
+        yardTokens.map((token, idx) => {
+          const slot = YARD_CORNER_SLOTS[token.id % 4] || YARD_CORNER_SLOTS[idx % 4];
+          const isClickable = canHumanPick && movableTokenKeys.has(`${color}-${token.id}`);
+          return (
+            <button
+              key={`yard-${color}-${token.id}`}
+              type="button"
+              disabled={!isClickable}
+              onClick={() => {
+                if (isClickable) onSelectToken(color, token.id);
+              }}
+              aria-label={isClickable ? `Enter ${color} pawn ${token.id + 1}` : `${color} pawn in yard`}
+              style={{ left: slot.left, top: slot.top }}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 w-[17%] h-[21%] flex items-center justify-center transition-transform duration-150 ${
+                isClickable
+                  ? 'z-20 pointer-events-auto cursor-pointer hover:scale-115 active:scale-95'
+                  : 'z-10 pointer-events-none'
+              }`}
+            >
+              {isClickable && (
+                <span className="absolute -inset-1 rounded-full bg-amber-300/40 border-2 border-white shadow-[0_0_10px_rgba(253,224,71,0.95)] animate-pulse" />
+              )}
+              <LudoPawnSvg color={color} fluid highlight={isClickable} uid={`yard-${color}-${token.id}`} />
+            </button>
+          );
+        })}
+
       {seat ? (
         <>
           {/* White Score Circle with bright glowing concentric ring when active */}
-          <div className="relative flex items-center justify-center my-auto w-[48%] aspect-square max-w-[74px] min-w-[52px]">
+          <div className="relative z-[12] flex items-center justify-center my-auto w-[46%] aspect-square max-w-[70px] min-w-[48px]">
             {isActive && !seat.hasLeft && (
               <>
                 <span className="pointer-events-none absolute -inset-[8px] rounded-full bg-white/30 blur-[8px]" />
@@ -119,7 +168,7 @@ const CornerYard: React.FC<{
           </div>
 
           {/* Mover Label Pill */}
-          <div className="relative z-10 px-3.5 py-[3px] rounded-full bg-black/28 max-w-[94%] truncate shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+          <div className="relative z-[12] px-3.5 py-[3px] rounded-full bg-black/28 max-w-[94%] truncate shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
             <span className="text-[10.5px] sm:text-[11px] font-semibold text-white/95 tracking-wide whitespace-nowrap">
               {seat.hasLeft ? 'LEFT (3 Skips)' : seat.moverLabel}
             </span>
@@ -166,7 +215,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   }, []);
 
   // Group active tokens by cell so stacked tokens render crisply in 3D clusters
-  const { boardTokenGroups, homeFinishedByColor } = useMemo(() => {
+  const { boardTokenGroups, homeFinishedByColor, yardTokensByColor } = useMemo(() => {
     const groups = new Map<
       string,
       {
@@ -181,9 +230,19 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
       red: [],
       green: [],
     };
+    const yard: Record<LudoColor, LudoToken[]> = {
+      yellow: [],
+      blue: [],
+      red: [],
+      green: [],
+    };
 
     for (const seat of seats) {
       for (const token of seat.tokens) {
+        if (token.step < 0) {
+          yard[seat.color].push(token);
+          continue;
+        }
         if (token.step >= HOME_STEP) {
           finished[seat.color].push(token);
           continue;
@@ -205,6 +264,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
     return {
       boardTokenGroups: Array.from(groups.values()),
       homeFinishedByColor: finished,
+      yardTokensByColor: yard,
     };
   }, [seats]);
 
@@ -223,24 +283,40 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
           <CornerYard
             color="blue"
             seat={seatByColor.blue}
+            yardTokens={yardTokensByColor.blue}
+            movableTokenKeys={movableTokenKeys}
+            canHumanPick={canHumanPick}
+            onSelectToken={onSelectToken}
             isActive={activeColor === 'blue'}
             gridArea="1 / 1 / 7 / 7"
           />
           <CornerYard
             color="red"
             seat={seatByColor.red}
+            yardTokens={yardTokensByColor.red}
+            movableTokenKeys={movableTokenKeys}
+            canHumanPick={canHumanPick}
+            onSelectToken={onSelectToken}
             isActive={activeColor === 'red'}
             gridArea="1 / 10 / 7 / 16"
           />
           <CornerYard
             color="yellow"
             seat={seatByColor.yellow}
+            yardTokens={yardTokensByColor.yellow}
+            movableTokenKeys={movableTokenKeys}
+            canHumanPick={canHumanPick}
+            onSelectToken={onSelectToken}
             isActive={activeColor === 'yellow'}
             gridArea="10 / 1 / 16 / 7"
           />
           <CornerYard
             color="green"
             seat={seatByColor.green}
+            yardTokens={yardTokensByColor.green}
+            movableTokenKeys={movableTokenKeys}
+            canHumanPick={canHumanPick}
+            onSelectToken={onSelectToken}
             isActive={activeColor === 'green'}
             gridArea="10 / 10 / 16 / 16"
           />

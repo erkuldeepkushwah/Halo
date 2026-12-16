@@ -1082,6 +1082,15 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 mode="1v1"
                 balance={player.balance}
                 avatarUrl={player.avatarUrl}
+                soundEnabled={player.soundEnabled}
+                onToggleSound={() =>
+                  setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+                playerStats={{
+                  total: player.totalMatches || 0,
+                  win: player.totalWins || 0,
+                  lose: player.totalLosses || 0,
+                }}
                 onOpenAddCash={() => setActiveModal('add_cash')}
                 onAdjustBalance={handleAdjustBalance}
                 onClose={closeCommittedGame}
