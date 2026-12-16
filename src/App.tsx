@@ -1091,6 +1091,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                   win: player.totalWins || 0,
                   lose: player.totalLosses || 0,
                 }}
+                onRecordMatchOutcome={handleRecordMatchOutcome}
                 onOpenAddCash={() => setActiveModal('add_cash')}
                 onAdjustBalance={handleAdjustBalance}
                 onClose={closeCommittedGame}

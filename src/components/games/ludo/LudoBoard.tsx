@@ -126,14 +126,14 @@ const CornerYard: React.FC<{
               }}
               aria-label={isClickable ? `Enter ${color} pawn ${token.id + 1}` : `${color} pawn in yard`}
               style={{ left: slot.left, top: slot.top }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 w-[17%] h-[21%] flex items-center justify-center transition-transform duration-150 ${
+              className={`absolute -translate-x-1/2 -translate-y-1/2 w-[21%] h-[24%] p-[2%] flex items-center justify-center transition-transform duration-150 ${
                 isClickable
-                  ? 'z-20 pointer-events-auto cursor-pointer hover:scale-115 active:scale-95'
+                  ? 'z-20 pointer-events-auto cursor-pointer hover:scale-110 active:scale-95'
                   : 'z-10 pointer-events-none'
               }`}
             >
               {isClickable && (
-                <span className="absolute -inset-1 rounded-full bg-amber-300/40 border-2 border-white shadow-[0_0_10px_rgba(253,224,71,0.95)] animate-pulse" />
+                <span className="absolute inset-0 rounded-full bg-amber-300/35 border-2 border-white shadow-[0_0_10px_rgba(253,224,71,0.95)] animate-pulse" />
               )}
               <LudoPawnSvg color={color} fluid highlight={isClickable} uid={`yard-${color}-${token.id}`} />
             </button>
@@ -445,7 +445,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
             // Exact sub-box slots strictly inside [0..100%] x [0..100%] of the cell
             const slots: { left: number; top: number; w: number; h: number }[] =
               colorsPresent.length === 1
-                ? [{ left: 50, top: 50, w: 94, h: 94 }]
+                ? [{ left: 50, top: 50, w: 98, h: 98 }]
                 : colorsPresent.length === 2
                 ? [
                     { left: 28, top: 50, w: 54, h: 74 },

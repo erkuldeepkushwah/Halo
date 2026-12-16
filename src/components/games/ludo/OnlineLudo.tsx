@@ -71,11 +71,16 @@ function message(e: unknown) {
 function useAnimatedTokens(
   game: Game | undefined,
   room: Room | undefined,
-  onCaptureCoord?: (coord: Coord) => void
+  onCaptureCoord?: (coord: Coord) => void,
+  onHomeReached?: () => void
 ) {
   const previous = useRef<number[][] | null>(null);
+  const roomRef = useRef(room);
+  roomRef.current = room;
   const onCaptureRef = useRef(onCaptureCoord);
   onCaptureRef.current = onCaptureCoord;
+  const onHomeRef = useRef(onHomeReached);
+  onHomeRef.current = onHomeReached;
   const [visual, setVisual] = useState<number[][] | null>(null);
   const [animating, setAnimating] = useState(false);
 
@@ -86,6 +91,7 @@ function useAnimatedTokens(
       setAnimating(false);
       return;
     }
+    const curRoom = roomRef.current;
     const target = game.tokens;
     const from = previous.current;
     let frame = 0;
@@ -93,12 +99,12 @@ function useAnimatedTokens(
     const copy = (v: number[][]) => v.map((row) => [...row]);
 
     // Check if an opponent pawn was captured (dropped from >= 0 back to -1)
-    if (from && room) {
+    if (from && curRoom) {
       target.forEach((row, seatIdx) =>
         row.forEach((end, id) => {
           const start = from[seatIdx]?.[id];
           if (start !== undefined && start >= 0 && end === -1) {
-            const color = room.players[seatIdx]?.color;
+            const color = curRoom.players[seatIdx]?.color;
             if (color) {
               const coord = getTokenGridCoord(color, start);
               if (coord) onCaptureRef.current?.(coord);
@@ -146,14 +152,17 @@ function useAnimatedTokens(
       if (step < move.end) {
         frame = requestAnimationFrame(draw);
       } else {
-        if (move.end === HOME_STEP) soundFX.playLudoLanding();
+        if (move.end === HOME_STEP) {
+          soundFX.playLudoLanding();
+          onHomeRef.current?.();
+        }
         setAnimating(false);
       }
     };
 
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [game, room]);
+  }, [game]);
 
   return { visual, animating };
 }
@@ -165,6 +174,7 @@ export interface OnlineLudoProps {
   soundEnabled?: boolean;
   onToggleSound?: () => void;
   playerStats?: { total: number; win: number; lose: number };
+  onRecordMatchOutcome?: (won: boolean) => void;
   onOpenAddCash?: () => void;
   onAdjustBalance?: GameBalanceAdjuster;
   onClose: () => void;
@@ -197,6 +207,7 @@ export function OnlineLudo({
   soundEnabled,
   onToggleSound,
   playerStats,
+  onRecordMatchOutcome,
   onOpenAddCash,
   onAdjustBalance,
   onClose,
@@ -225,17 +236,23 @@ export function OnlineLudo({
     green: 1,
   });
   const [recentRolls, setRecentRolls] = useState<number[]>([]);
+  const [skipsByColor, setSkipsByColor] = useState<Partial<Record<LudoColor, number>>>({});
   const [isBonusTurn, setIsBonusTurn] = useState(false);
   const [localSound, setLocalSound] = useState(() => soundFX.enabled);
   const [now, setNow] = useState(Date.now());
 
   const offset = useRef(0);
+  const offsetReadyRef = useRef(false);
   const timeoutAttempt = useRef(0);
+  const busyRef = useRef(false);
+  const rollSpinUntilRef = useRef(0);
+  const rollSpinTimerRef = useRef<number | null>(null);
   const prevTurnRef = useRef<number | null>(null);
   const prevPhaseRef = useRef<string | null>(null);
   const prevRevisionRef = useRef<number | null>(null);
   const autoMovedRevisionRef = useRef<number | null>(null);
   const lastCountdownBeepRef = useRef<number>(-1);
+  const outcomeRecordedRef = useRef<string | null>(null);
   const stakeRef = useRef<{
     code: string;
     amount: number;
@@ -248,6 +265,26 @@ export function OnlineLudo({
   const capacity = effectiveMode === '1v1' ? 2 : 4;
   const remembered = savedCode();
   const isSoundOn = soundEnabled ?? localSound;
+
+  // Keep latest mutable props in refs so run() & act() never read stale closures
+  const latestRef = useRef({
+    uid,
+    balance,
+    entryAmount,
+    selectedMode,
+    code,
+    onAdjustBalance,
+    onRecordMatchOutcome,
+  });
+  latestRef.current = {
+    uid,
+    balance,
+    entryAmount,
+    selectedMode,
+    code,
+    onAdjustBalance,
+    onRecordMatchOutcome,
+  };
 
   const handleToggleSound = () => {
     if (onToggleSound) {
@@ -266,6 +303,10 @@ export function OnlineLudo({
     }, durationMs);
   }, []);
 
+  const handleHomeReached = useCallback(() => {
+    flashBanner('HOME +56! BONUS ROLL!', 1800);
+  }, [flashBanner]);
+
   const handleCaptureCoord = useCallback(
     (coord: Coord) => {
       soundFX.playLudo('capture');
@@ -282,11 +323,15 @@ export function OnlineLudo({
     soundFX.preloadLudoSounds();
     const stop = onValue(ref(db, '.info/serverTimeOffset'), (snap) => {
       offset.current = Number(snap.val()) || 0;
+      offsetReadyRef.current = true;
     });
     const timer = window.setInterval(() => setNow(Date.now() + offset.current), 1000);
     return () => {
       stop();
       window.clearInterval(timer);
+      if (rollSpinTimerRef.current !== null) {
+        window.clearTimeout(rollSpinTimerRef.current);
+      }
       soundFX.stopLudoTurn();
     };
   }, []);
@@ -327,48 +372,59 @@ export function OnlineLudo({
     );
   }, [code, screen, uid]);
 
-  // Settle optional entry payout when an online match finishes
+  // Settle optional entry payout and record match outcome when an online match finishes
   useEffect(() => {
     if (!room?.state || room.state.phase !== 'finished') return;
+    const me = room.players.find((p) => p.uid === uid);
+    const didWin = Boolean(me && me.team === room.state.winner);
+
+    if (outcomeRecordedRef.current !== code) {
+      outcomeRecordedRef.current = code;
+      latestRef.current.onRecordMatchOutcome?.(didWin);
+    }
+
     const stake = stakeRef.current;
     if (!stake || stake.settled || stake.code !== code) return;
-    const me = room.players.find((p) => p.uid === uid);
     stake.settled = true;
-    if (me && me.team === room.state.winner && stake.amount > 0 && onAdjustBalance) {
+    if (didWin && stake.amount > 0 && onAdjustBalance) {
       const payout = stake.amount * 2;
       soundFX.playWin();
       onAdjustBalance(payout, `Online Ludo ${room.mode} Win`, 0);
+    } else if (!didWin) {
+      soundFX.playLoss();
     }
   }, [room, code, uid, onAdjustBalance]);
 
-  async function run(data: Record<string, unknown>) {
-    if (busy) return;
-    if (!uid) {
+  const run = useCallback(async (data: Record<string, unknown>) => {
+    if (busyRef.current) return;
+    const cur = latestRef.current;
+    if (!cur.uid) {
       setError('Sign in with your Halo account to create or join online rooms.');
       return;
     }
 
-    if (data.action === 'create' && entryAmount > 0 && balance < entryAmount) {
-      setError(`Insufficient balance for ₹${entryAmount} entry. Add cash or choose Free.`);
+    if (data.action === 'create' && cur.entryAmount > 0 && cur.balance < cur.entryAmount) {
+      setError(`Insufficient balance for ₹${cur.entryAmount} entry. Add cash or choose Free.`);
       return;
     }
 
+    busyRef.current = true;
     setBusy(true);
     setError('');
     try {
       const result = await callRoom(data);
       if (data.action === 'create') {
-        if (entryAmount > 0 && onAdjustBalance) {
+        if (cur.entryAmount > 0 && cur.onAdjustBalance) {
           const entryId = `online-ludo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          onAdjustBalance(
-            -entryAmount,
-            `Online Ludo ${selectedMode} Entry`,
-            entryAmount,
+          cur.onAdjustBalance(
+            -cur.entryAmount,
+            `Online Ludo ${cur.selectedMode} Entry`,
+            cur.entryAmount,
             { entryId }
           );
           stakeRef.current = {
             code: result.data.code,
-            amount: entryAmount,
+            amount: cur.entryAmount,
             entryId,
             settled: false,
           };
@@ -380,6 +436,7 @@ export function OnlineLudo({
         setRoom(null);
         setCopied(false);
         setRecentRolls([]);
+        setSkipsByColor({});
         setScreen('room');
       } else if (data.action === 'join') {
         stakeRef.current = null;
@@ -388,6 +445,7 @@ export function OnlineLudo({
         setRoom(null);
         setCopied(false);
         setRecentRolls([]);
+        setSkipsByColor({});
         setScreen('room');
       } else if (data.action === 'leave') {
         refundPendingStake('Online Ludo Room Closed Refund');
@@ -399,25 +457,41 @@ export function OnlineLudo({
     } catch (e) {
       setError(message(e));
     } finally {
+      busyRef.current = false;
       setBusy(false);
-      setRollingDice(false);
+      const remainingSpin = Math.max(0, rollSpinUntilRef.current - Date.now());
+      if (remainingSpin > 0) {
+        if (rollSpinTimerRef.current !== null) window.clearTimeout(rollSpinTimerRef.current);
+        rollSpinTimerRef.current = window.setTimeout(() => {
+          setRollingDice(false);
+          rollSpinTimerRef.current = null;
+        }, remainingSpin);
+      } else {
+        setRollingDice(false);
+      }
     }
-  }
+  }, []);
 
   useEffect(() => {
-    if (!room?.state || room.status !== 'playing' || now < room.state.deadline || busy) return;
+    if (!room?.state || room.status !== 'playing' || !offsetReadyRef.current) return;
+    if (now < room.state.deadline + 1200 || busyRef.current) return;
     if (Date.now() - timeoutAttempt.current < 5000) return;
     timeoutAttempt.current = Date.now();
     void callRoom({ action: 'timeout', code, revision: room.state.revision }).catch(() => {
       // Another client may already have advanced the turn. The listener supplies the latest state.
     });
-  }, [room, now, busy, code]);
+  }, [room, now, code]);
 
   const game = room?.state;
-  const { visual, animating } = useAnimatedTokens(game, room ?? undefined, handleCaptureCoord);
+  const { visual, animating } = useAnimatedTokens(
+    game,
+    room ?? undefined,
+    handleCaptureCoord,
+    handleHomeReached
+  );
   const myIndex = room?.players.findIndex((p) => p.uid === uid) ?? -1;
 
-  // Track dice rolls, turn chimes, bonus spins, and countdown ticks
+  // Track dice rolls, turn chimes, bonus spins, skips, and countdown ticks
   useEffect(() => {
     if (!room || !game) {
       prevTurnRef.current = null;
@@ -430,22 +504,49 @@ export function OnlineLudo({
     const turnChanged = prevTurnRef.current !== null && prevTurnRef.current !== game.turn;
     const revChanged = prevRevisionRef.current !== null && prevRevisionRef.current !== game.revision;
 
-    if (revChanged && game.roll > 0) {
+    // Seed current turn's roll when entering/resuming an active match mid-move
+    if (prevRevisionRef.current === null && game.roll > 0 && game.phase === 'move') {
+      const c = room.players[game.turn]?.color;
+      if (c) {
+        setLastDiceByColor((prev) => ({ ...prev, [c]: game.roll }));
+        setRecentRolls([game.roll]);
+      }
+    }
+
+    if (revChanged) {
       const rollerIdx = turnChanged ? prevTurnRef.current : game.turn;
-      const rollerColor =
-        rollerIdx !== null && room.players[rollerIdx] ? room.players[rollerIdx].color : undefined;
-      if (rollerColor && (prevPhaseRef.current === 'roll' || game.phase === 'move')) {
+      const rollerPlayer = rollerIdx !== null ? room.players[rollerIdx] : undefined;
+      const rollerColor = rollerPlayer?.color;
+
+      if (rollerColor && game.roll > 0 && (prevPhaseRef.current === 'roll' || game.phase === 'move')) {
         setLastDiceByColor((prev) => ({ ...prev, [rollerColor]: game.roll }));
         setRecentRolls((prev) => [game.roll, ...prev].slice(0, 8));
         if (game.phase === 'move' && game.roll === 6) {
           flashBanner(
-            `${rollerIdx === myIndex ? 'ROLLED 6!' : `${room.players[rollerIdx!]?.name} ROLLED 6!`} BONUS ROLL!`,
+            `${rollerIdx === myIndex ? 'ROLLED 6!' : `${rollerPlayer?.name} ROLLED 6!`} BONUS ROLL!`,
             1400
           );
         } else if (turnChanged && prevPhaseRef.current === 'roll') {
-          soundFX.playLudo('skip');
-          flashBanner(`No legal move for ${game.roll}`, 1100);
+          if (game.roll === 0 || now >= (room.state?.deadline ?? Infinity)) {
+            soundFX.playLudoCountdown(0);
+            setSkipsByColor((prev) => ({
+              ...prev,
+              [rollerColor]: Math.min(3, (prev[rollerColor] || 0) + 1),
+            }));
+            flashBanner(`${rollerIdx === myIndex ? 'Your' : `${rollerPlayer?.name}'s`} Turn Skipped!`, 1300);
+          } else {
+            soundFX.playLudo('skip');
+            flashBanner(`Rolled ${game.roll} · No legal move`, 1200);
+          }
         }
+      } else if (turnChanged && rollerColor && prevPhaseRef.current === 'move') {
+        // Timeout occurred during 'move' phase
+        soundFX.playLudoCountdown(0);
+        setSkipsByColor((prev) => ({
+          ...prev,
+          [rollerColor]: Math.min(3, (prev[rollerColor] || 0) + 1),
+        }));
+        flashBanner(`${rollerIdx === myIndex ? 'Your' : `${rollerPlayer?.name}'s`} Turn Skipped!`, 1300);
       }
     }
 
@@ -468,7 +569,7 @@ export function OnlineLudo({
     prevTurnRef.current = game.turn;
     prevPhaseRef.current = game.phase;
     prevRevisionRef.current = game.revision;
-  }, [room, game, myIndex, flashBanner]);
+  }, [room, game, myIndex, flashBanner, now]);
 
   const timeLeft =
     game && game.phase !== 'finished'
@@ -535,20 +636,21 @@ export function OnlineLudo({
 
   const act = useCallback(
     (action: 'roll' | 'move', tokenId?: number) => {
-      if (!game) return;
+      if (!game || busyRef.current) return;
       if (action === 'roll') {
         soundFX.playLudo('roll');
+        rollSpinUntilRef.current = Date.now() + 340;
         setRollingDice(true);
       }
       void run({ action, code, revision: game.revision, tokenId: tokenId ?? null });
     },
-    [game, code]
+    [game, code, run]
   );
 
-  // Auto-move swiftly when all legal moves are at identical board/yard position (just like Ludo Ninja)
+  // Auto-move swiftly when all legal moves are at identical board/yard position (after dice finishes spinning)
   useEffect(() => {
     if (!game || myIndex < 0 || game.turn !== myIndex || game.phase !== 'move') return;
-    if (busy || animating || moves.length === 0) return;
+    if (busy || rollingDice || animating || moves.length === 0) return;
     if (autoMovedRevisionRef.current === game.revision) return;
 
     const distinctSteps = new Set(moves.map((id) => game.tokens[myIndex][id]));
@@ -556,10 +658,10 @@ export function OnlineLudo({
       autoMovedRevisionRef.current = game.revision;
       const timer = window.setTimeout(() => {
         act('move', moves[0]);
-      }, 280);
+      }, 420);
       return () => window.clearTimeout(timer);
     }
-  }, [game, myIndex, moves, busy, animating, act]);
+  }, [game, myIndex, moves, busy, rollingDice, animating, act]);
 
   const copy = async () => {
     try {
@@ -618,9 +720,10 @@ export function OnlineLudo({
       seat.isHuman && isTurn && game?.phase === 'roll' && !busy && !animating
     );
     const showPickPrompt = Boolean(seat.isHuman && isTurn && game?.phase === 'move');
-    const diceVal = isTurn && game?.phase === 'move'
-      ? game.roll
-      : lastDiceByColor[seat.color] || game?.roll || 1;
+    const diceVal =
+      isTurn && (game?.phase === 'move' || isBonusTurn) && game?.roll && game.roll > 0
+        ? game.roll
+        : lastDiceByColor[seat.color] || (isTurn && game?.roll ? game.roll : 1);
     const isRolling = rollingDice && isTurn && game?.phase === 'roll';
 
     const avatarEl = (
@@ -724,7 +827,7 @@ export function OnlineLudo({
               {isBonusTurn ? 'BONUS!' : 'TAP DICE'}
             </span>
           ) : (
-            <SkipDots skips={0} />
+            <SkipDots skips={skipsByColor[seat.color] || 0} />
           )}
         </div>
       </>
@@ -735,7 +838,6 @@ export function OnlineLudo({
         <button
           type="button"
           onClick={() => {
-            soundFX.playClick();
             act('roll');
           }}
           aria-label="Tap to roll dice"
@@ -1004,7 +1106,11 @@ export function OnlineLudo({
                     }`}
                   >
                     <DiceFace
-                      value={lastDiceByColor[turnColor] || game.roll || 1}
+                      value={
+                        (isBonusTurn || game.phase === 'move') && game.roll > 0
+                          ? game.roll
+                          : lastDiceByColor[turnColor] || game.roll || 1
+                      }
                       rolling={rollingDice}
                       size={22}
                     />
