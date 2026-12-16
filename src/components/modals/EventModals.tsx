@@ -523,6 +523,7 @@ const VALID_GIFT_CODES: Record<string, number> = {
   TIGER100: 100,
   WELCOME: 25,
   ROYAL200: 200,
+  WELCOME24: 100,
 };
 
 export const GiftCodeModal: React.FC<{
@@ -545,10 +546,10 @@ export const GiftCodeModal: React.FC<{
       setStatus({ type: 'err', text: 'This Gift Code has already been claimed!' });
       return;
     }
-    const reward = VALID_GIFT_CODES[clean] ?? (clean.length >= 6 ? 20 : 0);
+    const reward = VALID_GIFT_CODES[clean] ?? 0;
     if (reward <= 0) {
       soundFX.playLoss();
-      setStatus({ type: 'err', text: 'Invalid code! Try FREE50, BONUS100 or LUDO777.' });
+      setStatus({ type: 'err', text: 'Invalid code! Try WELCOME24, FREE50, BONUS100 or LUDO777.' });
       return;
     }
     soundFX.playWin();
