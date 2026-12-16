@@ -1,5 +1,4 @@
 import './LudoLobby.css';
-import { OnlineLudo } from './OnlineLudo';
 import React, { useEffect, useState } from 'react';
 import {
   ChevronDown,
@@ -71,7 +70,6 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
   onOpenRefer,
   onOpenRules,
 }) => {
-  const [onlineMode, setOnlineMode] = useState<'1v1' | '2v2' | null>(null);
   const [filter, setFilter] = useState<ContestFilter>(initialFilter);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -136,14 +134,6 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
           ))}
         </nav>
         <div className="ninja-list">
-          {gameMode === 'ludo' && <section className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-950/60 p-3">
-            <h3 className="text-sm font-black text-white">Play Online</h3>
-            <div className="mt-2 flex gap-2">
-              {(['1v1', '2v2'] as const).map(mode => <button key={mode} type="button" className="flex-1 rounded-lg bg-emerald-600 py-2 text-sm font-bold text-white" onClick={action(() => setOnlineMode(mode))}>
-                {mode === '1v1' ? '1 vs 1' : '2 vs 2'}
-              </button>)}
-            </div>
-          </section>}
           <button className="ninja-invite" aria-label="Invite friends and earn up to ₹10,000"
             onClick={action(onOpenRefer)} />
           {visibleContests.map((contest) => {
@@ -209,14 +199,6 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
           })}
         </div>
       </div>
-      {onlineMode && (
-        <OnlineLudo
-          mode={onlineMode}
-          balance={balance}
-          onOpenAddCash={onOpenAddCash}
-          onClose={() => setOnlineMode(null)}
-        />
-      )}
     </div>
   );
 };
