@@ -670,15 +670,14 @@ export interface PlayingCard {
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const SUITS: Array<'♠' | '♥' | '♦' | '♣'> = ['♠', '♥', '♦', '♣'];
 
+export const CARD_DECK: PlayingCard[] = RANKS.flatMap((label, index) =>
+  SUITS.map(suit => ({ rank: index + 1, label, suit, isRed: suit === '♥' || suit === '♦' }))
+);
+
 export function drawRandomCard(): PlayingCard {
-  const idx = Math.floor(Math.random() * 13);
-  const suit = SUITS[Math.floor(Math.random() * 4)];
-  return {
-    rank: idx + 1,
-    label: RANKS[idx],
-    suit,
-    isRed: suit === '♥' || suit === '♦',
-  };
+  const rankIndex = Math.floor(Math.random() * RANKS.length);
+  const suitIndex = Math.floor(Math.random() * SUITS.length);
+  return { ...CARD_DECK[rankIndex * SUITS.length + suitIndex] };
 }
 
 export const DVT_EMOTES = [

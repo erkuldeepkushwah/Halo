@@ -12,8 +12,9 @@ import {
   QUICK_CHAT_LINES,
   ResultOctagon,
   TOP_WINNERS,
-  drawRandomCard,
+  CARD_DECK,
 } from './dvtData';
+import { createJackpotDraw, type PattiHand } from './jackpot';
 import { soundFX } from '../../../utils/sound';
 
 /* =========================================================
@@ -423,23 +424,7 @@ export const EmoteDrawer: React.FC<{
 /* =========================================================
    4. LUCKY 3PATTI JACKPOT MODAL (Exact copy of Screenshot 21-21-39)
    ========================================================= */
-type PattiHand = 'SET' | 'PURE SEQ' | 'SEQ' | 'COLOR' | 'PAIR' | 'HIGH';
-
-function evaluate3Patti(cards: PlayingCard[]): PattiHand {
-  const ranks = cards.map((c) => c.rank).sort((a, b) => a - b);
-  const suits = new Set(cards.map((c) => c.suit));
-  const sameSuit = suits.size === 1;
-  const isSeq =
-    (ranks[1] === ranks[0] + 1 && ranks[2] === ranks[1] + 1) ||
-    (ranks[0] === 1 && ranks[1] === 12 && ranks[2] === 13);
-
-  if (ranks[0] === ranks[1] && ranks[1] === ranks[2]) return 'SET';
-  if (sameSuit && isSeq) return 'PURE SEQ';
-  if (isSeq) return 'SEQ';
-  if (sameSuit) return 'COLOR';
-  if (ranks[0] === ranks[1] || ranks[1] === ranks[2]) return 'PAIR';
-  return 'HIGH';
-}
+const drawJackpot = createJackpotDraw(CARD_DECK);
 
 const JACKPOT_BURST_PARTICLES: Array<{
   icon: string;
@@ -512,14 +497,7 @@ export const Lucky3PattiModal: React.FC<{
   const [winningHand, setWinningHand] = useState<PattiHand | null>(null);
   const [lastWinPayout, setLastWinPayout] = useState<number>(0);
   const [revealKey, setRevealKey] = useState(0);
-  const [history, setHistory] = useState<PattiHand[]>([
-    'HIGH',
-    'SEQ',
-    'HIGH',
-    'PAIR',
-    'HIGH',
-    'SET',
-  ]);
+  const [history, setHistory] = useState<PattiHand[]>([]);
 
   const betsRef = React.useRef(bets);
   betsRef.current = bets;
@@ -542,8 +520,7 @@ export const Lucky3PattiModal: React.FC<{
       }
 
       if (phaseRef.current === 'betting') {
-        const dealt = [drawRandomCard(), drawRandomCard(), drawRandomCard()];
-        const hand = evaluate3Patti(dealt);
+        const { cards: dealt, hand } = drawJackpot();
         const multMap: Record<PattiHand, number> = {
           SET: 25,
           'PURE SEQ': 10,
@@ -598,7 +575,7 @@ export const Lucky3PattiModal: React.FC<{
   };
 
   const boxes: Array<{ key: PattiHand; title: string; payout: string }> = [
-    { key: 'SET', title: 'SET', payout: 'Jackpot 20%' },
+    { key: 'SET', title: 'SET', payout: '25X' },
     { key: 'PURE SEQ', title: 'PURE SEQ', payout: '10X' },
     { key: 'SEQ', title: 'SEQ', payout: '6X' },
     { key: 'COLOR', title: 'COLOR', payout: '5X' },
@@ -813,6 +790,9 @@ export const Lucky3PattiModal: React.FC<{
           ))}
         </div>
 
+        <p className="mb-1 text-center text-[11px] text-indigo-100">
+          All six sides win once per cycle, in random order.
+        </p>
         {/* 6 Bet Boxes Grid */}
         <div className="grid grid-cols-3 gap-2 mb-3">
           {boxes.map((b) => {
