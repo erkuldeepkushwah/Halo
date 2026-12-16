@@ -238,6 +238,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
   const phaseRef = useRef<TurnPhase>(phase);
   const sharedDeckRef = useRef<number[]>(sharedDeck);
   const isBonusSpinRef = useRef<boolean>(isBonusSpin);
+  const consecutiveSixesRef = useRef<number>(0);
   const activeContestRef = useRef<LudoContest>(activeContest);
   const pendingJoinRef = useRef(pendingJoin);
   const isVisibleRef = useRef(isVisible);
@@ -376,6 +377,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
       turnIndexRef.current = nextIdx;
       setIsBonusSpin(false);
       isBonusSpinRef.current = false;
+      consecutiveSixesRef.current = 0;
       setTimeLeft(SNAKE_TURN_SECONDS);
       setPhase('waiting_roll');
       phaseRef.current = 'waiting_roll';
@@ -414,12 +416,11 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
         let finalPos = landedPos;
         let earnedBonusSpin = false;
 
-        // 1. Check Ladder Climb
+        // 1. Check Ladder Climb (no bonus move on ladders)
         if (LADDER_MAP[finalPos]) {
           const target = LADDER_MAP[finalPos];
           const gain = target - finalPos;
           finalPos = target;
-          earnedBonusSpin = true;
           if (isVisibleRef.current) soundFX.playLadderClimb();
           finalSeats = finalSeats.map((s) => {
             if (s.color !== color) return s;
@@ -434,7 +435,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
             };
           });
           triggerBoardEffect(target, 'ladder', `LADDER +${gain}!`);
-          flashBanner(`LADDER CLIMB! +${gain} PTS · BONUS ROLL!`, 1900);
+          flashBanner(`LADDER CLIMB! +${gain} PTS!`, 1700);
         }
         // 2. Check Snake Bite
         else if (SNAKE_MAP[finalPos]) {
@@ -460,9 +461,8 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
 
         const mover = finalSeats.find((s) => s.color === color);
 
-        // 3. Check Reaching 100 (+100 Bonus + Bonus Roll)
+        // 3. Check Reaching 100 (+100 Bonus)
         if (finalPos === SNAKE_HOME_POS) {
-          earnedBonusSpin = true;
           if (isVisibleRef.current) soundFX.playLudoLanding();
           finalSeats = finalSeats.map((s) =>
             s.color === color ? { ...s, homesReached: s.homesReached + 1 } : s
@@ -515,21 +515,23 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
         setSeats(finalSeats);
 
         const updatedMover = finalSeats.find((s) => s.color === color);
+        if (diceVal === 6) {
+          consecutiveSixesRef.current += 1;
+        } else {
+          consecutiveSixesRef.current = 0;
+        }
+        const earnedSixBonus = diceVal === 6 && consecutiveSixesRef.current <= 2;
+
         setTimeout(() => {
           if (matchGenRef.current !== gen) return;
           if (earnedBonusSpin) {
             advanceToNextTurn(finalSeats, true, true);
-          } else if (
-            diceVal === 6 &&
-            !wasBonusSpin &&
-            updatedMover &&
-            updatedMover.movesUsed < SNAKE_TOTAL_MOVES
-          ) {
+          } else if (earnedSixBonus && updatedMover) {
             flashBanner(
-              `${updatedMover.isHuman ? 'ROLLED 6!' : `${updatedMover.name} ROLLED 6!`} EXTRA TURN!`,
-              1200
+              `${updatedMover.isHuman ? 'ROLLED 6!' : `${updatedMover.name} ROLLED 6!`} BONUS MOVE!`,
+              1400
             );
-            advanceToNextTurn(finalSeats, true, false);
+            advanceToNextTurn(finalSeats, true, true);
           } else {
             advanceToNextTurn(finalSeats, false, false);
           }
@@ -753,6 +755,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
       });
       setIsBonusSpin(false);
       isBonusSpinRef.current = false;
+      consecutiveSixesRef.current = 0;
       setTimeLeft(SNAKE_TURN_SECONDS);
       setMatchResult(null);
       setBoardEffect(null);
@@ -1353,16 +1356,17 @@ const SnakesRulesModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
         <li>
           <strong className="text-amber-300">3 Pawns &amp; 18 Moves:</strong> Each player commands
           3 pawns. Every square climbed gives <strong>+1 pt</strong>. Reaching square{' '}
-          <strong>100</strong> awards a <strong>+100 Home Bonus</strong> + Bonus Roll!
+          <strong>100</strong> awards a <strong>+100 Home Bonus</strong>!
         </li>
         <li>
           <strong className="text-amber-300">Ladders &amp; Snakes:</strong> Land on a ladder base
-          (3, 7, 15, 21, 54) to skyrocket up and earn a free <strong>Bonus Roll</strong>! Watch out
-          for snakes at 30, 52, 70, 94, and the giant snake at 99!
+          (3, 7, 15, 21, 54) to climb up fast for big points! Watch out for snakes at 30, 52, 70, 94,
+          and the giant snake at 99!
         </li>
         <li>
-          <strong className="text-amber-300">Cut Opponents:</strong> Landing on an opponent pawn
-          (squares 2–99) sends it back to start and awards you a <strong>Bonus Roll</strong>!
+          <strong className="text-amber-300">Bonus Moves:</strong> Earn a free{' '}
+          <strong>Bonus Move</strong> only when you roll a <strong>6</strong> or{' '}
+          <strong>cut an opponent pawn</strong> (squares 2–99)!
         </li>
         <li>
           <strong className="text-amber-300">Highest Score Wins:</strong> Highest total score after

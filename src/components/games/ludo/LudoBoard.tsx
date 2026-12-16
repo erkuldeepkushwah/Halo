@@ -360,105 +360,114 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
           );
         })}
 
-        {/* Active Board Tokens Layer */}
-        {boardTokenGroups.map((group) => {
-          const colorsPresent = Object.keys(group.byColor) as LudoColor[];
-          const multiColor = colorsPresent.length > 1;
-          const leftPct = ((group.c + 0.5) / 15) * 100;
-          const topPct = ((group.r + 0.5) / 15) * 100;
+        {/* Active Board Tokens Layer (exact inset-[1.5px] match to 15x15 grid) */}
+        <div className="pointer-events-none absolute inset-[1.5px] z-20">
+          {boardTokenGroups.map((group) => {
+            const colorsPresent = Object.keys(group.byColor) as LudoColor[];
+            const multiColor = colorsPresent.length > 1;
 
-          const subOffsets: [number, number][] =
-            colorsPresent.length === 2
-              ? [
-                  [-28, -10],
-                  [28, 10],
-                ]
-              : colorsPresent.length === 3
-              ? [
-                  [-28, -20],
-                  [28, -20],
-                  [0, 22],
-                ]
-              : [
-                  [-26, -22],
-                  [26, -22],
-                  [-26, 20],
-                  [26, 20],
-                ];
+            // Exact sub-box slots strictly inside [0..100%] x [0..100%] of the cell
+            const slots: { left: number; top: number; w: number; h: number }[] =
+              colorsPresent.length === 1
+                ? [{ left: 50, top: 50, w: 94, h: 94 }]
+                : colorsPresent.length === 2
+                ? [
+                    { left: 28, top: 50, w: 54, h: 74 },
+                    { left: 72, top: 50, w: 54, h: 74 },
+                  ]
+                : colorsPresent.length === 3
+                ? [
+                    { left: 50, top: 28, w: 48, h: 56 },
+                    { left: 27, top: 70, w: 48, h: 56 },
+                    { left: 73, top: 70, w: 48, h: 56 },
+                  ]
+                : [
+                    { left: 27, top: 28, w: 46, h: 52 },
+                    { left: 73, top: 28, w: 46, h: 52 },
+                    { left: 27, top: 72, w: 46, h: 52 },
+                    { left: 73, top: 72, w: 46, h: 52 },
+                  ];
 
-          return (
-            <div
-              key={`cell-${group.r}-${group.c}`}
-              style={{
-                left: `${leftPct}%`,
-                top: `${topPct}%`,
-              }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex items-center justify-center"
-            >
-              {colorsPresent.map((color, idx) => {
-                const tokensOfColor = group.byColor[color] || [];
-                const movableToken = tokensOfColor.find((t) =>
-                  movableTokenKeys.has(`${t.color}-${t.id}`)
-                );
-                const isClickable = canHumanPick && Boolean(movableToken);
-                const [ox, oy] = multiColor ? subOffsets[idx % subOffsets.length] : [0, 0];
+            return (
+              <div
+                key={`cell-${group.r}-${group.c}`}
+                style={{
+                  left: `${(group.c / 15) * 100}%`,
+                  top: `${(group.r / 15) * 100}%`,
+                  width: `${100 / 15}%`,
+                  height: `${100 / 15}%`,
+                }}
+                className="absolute"
+              >
+                {colorsPresent.map((color, idx) => {
+                  const tokensOfColor = group.byColor[color] || [];
+                  const movableToken = tokensOfColor.find((t) =>
+                    movableTokenKeys.has(`${t.color}-${t.id}`)
+                  );
+                  const isClickable = canHumanPick && Boolean(movableToken);
+                  const slot = slots[idx % slots.length];
 
-                return (
-                  <button
-                    key={`${color}-${group.r}-${group.c}`}
-                    type="button"
-                    disabled={!isClickable}
-                    onClick={() => {
-                      if (isClickable && movableToken) {
-                        onSelectToken(movableToken.color, movableToken.id);
+                  return (
+                    <button
+                      key={`${color}-${group.r}-${group.c}`}
+                      type="button"
+                      disabled={!isClickable}
+                      onClick={() => {
+                        if (isClickable && movableToken) {
+                          onSelectToken(movableToken.color, movableToken.id);
+                        }
+                      }}
+                      aria-label={
+                        isClickable
+                          ? `Move ${color} token`
+                          : `${color} token group (${tokensOfColor.length})`
                       }
-                    }}
-                    aria-label={
-                      isClickable
-                        ? `Move ${color} token`
-                        : `${color} token group (${tokensOfColor.length})`
-                    }
-                    style={{
-                      transform: `translate(${ox}%, ${oy}%)`,
-                    }}
-                    className={`relative flex items-center justify-center transition-transform duration-150 ${
-                      isClickable
-                        ? 'cursor-pointer z-40 hover:scale-115 active:scale-95'
-                        : 'pointer-events-none z-20'
-                    }`}
-                  >
-                    {isClickable && (
-                      <span className="absolute -inset-2.5 rounded-full bg-amber-300/25 border-2 border-white shadow-[0_0_12px_rgba(253,224,71,0.95)] animate-pulse" />
-                    )}
-                    <LudoPawnCluster
-                      color={color}
-                      count={tokensOfColor.length}
-                      size={multiColor ? 20 : 25}
-                      highlight={isClickable}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          );
-        })}
+                      style={{
+                        left: `${slot.left}%`,
+                        top: `${slot.top}%`,
+                        width: `${slot.w}%`,
+                        height: `${slot.h}%`,
+                      }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center transition-transform duration-150 ${
+                        isClickable
+                          ? 'pointer-events-auto cursor-pointer z-40 hover:scale-110 active:scale-95'
+                          : 'pointer-events-none z-20'
+                      }`}
+                    >
+                      {isClickable && (
+                        <span className="absolute -inset-1.5 rounded-full bg-amber-300/30 border-2 border-white shadow-[0_0_10px_rgba(253,224,71,0.95)] animate-pulse" />
+                      )}
+                      <LudoPawnCluster
+                        color={color}
+                        count={tokensOfColor.length}
+                        fluid
+                        compactBadge={multiColor}
+                        highlight={isClickable}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
 
-        {/* Capture Starburst Effect */}
-        {captureFlash && (
-          <div
-            key={captureFlash.id}
-            style={{
-              left: `${((captureFlash.coord.c + 0.5) / 15) * 100}%`,
-              top: `${((captureFlash.coord.r + 0.5) / 15) * 100}%`,
-            }}
-            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-50 flex flex-col items-center"
-          >
-            <span className="w-12 h-12 rounded-full bg-amber-400/70 border-2 border-white animate-ping" />
-            <span className="absolute -top-6 px-2 py-0.5 rounded-full bg-red-600 border border-amber-200 text-[9px] font-black text-white whitespace-nowrap shadow-lg">
-              CUT! +BONUS SPIN
-            </span>
-          </div>
-        )}
+          {/* Capture Starburst Effect */}
+          {captureFlash && (
+            <div
+              key={captureFlash.id}
+              style={{
+                left: `${((captureFlash.coord.c + 0.5) / 15) * 100}%`,
+                top: `${((captureFlash.coord.r + 0.5) / 15) * 100}%`,
+              }}
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-50 flex flex-col items-center"
+            >
+              <span className="w-12 h-12 rounded-full bg-amber-400/70 border-2 border-white animate-ping" />
+              <span className="absolute -top-6 px-2 py-0.5 rounded-full bg-red-600 border border-amber-200 text-[9px] font-black text-white whitespace-nowrap shadow-lg">
+                CUT! +BONUS SPIN
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Hidden accessibility hint verifying start offsets remain referenced */}

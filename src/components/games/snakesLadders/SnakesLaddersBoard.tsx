@@ -29,19 +29,20 @@ interface SnakesLaddersBoardProps {
 export const SnakePawnSvg: React.FC<{
   color: SnakeColor;
   size?: number;
+  fluid?: boolean;
   highlight?: boolean;
   countBadge?: number;
   uid?: string;
-}> = ({ color, size = 23, highlight = false, countBadge, uid = '0' }) => {
+}> = ({ color, size = 23, fluid = false, highlight = false, countBadge, uid = '0' }) => {
   const p = SNAKE_COLOR_THEME[color];
   const gradId = `spawn-${color}-${uid}`;
 
   return (
     <div
       className={`relative inline-flex items-center justify-center transition-transform duration-150 ${
-        highlight ? 'scale-115' : ''
-      }`}
-      style={{ width: size, height: size * 1.24 }}
+        fluid ? 'w-full h-full' : ''
+      } ${highlight ? 'scale-110' : ''}`}
+      style={fluid ? undefined : { width: size, height: size * 1.24 }}
     >
       {highlight && (
         <span className="absolute -bottom-0.5 w-[94%] h-[38%] rounded-full border-2 border-white bg-amber-300/65 animate-ping pointer-events-none" />
@@ -801,82 +802,102 @@ export const SnakesLaddersBoard: React.FC<SnakesLaddersBoardProps> = ({
           </g>
         </svg>
 
-        {/* Active Board Pawns Layer (squares 1..100) */}
-        {boardGroups.map((group) => {
-          const center = getSquareCenterPct(group.sq);
+        {/* Active Board Pawns Layer (squares 1..100, aligned to inset-[2px] board image) */}
+        <div className="pointer-events-none absolute inset-[2px] z-20">
+          {boardGroups.map((group) => {
+            const center = getSquareCenterPct(group.sq);
 
-          // Group same-color tokens on the same cell so stacks look neat & crisp (matching square 100 yellow+purple stack)
-          const byColor = new Map<SnakeColor, SnakeToken[]>();
-          for (const token of group.tokens) {
-            const arr = byColor.get(token.color) || [];
-            arr.push(token);
-            byColor.set(token.color, arr);
-          }
-          const colorsPresent = Array.from(byColor.keys());
-          // Positions are percentages of the square, not of the pawn itself.
-          const offsets: [number, number][] =
-            colorsPresent.length === 1 ? [[50, 50]] :
-            colorsPresent.length === 2 ? [[28, 50], [72, 50]] :
-            colorsPresent.length === 3 ? [[25, 65], [50, 30], [75, 65]] :
-            [[25, 25], [75, 25], [25, 75], [75, 75]];
+            const byColor = new Map<SnakeColor, SnakeToken[]>();
+            for (const token of group.tokens) {
+              const arr = byColor.get(token.color) || [];
+              arr.push(token);
+              byColor.set(token.color, arr);
+            }
+            const colorsPresent = Array.from(byColor.keys());
+            const slots: { left: number; top: number; w: number; h: number }[] =
+              colorsPresent.length === 1
+                ? [{ left: 50, top: 52, w: 62, h: 78 }]
+                : colorsPresent.length === 2
+                ? [
+                    { left: 28, top: 52, w: 46, h: 60 },
+                    { left: 72, top: 52, w: 46, h: 60 },
+                  ]
+                : colorsPresent.length === 3
+                ? [
+                    { left: 50, top: 30, w: 42, h: 52 },
+                    { left: 28, top: 70, w: 42, h: 52 },
+                    { left: 72, top: 70, w: 42, h: 52 },
+                  ]
+                : [
+                    { left: 28, top: 30, w: 40, h: 50 },
+                    { left: 72, top: 30, w: 40, h: 50 },
+                    { left: 28, top: 70, w: 40, h: 50 },
+                    { left: 72, top: 70, w: 40, h: 50 },
+                  ];
 
-          return (
-            <div
-              key={`sq-${group.sq}`}
-              style={{
-                left: `${center.x}%`,
-                top: `${center.y}%`,
-              }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 z-20 w-[10%] h-[10%] transition-[left,top] duration-150"
-            >
-              {colorsPresent.map((color, idx) => {
-                const tokensOfColor = byColor.get(color) || [];
-                const movableToken = tokensOfColor.find((t) =>
-                  movableTokenKeys.has(`${t.color}-${t.id}`)
-                );
-                const isClickable = canHumanPick && Boolean(movableToken);
-                const [ox, oy] = offsets[idx % offsets.length];
-                const pawnSize =
-                  colorsPresent.length === 1 ? 24 : colorsPresent.length === 2 ? 16 : 13;
+            return (
+              <div
+                key={`sq-${group.sq}`}
+                style={{
+                  left: `${center.x - 5}%`,
+                  top: `${center.y - 5}%`,
+                  width: '10%',
+                  height: '10%',
+                }}
+                className="absolute transition-[left,top] duration-150"
+              >
+                {colorsPresent.map((color, idx) => {
+                  const tokensOfColor = byColor.get(color) || [];
+                  const movableToken = tokensOfColor.find((t) =>
+                    movableTokenKeys.has(`${t.color}-${t.id}`)
+                  );
+                  const isClickable = canHumanPick && Boolean(movableToken);
+                  const slot = slots[idx % slots.length];
 
-                return (
-                  <button
-                    key={`${color}-${group.sq}`}
-                    type="button"
-                    disabled={!isClickable}
-                    onClick={() => {
-                      if (isClickable && movableToken) {
-                        onSelectToken(movableToken.color, movableToken.id);
+                  return (
+                    <button
+                      key={`${color}-${group.sq}`}
+                      type="button"
+                      disabled={!isClickable}
+                      onClick={() => {
+                        if (isClickable && movableToken) {
+                          onSelectToken(movableToken.color, movableToken.id);
+                        }
+                      }}
+                      aria-label={
+                        isClickable
+                          ? `Move ${color} pawn from square ${group.sq}`
+                          : `${color} pawn at square ${group.sq}`
                       }
-                    }}
-                    aria-label={
-                      isClickable
-                        ? `Move ${color} pawn from square ${group.sq}`
-                        : `${color} pawn at square ${group.sq}`
-                    }
-                    style={{ left: `${ox}%`, top: `${oy}%` }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center transition-transform duration-150 ${
-                      isClickable
-                        ? 'cursor-pointer z-40 hover:scale-115 active:scale-95'
-                        : 'pointer-events-none z-20'
-                    }`}
-                  >
-                    {isClickable && (
-                      <span className="absolute -inset-2 rounded-full bg-amber-300/30 border-2 border-white shadow-[0_0_12px_rgba(253,224,71,0.95)] animate-pulse" />
-                    )}
-                    <SnakePawnSvg
-                      color={color}
-                      size={pawnSize}
-                      highlight={isClickable}
-                      countBadge={tokensOfColor.length > 1 ? tokensOfColor.length : undefined}
-                      uid={`${group.sq}-${color}`}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          );
-        })}
+                      style={{
+                        left: `${slot.left}%`,
+                        top: `${slot.top}%`,
+                        width: `${slot.w}%`,
+                        height: `${slot.h}%`,
+                      }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center transition-transform duration-150 ${
+                        isClickable
+                          ? 'pointer-events-auto cursor-pointer z-40 hover:scale-110 active:scale-95'
+                          : 'pointer-events-none z-20'
+                      }`}
+                    >
+                      {isClickable && (
+                        <span className="absolute -inset-1.5 rounded-full bg-amber-300/30 border-2 border-white shadow-[0_0_12px_rgba(253,224,71,0.95)] animate-pulse" />
+                      )}
+                      <SnakePawnSvg
+                        color={color}
+                        fluid
+                        highlight={isClickable}
+                        countBadge={tokensOfColor.length > 1 ? tokensOfColor.length : undefined}
+                        uid={`${group.sq}-${color}`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
 
         {/* Floating Board Effect Popups (LADDER!, SNAKE!, CUT!, HOME +100!) */}
         {boardEffect && (() => {

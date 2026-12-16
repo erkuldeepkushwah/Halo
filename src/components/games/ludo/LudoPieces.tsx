@@ -28,10 +28,11 @@ export const LudoGoldLogo: React.FC = () => (
 export const LudoPawnSvg: React.FC<{
   color: LudoColor;
   size?: number;
+  fluid?: boolean;
   highlight?: boolean;
   countBadge?: number;
   uid?: string;
-}> = ({ color, size = 24, highlight = false, countBadge, uid = '0' }) => {
+}> = ({ color, size = 24, fluid = false, highlight = false, countBadge, uid = '0' }) => {
   const palette: Record<
     LudoColor,
     { light: string; mid: string; dark: string; rim: string }
@@ -47,16 +48,16 @@ export const LudoPawnSvg: React.FC<{
   return (
     <div
       className={`relative inline-flex items-center justify-center transition-transform duration-150 ${
-        highlight ? 'scale-115' : ''
-      }`}
-      style={{ width: size, height: size * 1.24 }}
+        fluid ? 'w-full h-full' : ''
+      } ${highlight ? 'scale-110' : ''}`}
+      style={fluid ? undefined : { width: size, height: size * 1.24 }}
     >
       {highlight && (
-        <span className="absolute -bottom-0.5 w-[90%] h-[36%] rounded-full border-2 border-white bg-amber-300/60 animate-ping pointer-events-none" />
+        <span className="absolute -bottom-0.5 w-[88%] h-[34%] rounded-full border-2 border-white bg-amber-300/60 animate-ping pointer-events-none" />
       )}
       <svg
         viewBox="0 0 36 45"
-        className="w-full h-full drop-shadow-[0_2.5px_2px_rgba(0,0,0,0.48)]"
+        className="w-full h-full drop-shadow-[0_1.5px_1.5px_rgba(0,0,0,0.48)]"
         aria-hidden="true"
       >
         <defs>
@@ -96,7 +97,7 @@ export const LudoPawnSvg: React.FC<{
         />
       </svg>
       {countBadge && countBadge > 1 && (
-        <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-slate-950/90 border border-white text-[9px] font-black text-amber-300 flex items-center justify-center leading-none shadow">
+        <span className="absolute -top-1 -right-1 min-w-[12px] h-[12px] px-0.5 rounded-full bg-slate-950/95 border border-white text-[8px] font-black text-amber-300 flex items-center justify-center leading-none shadow">
           {countBadge}
         </span>
       )}
@@ -104,13 +105,79 @@ export const LudoPawnSvg: React.FC<{
   );
 };
 
-/** Renders 1..4 overlapping 3D pawns in a tight cluster like the reference photo */
+/** Renders 1..4 overlapping 3D pawns strictly fitted inside their cell box */
 export const LudoPawnCluster: React.FC<{
   color: LudoColor;
   count: number;
   size?: number;
+  fluid?: boolean;
+  compactBadge?: boolean;
   highlight?: boolean;
-}> = ({ color, count, size = 22, highlight = false }) => {
+}> = ({ color, count, size = 22, fluid = false, compactBadge = false, highlight = false }) => {
+  if (fluid) {
+    if (count <= 1 || compactBadge) {
+      return (
+        <div className="relative w-full h-full flex items-center justify-center">
+          <div className="w-[74%] h-[92%]">
+            <LudoPawnSvg
+              color={color}
+              fluid
+              highlight={highlight}
+              countBadge={compactBadge && count > 1 ? count : undefined}
+              uid={compactBadge ? 'badge' : 'single'}
+            />
+          </div>
+        </div>
+      );
+    }
+
+    if (count === 2) {
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute left-[4%] top-[12%] w-[56%] h-[72%] z-10">
+            <LudoPawnSvg color={color} fluid highlight={highlight} uid="2a" />
+          </div>
+          <div className="absolute right-[4%] bottom-[8%] w-[56%] h-[72%] z-20">
+            <LudoPawnSvg color={color} fluid highlight={highlight} uid="2b" />
+          </div>
+        </div>
+      );
+    }
+
+    if (count === 3) {
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute left-1/2 -translate-x-1/2 top-[3%] w-[48%] h-[60%] z-10">
+            <LudoPawnSvg color={color} fluid highlight={highlight} uid="3a" />
+          </div>
+          <div className="absolute left-[4%] bottom-[4%] w-[48%] h-[60%] z-20">
+            <LudoPawnSvg color={color} fluid highlight={highlight} uid="3b" />
+          </div>
+          <div className="absolute right-[4%] bottom-[4%] w-[48%] h-[60%] z-20">
+            <LudoPawnSvg color={color} fluid highlight={highlight} uid="3c" />
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="relative w-full h-full">
+        <div className="absolute left-[5%] top-[4%] w-[45%] h-[56%] z-10">
+          <LudoPawnSvg color={color} fluid highlight={highlight} uid="4a" />
+        </div>
+        <div className="absolute right-[5%] top-[4%] w-[45%] h-[56%] z-10">
+          <LudoPawnSvg color={color} fluid highlight={highlight} uid="4b" />
+        </div>
+        <div className="absolute left-[5%] bottom-[4%] w-[45%] h-[56%] z-20">
+          <LudoPawnSvg color={color} fluid highlight={highlight} uid="4c" />
+        </div>
+        <div className="absolute right-[5%] bottom-[4%] w-[45%] h-[56%] z-20">
+          <LudoPawnSvg color={color} fluid highlight={highlight} uid="4d" />
+        </div>
+      </div>
+    );
+  }
+
   if (count <= 1) {
     return <LudoPawnSvg color={color} size={size} highlight={highlight} uid="single" />;
   }
