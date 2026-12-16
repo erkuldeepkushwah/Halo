@@ -85,6 +85,7 @@
 .lobby-ludo-card { --caption-color: #087e30; }
 .lobby-ludo-card[data-mode="ludo-4p"] { --caption-color: #7441c6; }
 .lobby-ludo-card[data-mode="ludo-2v2"] { --caption-color: #0789cd; }
+.lobby-ludo-card[data-mode="snakes-ladders"] { --caption-color: #6d28d9; }
 .lobby-ludo-card[data-mode="ludo-stay"] { --caption-color: #866d16; }
 
 .lobby-mode-caption {
@@ -100,6 +101,10 @@
 .lobby-ludo-card[data-mode="ludo-2v2"] .lobby-mode-caption {
   bottom: 2.5%;
   height: 23%;
+}
+.lobby-ludo-card[data-mode="snakes-ladders"] .lobby-mode-caption {
+  inset: auto 5% 4.5% 5%;
+  height: 22.5%;
 }
 .lobby-ludo-card[data-mode="ludo-stay"] .lobby-mode-caption { bottom: 34%; }
 .lobby-mode-caption .lobby-game-name {

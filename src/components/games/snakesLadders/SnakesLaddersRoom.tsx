@@ -3,7 +3,6 @@ import {
   Check,
   ChevronLeft,
   Clock,
-  RotateCcw,
   Search,
   Settings,
   Sparkles,
@@ -18,6 +17,7 @@ import { soundFX } from '../../../utils/sound';
 import '../ludo/LudoStart.css';
 import { LudoLobbyView } from '../ludo/LudoLobbyView';
 import { CountdownAvatar, DiceFace } from '../ludo/LudoPieces';
+import { MatchResultScreen } from '../ludo/MatchResultScreen';
 import { BOT_PLAYERS, LUDO_CONTESTS, LudoColor, LudoContest } from '../ludo/ludoTypes';
 import { SnakesLaddersBoard } from './SnakesLaddersBoard';
 import {
@@ -1299,96 +1299,30 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
           </div>
         )}
 
-        {/* MATCH RESULT / VICTORY MODAL */}
+        {/* MATCH RESULT / VICTORY SCREEN */}
         {matchResult && (
-          <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-[3px] flex items-center justify-center p-4">
-            <div className="w-full max-w-[348px] rounded-2xl bg-gradient-to-b from-[#1e2d8f] via-[#15206b] to-[#0b1240] border-2 border-amber-300 p-4 text-center shadow-[0_20px_60px_rgba(0,0,0,0.9)]">
-              <div className="w-14 h-14 mx-auto rounded-full bg-gradient-to-b from-amber-300 to-amber-600 border-2 border-white flex items-center justify-center shadow-lg">
-                <Trophy className="w-7 h-7 text-[#451a03]" />
-              </div>
-              <h3 className="mt-2 font-arcade text-2xl text-amber-300">
-                {matchResult.prizeWon > 0
-                  ? `You Won ₹${matchResult.prizeWon}!`
-                  : matchResult.humanRank === 1
-                  ? 'Victory!'
-                  : `Finished #${matchResult.humanRank}`}
-              </h3>
-              <p className="text-[11px] font-semibold text-sky-200 mt-0.5">{matchResult.reason}</p>
-
-              <div className="mt-3 space-y-1.5 text-left">
-                {matchResult.rankings.map((s, idx) => {
-                  const payout =
-                    !s.hasLeft && idx < activeContest.payouts.length
-                      ? activeContest.payouts[idx].amount
-                      : 0;
-                  return (
-                    <div
-                      key={s.color}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl border ${
-                        s.isHuman
-                          ? 'bg-amber-400/20 border-amber-300/70'
-                          : 'bg-black/30 border-indigo-400/25'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-full bg-indigo-950 border border-indigo-300/50 text-[10px] font-black text-amber-300 flex items-center justify-center shrink-0">
-                          #{idx + 1}
-                        </span>
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0"
-                          style={{ backgroundColor: SNAKE_COLOR_THEME[s.color].mid }}
-                        />
-                        <div className="min-w-0">
-                          <div className="text-xs font-extrabold text-white truncate">
-                            {s.isHuman ? `${s.name} (You)` : s.name}
-                          </div>
-                          <div className="text-[10px] text-indigo-200/80">
-                            {s.hasLeft
-                              ? 'Left (3 Skips)'
-                              : `Ladders: ${s.laddersClimbed} · Cuts: ${s.cutsMade} · 100s: ${s.homesReached}`}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-black text-amber-300 tabular-nums">
-                          {s.score} pts
-                        </div>
-                        {payout > 0 && (
-                          <div className="text-[10px] font-black text-emerald-300 tabular-nums">
-                            +₹{payout}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFX.playClick();
-                    setView('lobby');
-                  }}
-                  className="py-2.5 rounded-xl bg-white/15 border border-white/30 text-xs font-extrabold text-white cursor-pointer"
-                >
-                  Contests
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFX.playClick();
-                    startContestMatch(activeContest, 5);
-                  }}
-                  className="btn-gold-pill-3d py-2.5 rounded-xl text-xs font-black text-[#451a03] flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Play Again</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          <MatchResultScreen
+            didWin={matchResult.humanRank === 1 || matchResult.prizeWon > 0}
+            prizeWon={matchResult.prizeWon}
+            rankings={matchResult.rankings.map((s, idx) => ({
+              id: s.color,
+              name: s.name,
+              isHuman: s.isHuman,
+              score: s.score,
+              avatarIndex: s.avatarIndex,
+              avatarUrl: s.isHuman ? player.avatarUrl : undefined,
+              payout:
+                !s.hasLeft && idx < activeContest.payouts.length
+                  ? activeContest.payouts[idx].amount
+                  : 0,
+              hasLeft: s.hasLeft,
+            }))}
+            onGoToLobby={() => {
+              soundFX.playClick();
+              setMatchResult(null);
+              setView('lobby');
+            }}
+          />
         )}
       </div>
     </div>

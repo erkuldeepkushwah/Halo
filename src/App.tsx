@@ -1081,6 +1081,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
               <OnlineLudo
                 mode="1v1"
                 balance={player.balance}
+                avatarUrl={player.avatarUrl}
                 onOpenAddCash={() => setActiveModal('add_cash')}
                 onAdjustBalance={handleAdjustBalance}
                 onClose={closeCommittedGame}

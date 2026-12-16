@@ -17,6 +17,7 @@ import { auth, db } from '../../../firebase';
 import type { GameBalanceAdjuster } from '../../../wallet';
 import { soundFX } from '../../../utils/sound';
 import { LudoBoard } from './LudoBoard';
+import { MatchResultScreen } from './MatchResultScreen';
 import { COLOR_THEME, calculateSeatScore, LudoSeat } from './ludoTypes';
 import { callRoom } from './onlineLudoStore';
 import type { Game, Mode, Room } from './onlineLudoStore';
@@ -107,6 +108,7 @@ function useAnimatedTokens(game: Game | undefined) {
 export interface OnlineLudoProps {
   mode?: Mode;
   balance?: number;
+  avatarUrl?: string;
   onOpenAddCash?: () => void;
   onAdjustBalance?: GameBalanceAdjuster;
   onClose: () => void;
@@ -135,6 +137,7 @@ const RadioIndicator: React.FC<{ selected: boolean; compact?: boolean }> = ({
 export function OnlineLudo({
   mode = '1v1',
   balance = 0,
+  avatarUrl,
   onOpenAddCash,
   onAdjustBalance,
   onClose,
@@ -900,6 +903,46 @@ export function OnlineLudo({
             </div>
           )}
         </div>
+
+        {/* Photo-Matched Match Result Overlay when Online Match Finishes */}
+        {screen === 'room' && room && game && game.phase === 'finished' && (() => {
+          const myTeam = myIndex >= 0 ? room.players[myIndex]?.team : -1;
+          const didWin = myTeam === game.winner;
+          const stakeAmt = stakeRef.current?.code === code ? stakeRef.current.amount : 0;
+          const prizeWon = didWin && stakeAmt > 0 ? stakeAmt * 2 : 0;
+          const sortedRankings = room.players
+            .map((p, idx) => ({
+              p,
+              seat: seats[idx],
+              won: p.team === game.winner,
+            }))
+            .sort((a, b) => {
+              if (a.won !== b.won) return a.won ? -1 : 1;
+              return (b.seat?.score ?? 0) - (a.seat?.score ?? 0);
+            })
+            .map(({ p, seat, won }) => ({
+              id: p.uid,
+              name: p.name,
+              isHuman: p.uid === uid,
+              score: seat?.score ?? 0,
+              avatarIndex: seat?.avatarIndex ?? 0,
+              avatarUrl: p.uid === uid ? avatarUrl : undefined,
+              payout: won && stakeAmt > 0 ? stakeAmt * 2 : 0,
+            }));
+
+          return (
+            <MatchResultScreen
+              didWin={didWin}
+              prizeWon={prizeWon}
+              rankings={sortedRankings}
+              onGoToLobby={() => {
+                soundFX.playClick();
+                saveCode(null);
+                onClose();
+              }}
+            />
+          );
+        })()}
 
         {/* Online Ludo Rules Modal */}
         {showRules && (
