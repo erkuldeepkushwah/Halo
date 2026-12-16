@@ -4,7 +4,6 @@ import { onValue, ref } from 'firebase/database';
 import {
   Check,
   ChevronLeft,
-  Clock,
   Copy,
   HelpCircle,
   LogIn,
@@ -30,17 +29,27 @@ import {
   HOME_STEP,
   LudoColor,
   LudoSeat,
+  MAX_SKIPS,
+  TOTAL_MOVES,
   calculateSeatScore,
   getTokenGridCoord,
 } from './ludoTypes';
 import { callRoom } from './onlineLudoStore';
-import type { Game, Mode, Room } from './onlineLudoStore';
+import type { EntryAmount, Game, Mode, Room } from './onlineLudoStore';
 
-const ENTRY_AMOUNTS = [0, 10, 20, 50, 100] as const;
-type EntryAmount = (typeof ENTRY_AMOUNTS)[number];
+const ENTRY_AMOUNTS: readonly EntryAmount[] = [0, 10, 20, 50, 100];
 const ONLINE_TURN_SECONDS = 60;
 
+interface StakeLedgerEntry {
+  entryAmount: number;
+  entryId: string;
+  paid: boolean;
+  settled: boolean;
+}
+
 const storageKey = () => 'halo-online-ludo:' + (auth.currentUser?.uid || 'guest');
+const stakesKey = () => 'halo-online-ludo-stakes:' + (auth.currentUser?.uid || 'guest');
+
 function savedCode() {
   try {
     return localStorage.getItem(storageKey());
@@ -55,6 +64,28 @@ function saveCode(code: string | null) {
   } catch {
     /* storage unavailable */
   }
+}
+
+function readStakeLedger(): Record<string, StakeLedgerEntry> {
+  try {
+    const raw = localStorage.getItem(stakesKey());
+    return raw ? (JSON.parse(raw) as Record<string, StakeLedgerEntry>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStakeLedger(ledger: Record<string, StakeLedgerEntry>) {
+  try {
+    const entries = Object.entries(ledger).slice(-24);
+    localStorage.setItem(stakesKey(), JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function stakeRoomKey(code: string, createdAt: number) {
+  return `${code}:${createdAt}`;
 }
 
 function message(e: unknown) {
@@ -98,12 +129,12 @@ function useAnimatedTokens(
     let lastSoundStep = -1;
     const copy = (v: number[][]) => v.map((row) => [...row]);
 
-    // Check if an opponent pawn was captured (dropped from >= 0 back to -1)
+    // Check if an opponent pawn was captured (dropped from > 0 back to start 0)
     if (from && curRoom) {
       target.forEach((row, seatIdx) =>
         row.forEach((end, id) => {
           const start = from[seatIdx]?.[id];
-          if (start !== undefined && start >= 0 && end === -1) {
+          if (start !== undefined && start > 0 && end === 0) {
             const color = curRoom.players[seatIdx]?.color;
             if (color) {
               const coord = getTokenGridCoord(color, start);
@@ -121,8 +152,6 @@ function useAnimatedTokens(
           const start = from[seat]?.[id];
           if (start !== undefined && start >= 0 && end > start && end - start <= 6) {
             moving = { seat, id, start, end };
-          } else if (start === -1 && end === 0) {
-            soundFX.playLudoLanding();
           }
         })
       );
@@ -222,9 +251,11 @@ export function OnlineLudo({
   const [busy, setBusy] = useState(false);
   const [rollingDice, setRollingDice] = useState(false);
   const [error, setError] = useState('');
+  const [needCashError, setNeedCashError] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showTopRank, setShowTopRank] = useState(false);
+  const [showViewAll, setShowViewAll] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [inspectedSeatColor, setInspectedSeatColor] = useState<LudoColor | null>(null);
   const [bannerText, setBannerText] = useState<string | null>(null);
@@ -235,9 +266,6 @@ export function OnlineLudo({
     red: 1,
     green: 1,
   });
-  const [recentRolls, setRecentRolls] = useState<number[]>([]);
-  const [skipsByColor, setSkipsByColor] = useState<Partial<Record<LudoColor, number>>>({});
-  const [isBonusTurn, setIsBonusTurn] = useState(false);
   const [localSound, setLocalSound] = useState(() => soundFX.enabled);
   const [now, setNow] = useState(Date.now());
 
@@ -250,11 +278,13 @@ export function OnlineLudo({
   const prevTurnRef = useRef<number | null>(null);
   const prevPhaseRef = useRef<string | null>(null);
   const prevRevisionRef = useRef<number | null>(null);
+  const prevSkipsRef = useRef<number[] | null>(null);
   const autoMovedRevisionRef = useRef<number | null>(null);
   const lastCountdownBeepRef = useRef<number>(-1);
   const outcomeRecordedRef = useRef<string | null>(null);
   const stakeRef = useRef<{
     code: string;
+    createdAt: number;
     amount: number;
     entryId: string;
     settled: boolean;
@@ -266,7 +296,6 @@ export function OnlineLudo({
   const remembered = savedCode();
   const isSoundOn = soundEnabled ?? localSound;
 
-  // Keep latest mutable props in refs so run() & act() never read stale closures
   const latestRef = useRef({
     uid,
     balance,
@@ -304,14 +333,14 @@ export function OnlineLudo({
   }, []);
 
   const handleHomeReached = useCallback(() => {
-    flashBanner('HOME +56! BONUS ROLL!', 1800);
+    flashBanner('HOME +56! FREE DICE ROLL!', 1800);
   }, [flashBanner]);
 
   const handleCaptureCoord = useCallback(
     (coord: Coord) => {
       soundFX.playLudo('capture');
       setCaptureFlash({ coord, id: Date.now() });
-      flashBanner('PAWN CUT! BONUS ROLL!', 1800);
+      flashBanner('PAWN CUT! FREE DICE ROLL!', 1800);
       window.setTimeout(() => {
         setCaptureFlash(null);
       }, 950);
@@ -336,17 +365,33 @@ export function OnlineLudo({
     };
   }, []);
 
-  const refundPendingStake = (reason = 'Online Ludo Room Refund') => {
-    const stake = stakeRef.current;
-    if (stake && !stake.settled && stake.amount > 0 && onAdjustBalance) {
-      stake.settled = true;
-      onAdjustBalance(stake.amount, reason, 0, {
+  const refundStakeForRoom = useCallback((roomCode: string, createdAt: number, reason: string) => {
+    const curAdjust = latestRef.current.onAdjustBalance;
+    if (!curAdjust) return;
+    const key = stakeRoomKey(roomCode, createdAt);
+    const ledger = readStakeLedger();
+    const entry = ledger[key];
+    if (entry && entry.paid && !entry.settled && entry.entryAmount > 0) {
+      ledger[key] = { ...entry, settled: true };
+      writeStakeLedger(ledger);
+      if (stakeRef.current?.code === roomCode) {
+        stakeRef.current = { ...stakeRef.current, settled: true };
+      }
+      curAdjust(entry.entryAmount, reason, 0, {
         kind: 'refund',
-        entryId: stake.entryId,
+        entryId: entry.entryId,
+      });
+      return;
+    }
+    const localStake = stakeRef.current;
+    if (localStake && localStake.code === roomCode && !localStake.settled && localStake.amount > 0) {
+      localStake.settled = true;
+      curAdjust(localStake.amount, reason, 0, {
+        kind: 'refund',
+        entryId: localStake.entryId,
       });
     }
-    stakeRef.current = null;
-  };
+  }, []);
 
   useEffect(() => {
     if (!code || screen !== 'room') return;
@@ -355,11 +400,14 @@ export function OnlineLudo({
       (snap) => {
         const next = snap.val() as Room | null;
         if (!next || !next.players?.some((p) => p.uid === uid) || next.status === 'closed') {
-          if (stakeRef.current && !stakeRef.current.settled) {
-            refundPendingStake('Online Ludo Room Closed Refund');
+          if (next?.createdAt) {
+            refundStakeForRoom(code, next.createdAt, 'Online Ludo Room Closed Refund');
+          } else if (stakeRef.current?.code === code) {
+            refundStakeForRoom(code, stakeRef.current.createdAt, 'Online Ludo Room Closed Refund');
           }
           setRoom(null);
           setError('Room is no longer available.');
+          setNeedCashError(false);
           saveCode(null);
           setScreen('setup');
           return;
@@ -370,92 +418,173 @@ export function OnlineLudo({
         setError('Room sync unavailable: ' + message(e));
       }
     );
-  }, [code, screen, uid]);
+  }, [code, screen, uid, refundStakeForRoom]);
 
-  // Settle optional entry payout and record match outcome when an online match finishes
+  // Settle entry payout to winner's main wallet and record match outcome when match finishes
   useEffect(() => {
     if (!room?.state || room.state.phase !== 'finished') return;
     const me = room.players.find((p) => p.uid === uid);
     const didWin = Boolean(me && me.team === room.state.winner);
+    const key = stakeRoomKey(code, room.createdAt);
 
-    if (outcomeRecordedRef.current !== code) {
-      outcomeRecordedRef.current = code;
+    if (outcomeRecordedRef.current !== key) {
+      outcomeRecordedRef.current = key;
       latestRef.current.onRecordMatchOutcome?.(didWin);
     }
 
-    const stake = stakeRef.current;
-    if (!stake || stake.settled || stake.code !== code) return;
-    stake.settled = true;
-    if (didWin && stake.amount > 0 && onAdjustBalance) {
-      const payout = stake.amount * 2;
+    const roomEntry = Number(room.entryAmount) || 0;
+    const ledger = readStakeLedger();
+    const record = ledger[key];
+
+    // Guard against double settlement across refreshes/renders
+    if (record?.settled) return;
+    if (!record && stakeRef.current?.code === code && stakeRef.current.settled) return;
+
+    ledger[key] = {
+      entryAmount: roomEntry,
+      entryId: record?.entryId || stakeRef.current?.entryId || `settled-${key}`,
+      paid: record?.paid ?? roomEntry > 0,
+      settled: true,
+    };
+    writeStakeLedger(ledger);
+    if (stakeRef.current?.code === code) {
+      stakeRef.current.settled = true;
+    }
+
+    const adjust = latestRef.current.onAdjustBalance;
+    if (didWin && roomEntry > 0 && adjust) {
+      const payout = roomEntry * 2;
       soundFX.playWin();
-      onAdjustBalance(payout, `Online Ludo ${room.mode} Win`, 0);
+      adjust(payout, `Online Ludo ${room.mode} Win`, 0);
     } else if (!didWin) {
       soundFX.playLoss();
     }
-  }, [room, code, uid, onAdjustBalance]);
+  }, [room, code, uid]);
 
   const run = useCallback(async (data: Record<string, unknown>) => {
     if (busyRef.current) return;
     const cur = latestRef.current;
     if (!cur.uid) {
       setError('Sign in with your Halo account to create or join online rooms.');
+      setNeedCashError(false);
       return;
     }
 
     if (data.action === 'create' && cur.entryAmount > 0 && cur.balance < cur.entryAmount) {
       setError(`Insufficient balance for ₹${cur.entryAmount} entry. Add cash or choose Free.`);
+      setNeedCashError(true);
       return;
     }
 
     busyRef.current = true;
     setBusy(true);
     setError('');
+    setNeedCashError(false);
     try {
-      const result = await callRoom(data);
+      const payload =
+        data.action === 'create'
+          ? { ...data, entryAmount: cur.entryAmount }
+          : data.action === 'join'
+          ? { ...data, balance: cur.balance }
+          : data;
+
+      const result = await callRoom(payload);
       if (data.action === 'create') {
-        if (cur.entryAmount > 0 && cur.onAdjustBalance) {
-          const entryId = `online-ludo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          cur.onAdjustBalance(
-            -cur.entryAmount,
-            `Online Ludo ${cur.selectedMode} Entry`,
-            cur.entryAmount,
-            { entryId }
-          );
-          stakeRef.current = {
-            code: result.data.code,
-            amount: cur.entryAmount,
+        const { code: roomCode, entryAmount: amt, createdAt, mode: roomMode } = result.data;
+        if (amt > 0 && cur.onAdjustBalance) {
+          const entryId = `online-ludo-${roomCode}-${createdAt}`;
+          cur.onAdjustBalance(-amt, `Online Ludo ${roomMode} Entry`, amt, { entryId });
+          const ledger = readStakeLedger();
+          ledger[stakeRoomKey(roomCode, createdAt)] = {
+            entryAmount: amt,
             entryId,
+            paid: true,
+            settled: false,
+          };
+          writeStakeLedger(ledger);
+          stakeRef.current = { code: roomCode, createdAt, amount: amt, entryId, settled: false };
+        } else {
+          stakeRef.current = null;
+        }
+        saveCode(roomCode);
+        setCode(roomCode);
+        setRoom(null);
+        setCopied(false);
+        setShowViewAll(false);
+        setScreen('room');
+      } else if (data.action === 'join') {
+        const {
+          code: roomCode,
+          entryAmount: roomEntry,
+          createdAt,
+          mode: roomMode,
+          alreadyMember,
+        } = result.data;
+        const key = stakeRoomKey(roomCode, createdAt);
+        const ledger = readStakeLedger();
+        const existingRecord = ledger[key];
+
+        if (!alreadyMember && !existingRecord?.paid && roomEntry > 0 && cur.onAdjustBalance) {
+          const entryId = `online-ludo-${roomCode}-${createdAt}`;
+          cur.onAdjustBalance(-roomEntry, `Online Ludo ${roomMode} Entry`, roomEntry, { entryId });
+          ledger[key] = {
+            entryAmount: roomEntry,
+            entryId,
+            paid: true,
+            settled: false,
+          };
+          writeStakeLedger(ledger);
+          stakeRef.current = {
+            code: roomCode,
+            createdAt,
+            amount: roomEntry,
+            entryId,
+            settled: false,
+          };
+        } else if (existingRecord) {
+          stakeRef.current = {
+            code: roomCode,
+            createdAt,
+            amount: existingRecord.entryAmount,
+            entryId: existingRecord.entryId,
+            settled: existingRecord.settled,
+          };
+        } else if (roomEntry > 0) {
+          stakeRef.current = {
+            code: roomCode,
+            createdAt,
+            amount: roomEntry,
+            entryId: `online-ludo-${roomCode}-${createdAt}`,
             settled: false,
           };
         } else {
           stakeRef.current = null;
         }
-        saveCode(result.data.code);
-        setCode(result.data.code);
+
+        saveCode(roomCode);
+        setCode(roomCode);
         setRoom(null);
         setCopied(false);
-        setRecentRolls([]);
-        setSkipsByColor({});
-        setScreen('room');
-      } else if (data.action === 'join') {
-        stakeRef.current = null;
-        saveCode(result.data.code);
-        setCode(result.data.code);
-        setRoom(null);
-        setCopied(false);
-        setRecentRolls([]);
-        setSkipsByColor({});
+        setShowViewAll(false);
         setScreen('room');
       } else if (data.action === 'leave') {
-        refundPendingStake('Online Ludo Room Closed Refund');
+        if (stakeRef.current?.code === String(data.code || cur.code)) {
+          refundStakeForRoom(
+            stakeRef.current.code,
+            stakeRef.current.createdAt,
+            'Online Ludo Room Closed Refund'
+          );
+        }
+        stakeRef.current = null;
         saveCode(null);
         setRoom(null);
         setCode('');
         setScreen('setup');
       }
     } catch (e) {
-      setError(message(e));
+      const msg = message(e);
+      setError(msg);
+      setNeedCashError(msg.toLowerCase().includes('insufficient balance'));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -470,7 +599,7 @@ export function OnlineLudo({
         setRollingDice(false);
       }
     }
-  }, []);
+  }, [refundStakeForRoom]);
 
   useEffect(() => {
     if (!room?.state || room.status !== 'playing' || !offsetReadyRef.current) return;
@@ -491,25 +620,23 @@ export function OnlineLudo({
   );
   const myIndex = room?.players.findIndex((p) => p.uid === uid) ?? -1;
 
-  // Track dice rolls, turn chimes, bonus spins, skips, and countdown ticks
+  // Track dice rolls, turn chimes, skips, and countdown ticks
   useEffect(() => {
     if (!room || !game) {
       prevTurnRef.current = null;
       prevPhaseRef.current = null;
       prevRevisionRef.current = null;
-      setIsBonusTurn(false);
+      prevSkipsRef.current = null;
       return;
     }
 
     const turnChanged = prevTurnRef.current !== null && prevTurnRef.current !== game.turn;
     const revChanged = prevRevisionRef.current !== null && prevRevisionRef.current !== game.revision;
 
-    // Seed current turn's roll when entering/resuming an active match mid-move
     if (prevRevisionRef.current === null && game.roll > 0 && game.phase === 'move') {
       const c = room.players[game.turn]?.color;
       if (c) {
         setLastDiceByColor((prev) => ({ ...prev, [c]: game.roll }));
-        setRecentRolls([game.roll]);
       }
     }
 
@@ -518,46 +645,38 @@ export function OnlineLudo({
       const rollerPlayer = rollerIdx !== null ? room.players[rollerIdx] : undefined;
       const rollerColor = rollerPlayer?.color;
 
-      if (rollerColor && game.roll > 0 && (prevPhaseRef.current === 'roll' || game.phase === 'move')) {
-        setLastDiceByColor((prev) => ({ ...prev, [rollerColor]: game.roll }));
-        setRecentRolls((prev) => [game.roll, ...prev].slice(0, 8));
-        if (game.phase === 'move' && game.roll === 6) {
+      // Detect skip increments
+      const skips = game.skips || [];
+      const prevSkips = prevSkipsRef.current || [];
+      const skippedSeatIdx = skips.findIndex((val, i) => val > (prevSkips[i] ?? 0));
+      if (skippedSeatIdx >= 0) {
+        const skippedPlayer = room.players[skippedSeatIdx];
+        soundFX.playLudoCountdown(0);
+        if (skips[skippedSeatIdx] >= MAX_SKIPS) {
           flashBanner(
-            `${rollerIdx === myIndex ? 'ROLLED 6!' : `${rollerPlayer?.name} ROLLED 6!`} BONUS ROLL!`,
+            `${skippedSeatIdx === myIndex ? 'YOU' : skippedPlayer?.name} LEFT (3/3 Skips)!`,
+            2200
+          );
+        } else {
+          flashBanner(
+            `${skippedSeatIdx === myIndex ? 'Turn Skipped!' : `${skippedPlayer?.name} Skipped!`} (${skips[skippedSeatIdx]}/${MAX_SKIPS})`,
+            1500
+          );
+        }
+      } else if (rollerColor && game.roll > 0 && (prevPhaseRef.current === 'roll' || game.phase === 'move')) {
+        setLastDiceByColor((prev) => ({ ...prev, [rollerColor]: game.roll }));
+        if (game.phase === 'move' && game.roll === 6 && (game.streak || 0) < 2) {
+          flashBanner(
+            `${rollerIdx === myIndex ? 'ROLLED 6!' : `${rollerPlayer?.name} ROLLED 6!`} FREE DICE ROLL!`,
             1400
           );
         } else if (turnChanged && prevPhaseRef.current === 'roll') {
-          if (game.roll === 0 || now >= (room.state?.deadline ?? Infinity)) {
-            soundFX.playLudoCountdown(0);
-            setSkipsByColor((prev) => ({
-              ...prev,
-              [rollerColor]: Math.min(3, (prev[rollerColor] || 0) + 1),
-            }));
-            flashBanner(`${rollerIdx === myIndex ? 'Your' : `${rollerPlayer?.name}'s`} Turn Skipped!`, 1300);
-          } else {
-            soundFX.playLudo('skip');
-            flashBanner(`Rolled ${game.roll} · No legal move`, 1200);
-          }
+          soundFX.playLudo('skip');
+          flashBanner(`No legal move for ${game.roll}`, 1100);
         }
-      } else if (turnChanged && rollerColor && prevPhaseRef.current === 'move') {
-        // Timeout occurred during 'move' phase
-        soundFX.playLudoCountdown(0);
-        setSkipsByColor((prev) => ({
-          ...prev,
-          [rollerColor]: Math.min(3, (prev[rollerColor] || 0) + 1),
-        }));
-        flashBanner(`${rollerIdx === myIndex ? 'Your' : `${rollerPlayer?.name}'s`} Turn Skipped!`, 1300);
       }
     }
 
-    // Bonus roll detection: player stayed on same turn transitioning move -> roll
-    if (revChanged && !turnChanged && prevPhaseRef.current === 'move' && game.phase === 'roll') {
-      setIsBonusTurn(true);
-    } else if (turnChanged || game.phase === 'move' || game.phase === 'finished') {
-      setIsBonusTurn(false);
-    }
-
-    // Play turn chime when it becomes my turn to roll
     if (
       game.phase === 'roll' &&
       game.turn === myIndex &&
@@ -569,14 +688,14 @@ export function OnlineLudo({
     prevTurnRef.current = game.turn;
     prevPhaseRef.current = game.phase;
     prevRevisionRef.current = game.revision;
-  }, [room, game, myIndex, flashBanner, now]);
+    prevSkipsRef.current = game.skips ? [...game.skips] : null;
+  }, [room, game, myIndex, flashBanner]);
 
   const timeLeft =
     game && game.phase !== 'finished'
       ? Math.max(0, Math.min(ONLINE_TURN_SECONDS, Math.ceil((game.deadline - now) / 1000)))
       : 0;
 
-  // Countdown tick sound during last 4 seconds of my turn
   useEffect(() => {
     if (!game || game.phase === 'finished' || game.turn !== myIndex) {
       lastCountdownBeepRef.current = -1;
@@ -598,6 +717,7 @@ export function OnlineLudo({
               color: p.color,
               step,
             }));
+            const skips = game.skips?.[i] ?? 0;
             return {
               color: p.color,
               name: p.name,
@@ -608,11 +728,11 @@ export function OnlineLudo({
               score: calculateSeatScore(
                 tokens.map((t) => ({ ...t, step: Math.max(0, t.step) }))
               ),
-              movesUsed: 0,
-              skips: 0,
-              hasLeft: false,
+              movesUsed: game.movesUsed?.[i] ?? 0,
+              skips,
+              hasLeft: skips >= MAX_SKIPS,
               cutsMade: 0,
-              homesReached: tokens.filter((t) => t.step === HOME_STEP).length,
+              homesReached: tokens.filter((t) => t.step >= HOME_STEP).length,
             };
           }),
     [room, game, uid, visual]
@@ -623,7 +743,7 @@ export function OnlineLudo({
       !game || myIndex < 0 || game.turn !== myIndex || game.phase !== 'move'
         ? []
         : game.tokens[myIndex].flatMap((step, i) =>
-            (step === -1 ? game.roll === 6 : step < 56 && step + game.roll <= 56) ? [i] : []
+            step >= 0 && step < HOME_STEP && step + game.roll <= HOME_STEP ? [i] : []
           ),
     [game, myIndex]
   );
@@ -647,7 +767,7 @@ export function OnlineLudo({
     [game, code, run]
   );
 
-  // Auto-move swiftly when all legal moves are at identical board/yard position (after dice finishes spinning)
+  // Auto-move swiftly when all legal moves sit at the exact same board position (after dice spin)
   useEffect(() => {
     if (!game || myIndex < 0 || game.turn !== myIndex || game.phase !== 'move') return;
     if (busy || rollingDice || animating || moves.length === 0) return;
@@ -658,7 +778,7 @@ export function OnlineLudo({
       autoMovedRevisionRef.current = game.revision;
       const timer = window.setTimeout(() => {
         act('move', moves[0]);
-      }, 420);
+      }, 360);
       return () => window.clearTimeout(timer);
     }
   }, [game, myIndex, moves, busy, rollingDice, animating, act]);
@@ -685,7 +805,6 @@ export function OnlineLudo({
 
   const isActiveMatch = screen === 'room' && Boolean(room) && Boolean(game);
 
-  // Corner-matched seats matching LudoBoard corners
   const topLeftSeat = seats.find((s) => s.color === 'blue');
   const topRightSeat = seats.find((s) => s.color === 'red');
   const bottomLeftSeat = seats.find((s) => s.color === 'yellow');
@@ -693,14 +812,19 @@ export function OnlineLudo({
 
   const rankedSeats = useMemo(() => {
     return [...seats].sort((a, b) => {
+      if (a.hasLeft !== b.hasLeft) return a.hasLeft ? 1 : -1;
       if (b.score !== a.score) return b.score - a.score;
       return b.homesReached - a.homesReached;
     });
   }, [seats]);
 
   const myLiveRank = Math.max(1, rankedSeats.findIndex((s) => s.isHuman) + 1);
-  const stakeAmount = stakeRef.current?.code === code ? stakeRef.current.amount : 0;
+  const roomEntryAmount = Number(room?.entryAmount) || (stakeRef.current?.code === code ? stakeRef.current.amount : 0);
+  const prizeAmount = roomEntryAmount > 0 ? roomEntryAmount * 2 : 0;
+
   const activeSeat = seats[game?.turn ?? 0] || seats[0];
+  const isBonusTurn = Boolean(game?.bonus);
+  const isMyBonus = Boolean(game && game.bonus && game.turn === myIndex);
   const isMyTurnRoll = Boolean(
     game && game.phase === 'roll' && game.turn === myIndex && !busy && !animating
   );
@@ -708,14 +832,32 @@ export function OnlineLudo({
     game && game.phase === 'move' && game.turn === myIndex && moves.length > 0
   );
 
-  /** Renders a corner dock (avatar + name badge + speech-bubble Dice Callout) identical to LudoNinjaRoom */
+  // Only show the logged-in player's OWN 24 moves left & upcoming deck (never show opponent's moves)
+  const myMovesUsed = myIndex >= 0 ? (game?.movesUsed?.[myIndex] ?? 0) : 0;
+  const myMovesLeft = Math.max(0, TOTAL_MOVES - myMovesUsed);
+  const sharedDeck = game?.deck ?? [];
+  const myUpcomingMoves = useMemo(
+    () => sharedDeck.slice(myMovesUsed, myMovesUsed + 9),
+    [sharedDeck, myMovesUsed]
+  );
+  const myRemainingByFace = useMemo(() => {
+    const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+    for (let i = myMovesUsed; i < sharedDeck.length; i++) {
+      counts[sharedDeck[i]] = (counts[sharedDeck[i]] || 0) + 1;
+    }
+    return counts;
+  }, [sharedDeck, myMovesUsed]);
+
+  /** Renders a corner dock (avatar + name badge + speech-bubble Dice Callout) matching LudoNinjaRoom */
   const renderCornerDock = (
     seat: LudoSeat | undefined,
     side: 'left' | 'right',
     row: 'top' | 'bottom'
   ) => {
     if (!seat) return <div />;
-    const isTurn = Boolean(activeSeat && activeSeat.color === seat.color && game?.phase !== 'finished');
+    const isTurn = Boolean(
+      activeSeat && activeSeat.color === seat.color && !seat.hasLeft && game?.phase !== 'finished'
+    );
     const canTapBubbleRoll = Boolean(
       seat.isHuman && isTurn && game?.phase === 'roll' && !busy && !animating
     );
@@ -784,11 +926,12 @@ export function OnlineLudo({
       ? 'bg-[#0e1c6b] border-lime-400 shadow-[0_0_14px_rgba(163,230,53,0.65)]'
       : 'bg-[#091454] border-[#4282ff] shadow-[0_0_18px_rgba(66,130,255,0.65)]';
 
-    const bubbleArrowBorder = canTapBubbleRoll && isBonusTurn
-      ? '#fcd34d'
-      : showPickPrompt
-      ? '#a3e635'
-      : '#4282ff';
+    const bubbleArrowBorder =
+      canTapBubbleRoll && isBonusTurn
+        ? '#fcd34d'
+        : showPickPrompt
+        ? '#a3e635'
+        : '#4282ff';
 
     const bubbleInner = (
       <>
@@ -824,10 +967,10 @@ export function OnlineLudo({
             </span>
           ) : canTapBubbleRoll ? (
             <span className="px-2 py-[1.5px] rounded-full bg-sky-400/25 text-[9.5px] font-black leading-none tracking-wider text-sky-200 uppercase whitespace-nowrap">
-              {isBonusTurn ? 'BONUS!' : 'TAP DICE'}
+              {isBonusTurn ? 'FREE ROLL!' : 'TAP DICE'}
             </span>
           ) : (
-            <SkipDots skips={skipsByColor[seat.color] || 0} />
+            <SkipDots skips={seat.skips} />
           )}
         </div>
       </>
@@ -878,7 +1021,6 @@ export function OnlineLudo({
       );
     }
 
-    // Bottom dock: avatar + bubble on top row, name pill below (aligned cleanly)
     return (
       <div className={`flex flex-col ${side === 'right' ? 'items-end' : 'items-start'} shrink-0`}>
         <div className="h-[58px] flex items-center gap-2.5">
@@ -916,7 +1058,7 @@ export function OnlineLudo({
         {/* ---------- ACTIVE MATCH ARENA (100% matching LudoNinjaRoom) ---------- */}
         {isActiveMatch && room && game ? (
           <>
-            {/* Top Row: Back Button (left), Centered Room + Rank Badge, Rules & Sound (right) */}
+            {/* Top Row: Back Button (left), Centered MOVES LEFT + Rank Badge, Rules & Sound (right) */}
             <div className="relative h-[72px] shrink-0 flex items-start justify-between px-3.5 pt-2">
               <button
                 type="button"
@@ -935,26 +1077,33 @@ export function OnlineLudo({
                 <ChevronLeft className="w-5 h-5" />
               </button>
 
-              {/* Center Room / Turn Timer / Rank Pill (matching movesLeftBadge) */}
+              {/* Center MOVES LEFT / BONUS! + Rank Badge (shows only YOUR own 24 moves left) */}
               <div className="flex flex-col items-center shrink-0">
                 <div
                   className={`relative z-10 -mb-2.5 px-4 py-0.5 rounded-full text-[15px] font-extrabold tabular-nums leading-tight shadow ${
-                    isBonusTurn
+                    isMyBonus
                       ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-[#451a03] animate-pulse'
-                      : timeLeft <= 7 && game.phase !== 'finished'
-                      ? 'bg-red-600 text-white'
                       : 'bg-[#070c3d] text-white'
                   }`}
                 >
-                  {isBonusTurn
+                  {isMyBonus
                     ? 'BONUS!'
                     : game.phase === 'finished'
                     ? 'DONE'
-                    : `${timeLeft}s`}
+                    : myMovesLeft}
                 </div>
                 <div className="px-6 pt-3 pb-1 rounded-full bg-[#322d87]/75 text-[9.5px] font-semibold tracking-wider text-white/95 uppercase leading-[1.08] text-center shadow">
-                  <div>{room.mode === '2v2' ? '2V2 ONLINE' : '1V1 ONLINE'}</div>
-                  <div className="tabular-nums">ROOM {code}</div>
+                  {isMyBonus ? (
+                    <>
+                      <div>FREE</div>
+                      <div>ROLL</div>
+                    </>
+                  ) : (
+                    <>
+                      <div>MOVES</div>
+                      <div>LEFT</div>
+                    </>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -972,8 +1121,8 @@ export function OnlineLudo({
                   <span className="uppercase tracking-wide tabular-nums">
                     Rank #{myLiveRank}
                   </span>
-                  {stakeAmount > 0 && (
-                    <span className="text-[#34f5a8] tabular-nums">₹{stakeAmount * 2}</span>
+                  {prizeAmount > 0 && (
+                    <span className="text-[#34f5a8] tabular-nums">₹{prizeAmount}</span>
                   )}
                 </button>
               </div>
@@ -1005,7 +1154,7 @@ export function OnlineLudo({
               </div>
             </div>
 
-            {/* Upper HUD Row: Blue (top-left in 2v2) & Red (top-right in 1v1 & 2v2) */}
+            {/* Upper HUD Row */}
             <div className="h-[86px] shrink-0 px-3.5 flex items-center justify-between gap-2">
               {renderCornerDock(topLeftSeat, 'left', 'top')}
               {renderCornerDock(topRightSeat, 'right', 'top')}
@@ -1044,93 +1193,47 @@ export function OnlineLudo({
               />
             </div>
 
-            {/* Lower HUD Row: Yellow (bottom-left) & Green (bottom-right in 2v2) */}
+            {/* Lower HUD Row */}
             <div className="h-[90px] shrink-0 px-3.5 pt-1 pb-0.5 flex items-center justify-between gap-2">
               {renderCornerDock(bottomLeftSeat, 'left', 'bottom')}
               {renderCornerDock(bottomRightSeat, 'right', 'bottom')}
             </div>
 
-            {/* Bottom Capsule Bar matching LudoNinjaRoom's 24-moves strip + circular action button */}
+            {/* Bottom 24-Step Shared Sequence Strip (YOUR moves only) + VIEW ALL Button — 100% matching LudoNinjaRoom */}
             <div className="shrink-0 px-3 pb-3 pt-1">
               <div className="h-[52px] w-full relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#09154a] rounded-full pl-2.5 pr-2 py-1.5 shadow-[0_6px_22px_rgba(12,35,120,0.65)]">
-                <div className="flex items-center justify-between gap-2 overflow-hidden rounded-full bg-[#050b33]/95 px-3 py-1.5 flex-1 mr-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: COLOR_THEME[turnColor].cellBg }}
-                    />
-                    <span className="text-[11.5px] font-extrabold text-white truncate">
-                      {game.phase === 'finished'
-                        ? `Team ${game.winner + 1} Wins!`
-                        : isMyTurnRoll
-                        ? isBonusTurn
-                          ? 'Bonus Roll · Tap Dice!'
-                          : 'Your Turn · Tap Dice'
-                        : isMyTurnMove
-                        ? `Rolled ${game.roll} · Tap Goti`
-                        : `${activeSeat?.name || 'Player'}'s Turn`}
-                    </span>
-                  </div>
-
-                  {/* Recent Rolls Strip (mirrors Ludo Ninja number bubbles) */}
-                  <div className="flex items-center gap-1 shrink-0">
-                    {recentRolls.slice(0, 5).map((val, idx) => (
+                <div className="flex items-center justify-between gap-1 overflow-hidden rounded-full bg-[#050b33]/95 px-2 py-1.5 flex-1 mr-2">
+                  {myUpcomingMoves.length > 0 ? (
+                    myUpcomingMoves.map((num, idx) => (
                       <span
-                        key={`${idx}-${val}`}
-                        className={`w-[23px] h-[23px] rounded-full flex items-center justify-center text-[11.5px] font-extrabold tabular-nums shrink-0 ${
+                        key={`${myMovesUsed + idx}-${num}`}
+                        className={`w-[25px] h-[25px] min-[390px]:w-[27px] min-[390px]:h-[27px] rounded-full flex items-center justify-center text-[13px] font-extrabold tabular-nums shrink-0 transition-transform ${
                           idx === 0
-                            ? 'bg-[#ffd426] text-[#141740] shadow-[0_0_8px_rgba(255,212,38,0.85)]'
-                            : 'bg-[#3c59b8] text-white/90'
+                            ? 'bg-[#ffd426] text-[#141740] shadow-[0_0_10px_rgba(255,212,38,0.85)]'
+                            : 'bg-[#3c59b8] text-white/95'
                         }`}
                       >
-                        {val}
+                        {num}
                       </span>
-                    ))}
-                  </div>
+                    ))
+                  ) : (
+                    <span className="text-xs font-bold text-indigo-200 px-2">
+                      {isMyBonus ? 'Free Bonus Roll!' : 'All 24 moves used!'}
+                    </span>
+                  )}
                 </div>
 
-                {/* Circular Right Action Button: Roll Dice when your roll turn, else Standings */}
-                {isMyTurnRoll ? (
-                  <button
-                    type="button"
-                    disabled={busy || animating}
-                    onClick={() => {
-                      soundFX.playClick();
-                      act('roll');
-                    }}
-                    aria-label="Roll Dice"
-                    className={`w-[56px] h-[56px] -my-2 rounded-full border-[2px] flex flex-col items-center justify-center shrink-0 active:scale-95 transition cursor-pointer ${
-                      isBonusTurn
-                        ? 'bg-gradient-to-b from-[#fde047] via-[#f59e0b] to-[#d97706] border-white text-[#451a03] shadow-[0_0_20px_rgba(251,191,36,0.85)] animate-pulse'
-                        : 'bg-gradient-to-b from-[#387bff] via-[#1d54db] to-[#11359c] border-[#78b0ff] text-white shadow-[0_4px_18px_rgba(56,123,255,0.75)]'
-                    }`}
-                  >
-                    <DiceFace
-                      value={
-                        (isBonusTurn || game.phase === 'move') && game.roll > 0
-                          ? game.roll
-                          : lastDiceByColor[turnColor] || game.roll || 1
-                      }
-                      rolling={rollingDice}
-                      size={22}
-                    />
-                    <span className="text-[8.5px] font-black uppercase leading-none mt-0.5 tracking-tight">
-                      ROLL
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setShowTopRank(true);
-                    }}
-                    className="w-[56px] h-[56px] -my-2 rounded-full bg-gradient-to-b from-[#387bff] via-[#1d54db] to-[#11359c] border-[2px] border-[#78b0ff] shadow-[0_4px_18px_rgba(56,123,255,0.75)] flex flex-col items-center justify-center text-[10px] font-black leading-[1.08] text-white uppercase tracking-tight shrink-0 active:scale-95 transition cursor-pointer"
-                  >
-                    <span>TOP</span>
-                    <span>RANK</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setShowViewAll(true);
+                  }}
+                  className="w-[56px] h-[56px] -my-2 rounded-full bg-gradient-to-b from-[#387bff] via-[#1d54db] to-[#11359c] border-[2px] border-[#78b0ff] shadow-[0_4px_18px_rgba(56,123,255,0.75)] flex flex-col items-center justify-center text-[10.5px] font-black leading-[1.08] text-white uppercase tracking-tight shrink-0 active:scale-95 transition cursor-pointer"
+                >
+                  <span>VIEW</span>
+                  <span>ALL</span>
+                </button>
               </div>
             </div>
           </>
@@ -1186,6 +1289,7 @@ export function OnlineLudo({
                       onClick={() => {
                         soundFX.playClick();
                         setError('');
+                        setNeedCashError(false);
                         setActiveTab('create');
                       }}
                       className={`min-h-[46px] rounded-[13px] px-3 py-2 flex items-center justify-center gap-2 text-[15px] font-bold whitespace-nowrap transition-all cursor-pointer active:scale-[0.98] ${
@@ -1204,6 +1308,7 @@ export function OnlineLudo({
                       onClick={() => {
                         soundFX.playClick();
                         setError('');
+                        setNeedCashError(false);
                         setActiveTab('join');
                       }}
                       className={`min-h-[46px] rounded-[13px] px-3 py-2 flex items-center justify-center gap-2 text-[15px] font-bold whitespace-nowrap transition-all cursor-pointer active:scale-[0.98] ${
@@ -1254,6 +1359,7 @@ export function OnlineLudo({
                                   onClick={() => {
                                     soundFX.playClick();
                                     setError('');
+                                    setNeedCashError(false);
                                     setSelectedMode(opt.id);
                                   }}
                                   className={`min-h-[44px] rounded-[12px] px-2.5 py-2 flex items-center gap-2 text-left whitespace-nowrap transition-all cursor-pointer active:scale-[0.98] ${
@@ -1289,6 +1395,7 @@ export function OnlineLudo({
                                   onClick={() => {
                                     soundFX.playClick();
                                     setError('');
+                                    setNeedCashError(false);
                                     setEntryAmount(amt);
                                   }}
                                   className={`min-h-[42px] rounded-[11px] px-1 py-2 flex items-center justify-center gap-1 whitespace-nowrap tabular-nums transition-all cursor-pointer active:scale-[0.97] ${
@@ -1313,7 +1420,7 @@ export function OnlineLudo({
                             className="mt-4 rounded-xl border border-rose-400/50 bg-rose-950/75 px-3 py-2 text-xs font-semibold text-rose-100 flex items-center justify-between gap-2"
                           >
                             <span>{error}</span>
-                            {entryAmount > 0 && balance < entryAmount && onOpenAddCash && (
+                            {(needCashError || (entryAmount > 0 && balance < entryAmount)) && onOpenAddCash && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1371,6 +1478,7 @@ export function OnlineLudo({
                             value={input}
                             onChange={(e) => {
                               setError('');
+                              setNeedCashError(false);
                               setInput(e.target.value.replace(/\D/g, '').slice(0, 6));
                             }}
                             placeholder="000000"
@@ -1381,9 +1489,21 @@ export function OnlineLudo({
                         {error && (
                           <div
                             role="alert"
-                            className="mt-3.5 rounded-xl border border-rose-400/50 bg-rose-950/75 px-3 py-2 text-xs font-semibold text-rose-100"
+                            className="mt-3.5 rounded-xl border border-rose-400/50 bg-rose-950/75 px-3 py-2 text-xs font-semibold text-rose-100 flex items-center justify-between gap-2"
                           >
-                            {error}
+                            <span>{error}</span>
+                            {needCashError && onOpenAddCash && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundFX.playClick();
+                                  onOpenAddCash();
+                                }}
+                                className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-[#451a03] cursor-pointer"
+                              >
+                                Add Cash
+                              </button>
+                            )}
                           </div>
                         )}
 
@@ -1441,7 +1561,7 @@ export function OnlineLudo({
                     <p className="text-xs font-semibold text-[#a8c4f5]">
                       {room.mode === '2v2' ? '2 vs 2 · 4 Players' : '1 vs 1 · 2 Players'}
                       <span aria-hidden="true"> · </span>
-                      {stakeRef.current?.amount ? `Entry ₹${stakeRef.current.amount}` : 'Free Room'}
+                      {roomEntryAmount > 0 ? `Entry ₹${roomEntryAmount} · Win ₹${prizeAmount}` : 'Free Room'}
                     </p>
                     <h2 className="mt-1 text-lg font-extrabold text-white">Private Room Code</h2>
                     <div className="mt-2.5 flex items-center justify-center gap-3 rounded-[14px] border border-[#4a7ce0]/70 bg-[#07133c] px-4 py-3">
@@ -1545,7 +1665,72 @@ export function OnlineLudo({
           </>
         )}
 
-        {/* TOP RANK / LIVE STANDINGS MODAL (matching LudoNinjaRoom) */}
+        {/* VIEW ALL 24 MOVES MODAL (shows ONLY YOUR 24 moves — never opponent's moves) */}
+        {showViewAll && room && game && (
+          <div
+            className="absolute inset-0 z-50 bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+            onClick={() => setShowViewAll(false)}
+          >
+            <div
+              className="w-full max-w-[356px] rounded-2xl bg-gradient-to-b from-[#1a2980] to-[#0f174a] border-2 border-sky-400/50 p-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <h3 className="font-arcade text-xl text-amber-300">All 24 Shared Moves</h3>
+                  <p className="text-[11px] text-indigo-200">
+                    Fixed 1–6 × 4 sequence · Free roll on 6, cut &amp; home
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowViewAll(false)}
+                  aria-label="Close"
+                  className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-6 gap-1.5 mb-3 p-2 rounded-xl bg-black/30 border border-indigo-400/25">
+                {[1, 2, 3, 4, 5, 6].map((face) => (
+                  <div key={face} className="flex flex-col items-center">
+                    <span className="w-6 h-6 rounded-md bg-white text-slate-900 font-black text-xs flex items-center justify-center">
+                      {face}
+                    </span>
+                    <span className="mt-1 text-[10px] font-bold text-amber-300 tabular-nums">
+                      ×{myRemainingByFace[face]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-6 gap-2">
+                {sharedDeck.map((val, idx) => {
+                  const used = idx < myMovesUsed;
+                  const isNext = idx === myMovesUsed;
+                  return (
+                    <div
+                      key={idx}
+                      className={`relative h-10 rounded-xl flex flex-col items-center justify-center font-black tabular-nums border ${
+                        isNext
+                          ? 'bg-gradient-to-b from-[#fde047] to-[#f59e0b] text-[#3b1c00] border-white shadow-[0_0_12px_rgba(253,224,71,0.8)] scale-105'
+                          : used
+                          ? 'bg-slate-900/60 text-slate-500 border-slate-700/60 line-through'
+                          : 'bg-[#2a42b8]/80 text-white border-indigo-300/35'
+                      }`}
+                    >
+                      <span className="text-sm leading-none">{val}</span>
+                      <span className="text-[8px] font-bold opacity-70 mt-0.5">#{idx + 1}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TOP RANK / LIVE STANDINGS MODAL */}
         {showTopRank && room && game && (
           <div
             className="absolute inset-0 z-50 bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
@@ -1563,7 +1748,7 @@ export function OnlineLudo({
                   <div>
                     <h3 className="font-arcade text-lg text-amber-300 leading-none">Top Rank</h3>
                     <p className="text-[10.5px] font-semibold text-indigo-200 mt-0.5">
-                      Room {code} · {stakeAmount > 0 ? `Prize ₹${stakeAmount * 2}` : 'Friendly Match'}
+                      Room {code} · {prizeAmount > 0 ? `Win ₹${prizeAmount}` : 'Friendly Match'}
                     </p>
                   </div>
                 </div>
@@ -1622,14 +1807,13 @@ export function OnlineLudo({
           </div>
         )}
 
-        {/* PLAYER PROFILE MODAL (matching LudoNinjaRoom) */}
+        {/* PLAYER PROFILE MODAL */}
         {inspectedSeatColor &&
           (() => {
             const seat = seats.find((s) => s.color === inspectedSeatColor);
             if (!seat) return null;
-            const stats = seat.isHuman && playerStats
-              ? playerStats
-              : { total: 0, win: 0, lose: 0 };
+            const stats =
+              seat.isHuman && playerStats ? playerStats : { total: 0, win: 0, lose: 0 };
             const winRate =
               stats.total > 0 ? Math.round((stats.win / stats.total) * 100) : 0;
 
@@ -1775,7 +1959,6 @@ export function OnlineLudo({
         {screen === 'room' && room && game && game.phase === 'finished' && (() => {
           const myTeam = myIndex >= 0 ? room.players[myIndex]?.team : -1;
           const didWin = myTeam === game.winner;
-          const prizeWon = didWin && stakeAmount > 0 ? stakeAmount * 2 : 0;
           const sortedRankings = room.players
             .map((p, idx) => ({
               p,
@@ -1793,13 +1976,14 @@ export function OnlineLudo({
               score: seat?.score ?? 0,
               avatarIndex: seat?.avatarIndex ?? 0,
               avatarUrl: p.uid === uid ? avatarUrl : undefined,
-              payout: won && stakeAmount > 0 ? stakeAmount * 2 : 0,
+              payout: won ? prizeAmount : 0,
+              hasLeft: seat?.hasLeft,
             }));
 
           return (
             <MatchResultScreen
               didWin={didWin}
-              prizeWon={prizeWon}
+              prizeWon={didWin ? prizeAmount : 0}
               rankings={sortedRankings}
               onGoToLobby={() => {
                 soundFX.playClick();
@@ -1833,17 +2017,19 @@ export function OnlineLudo({
               </div>
               <ul className="space-y-2 text-xs text-indigo-100 leading-relaxed">
                 <li>
-                  <strong className="text-amber-300">Private Rooms:</strong> Create a 1 vs 1 (2
-                  Players) or 2 vs 2 (4 Players) room and share the 6-digit code with your friends.
+                  <strong className="text-amber-300">24 Shared Moves:</strong> Numbers 1 to 6 each
+                  appear 4 times (24 moves per player). Both sides play with the same fair sequence!
                 </li>
                 <li>
-                  <strong className="text-amber-300">Tap Dice &amp; Pawns:</strong> Tap the glowing
-                  dice next to your avatar (or bottom-right ROLL button), then tap a highlighted pawn
-                  right on the board or yard!
+                  <strong className="text-amber-300">Open Pawns &amp; Free Roll on 6:</strong> All
+                  4 pawns start open on your start square (no 6 needed to unlock). Rolling a{' '}
+                  <strong>6</strong>, cutting an opponent, or reaching Home grants a{' '}
+                  <strong>Free Bonus Dice Roll</strong>!
                 </li>
                 <li>
-                  <strong className="text-amber-300">Bonus Turns:</strong> Roll a 6 to bring a pawn
-                  out of yard, and earn bonus rolls on a 6, cutting an opponent, or reaching Home!
+                  <strong className="text-amber-300">Entry &amp; Winning Payout:</strong> Both
+                  players pay the room entry fee to join; the winner receives the prize pool in
+                  their main wallet!
                 </li>
               </ul>
               <button

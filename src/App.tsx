@@ -104,6 +104,7 @@ function extractGameName(label: string): string {
     ['Bomb Blast', 'Mine Sweeper'],
     ['Teen Patti', 'Teen Patti'],
     ['Ludo Ninja', 'Ludo Ninja'],
+    ['Online Ludo', 'Online Ludo'],
     ['Snakes & Ladders', 'Snakes & Ladders'],
     ['Lucky Spin', 'Lucky Spin'],
   ];

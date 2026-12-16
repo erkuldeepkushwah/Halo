@@ -1,12 +1,34 @@
 import { get, onValue, ref, runTransaction } from 'firebase/database';
 import { auth, db, playerPath } from '../../../firebase';
-import type { LudoColor } from './ludoTypes';
+import { generateShared24Deck, type LudoColor } from './ludoTypes';
 import { playerAt, initialState, updateGame } from './onlineLudoEngine.js';
 
 export type Mode = '1v1' | '2v2';
+export type EntryAmount = 0 | 10 | 20 | 50 | 100;
 export type RoomPlayer = { uid: string; name: string; color: LudoColor; team: number };
-export type Game = { tokens: number[][]; turn: number; phase: 'roll' | 'move' | 'finished'; roll: number; revision: number; deadline: number; winner: number };
-export type Room = { mode: Mode; owner: string; createdAt: number; status: 'waiting' | 'playing' | 'finished' | 'closed'; players: RoomPlayer[]; state?: Game };
+export type Game = {
+  tokens: number[][];
+  deck: number[];
+  movesUsed: number[];
+  skips: number[];
+  bonus: boolean;
+  streak: number;
+  turn: number;
+  phase: 'roll' | 'move' | 'finished';
+  roll: number;
+  revision: number;
+  deadline: number;
+  winner: number;
+};
+export type Room = {
+  mode: Mode;
+  entryAmount: number;
+  owner: string;
+  createdAt: number;
+  status: 'waiting' | 'playing' | 'finished' | 'closed';
+  players: RoomPlayer[];
+  state?: Game;
+};
 
 let offset = 0;
 onValue(ref(db, '.info/serverTimeOffset'), s => { offset = Number(s.val()) || 0; });
@@ -17,30 +39,68 @@ function randomInt(max: number) {
   do { crypto.getRandomValues(a); } while (a[0] >= limit);
   return a[0] % max;
 }
-export async function callRoom(data: Record<string, unknown>): Promise<{ data: { code: string } }> {
+
+export async function peekRoom(code: string): Promise<Room | null> {
+  if (typeof code !== 'string' || !/^[1-9]\d{5}$/.test(code)) {
+    throw Error('Enter a valid 6-digit code.');
+  }
+  const snap = await get(ref(db, 'haloLudoRooms/' + code));
+  return snap.exists() ? (snap.val() as Room) : null;
+}
+
+export async function callRoom(data: Record<string, unknown>): Promise<{
+  data: { code: string; entryAmount: number; createdAt: number; alreadyMember?: boolean; mode: Mode };
+}> {
   const user = auth.currentUser;
   if (!user || user.isAnonymous) throw Error('Sign in with your Halo account.');
   const nameSnap = await get(ref(db, playerPath(user.uid) + '/profile/playerName'));
   const name = nameSnap.val();
   if (typeof name !== 'string' || !name.trim()) throw Error('Complete your Halo profile first.');
-  const { action, mode, code, revision, tokenId } = data;
+  const { action, mode, code, revision, tokenId, entryAmount, balance } = data;
   if (action === 'create') {
     if (mode !== '1v1' && mode !== '2v2') throw Error('Invalid mode.');
+    const safeEntry = [0, 10, 20, 50, 100].includes(Number(entryAmount)) ? Number(entryAmount) : 0;
+    const createdAt = now();
     for (let i = 0; i < 15; i++) {
       const c = String(100000 + randomInt(900000));
-      const room: Room = { mode, owner: user.uid, createdAt: now(), status: 'waiting',
-        players: [playerAt(user.uid, name, mode, 0) as RoomPlayer] };
+      const room: Room = {
+        mode,
+        entryAmount: safeEntry,
+        owner: user.uid,
+        createdAt,
+        status: 'waiting',
+        players: [playerAt(user.uid, name, mode, 0) as RoomPlayer],
+      };
       const result = await runTransaction(ref(db, 'haloLudoRooms/' + c), old => old === null ? room : undefined, { applyLocally: false });
-      if (result.committed) return { data: { code: c } };
+      if (result.committed) return { data: { code: c, entryAmount: safeEntry, createdAt, mode } };
     }
     throw Error('Could not allocate a room. Try again.');
   }
   if (typeof code !== 'string' || !/^[1-9]\d{5}$/.test(code)) throw Error('Enter a valid 6-digit code.');
   if (!['join', 'leave', 'roll', 'move', 'timeout'].includes(String(action))) throw Error('Invalid action.');
   const roomRef = ref(db, 'haloLudoRooms/' + code);
-  if (!(await get(roomRef)).exists()) throw Error('Room not found.');
+  const existingSnap = await get(roomRef);
+  if (!existingSnap.exists()) throw Error('Room not found.');
+  const existingRoom = existingSnap.val() as Room;
+
+  // Enforce join entry check BEFORE running transaction so insufficient-balance users never join
+  if (action === 'join') {
+    const alreadyInRoom = existingRoom.players?.some(p => p.uid === user.uid);
+    const roomEntry = Number(existingRoom.entryAmount) || 0;
+    if (!alreadyInRoom && roomEntry > 0 && typeof balance === 'number' && balance < roomEntry) {
+      throw Error(`Insufficient balance for ₹${roomEntry} entry. Add cash to join this room.`);
+    }
+  }
+
   const die = action === 'roll' ? randomInt(6) + 1 : 0;
   let problem = '';
+  let alreadyMember = false;
+  let joinedRoomMeta = {
+    entryAmount: Number(existingRoom.entryAmount) || 0,
+    createdAt: Number(existingRoom.createdAt) || 0,
+    mode: existingRoom.mode,
+  };
+
   const result = await runTransaction(roomRef, value => {
     if (!value) return null;
     const room = value as Room;
@@ -49,12 +109,28 @@ export async function callRoom(data: Record<string, unknown>): Promise<{ data: {
       if (action === 'join') {
         if (room.status === 'closed') throw Error('Room is closed.');
         if (mode && mode !== room.mode) throw Error('This code belongs to a different mode.');
-        if (index >= 0) return undefined; // already joined; no write needed
+        const roomEntry = Number(room.entryAmount) || 0;
+        joinedRoomMeta = {
+          entryAmount: roomEntry,
+          createdAt: Number(room.createdAt) || 0,
+          mode: room.mode,
+        };
+        if (index >= 0) {
+          alreadyMember = true;
+          return undefined; // already joined; no write needed
+        }
+        if (roomEntry > 0 && typeof balance === 'number' && balance < roomEntry) {
+          throw Error(`Insufficient balance for ₹${roomEntry} entry. Add cash to join this room.`);
+        }
         if (room.status !== 'waiting' || now() - room.createdAt > 1800000) throw Error('Room closed or expired.');
         const count = room.mode === '1v1' ? 2 : 4;
         if (room.players.length >= count) throw Error('Room is full.');
         const players = [...room.players, playerAt(user.uid, name, room.mode, room.players.length) as RoomPlayer];
-        return players.length === count ? { ...room, players, status: 'playing', state: initialState(count, now()) } : { ...room, players };
+        if (players.length === count) {
+          const deck = generateShared24Deck();
+          return { ...room, players, status: 'playing', state: initialState(count, now(), deck) };
+        }
+        return { ...room, players };
       }
       if (index < 0) throw Error('Not a room member.');
       if (action === 'leave') {
@@ -67,5 +143,13 @@ export async function callRoom(data: Record<string, unknown>): Promise<{ data: {
   }, { applyLocally: false });
   if (problem) throw Error(problem);
   if (!result.committed && action !== 'join') throw Error('Room changed. Try again.');
-  return { data: { code } };
+  return {
+    data: {
+      code,
+      entryAmount: joinedRoomMeta.entryAmount,
+      createdAt: joinedRoomMeta.createdAt,
+      mode: joinedRoomMeta.mode,
+      alreadyMember,
+    },
+  };
 }
