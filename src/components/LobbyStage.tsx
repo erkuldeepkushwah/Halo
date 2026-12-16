@@ -212,14 +212,14 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
             >
               <div className="relative w-[108px] h-[108px] sm:w-[122px] sm:h-[122px] md:w-[132px] md:h-[132px] aspect-square shrink-0 rounded-full p-[3.5px] bg-gradient-to-b from-[#fff2a6] via-[#e29f2c] to-[#8a4d09] shadow-[0_8px_18px_rgba(0,0,0,0.45)]">
                 {game.badge && <FlagBadge type={game.badge} />}
-                <div className="relative w-full h-full rounded-full overflow-hidden bg-[#12261e] flex items-center justify-center">
+                <div className="relative w-full h-full rounded-full overflow-hidden [webkit-mask-image:-webkit-radial-gradient(white,black)] bg-[#12261e] flex items-center justify-center">
                   <img
                     src={game.sprite}
                     alt={game.title}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-top origin-top scale-[1.28] block"
+                    className="w-full h-full object-cover object-center origin-center scale-[1.24] transform-gpu block"
                   />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-t from-[#3a1504]/85 via-[#2a0f03]/35 to-transparent" />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-[#2a0f03]/90 via-[#2a0f03]/40 to-transparent" />
                 </div>
                 <LobbyGameTitle title={game.title} />
               </div>
@@ -242,16 +242,16 @@ export const LobbyStage: React.FC<LobbyStageProps> = ({ category, onSelectGame }
               className="group relative flex flex-col items-center justify-start pt-1 pb-3.5 rounded-2xl transition-transform cursor-pointer active:scale-94 hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-amber-300"
             >
               {/* Gold circular medallion frame with anchored HOT/NEW badge + overlapping arcade title */}
-              <div className="relative w-full max-w-[96px] sm:max-w-none sm:w-[108px] sm:h-[108px] md:w-[116px] md:h-[116px] aspect-square shrink-0 rounded-full p-[3.5px] bg-gradient-to-b from-[#fff1a8] via-[#df9c2c] to-[#8d4f0a] shadow-[0_7px_16px_rgba(0,0,0,0.45)]">
+              <div className="relative w-[96px] h-[96px] max-w-full sm:w-[108px] sm:h-[108px] md:w-[116px] md:h-[116px] aspect-square shrink-0 rounded-full p-[3.5px] bg-gradient-to-b from-[#fff1a8] via-[#df9c2c] to-[#8d4f0a] shadow-[0_7px_16px_rgba(0,0,0,0.45)]">
                 {game.badge && <FlagBadge type={game.badge} />}
-                <div className="relative w-full h-full rounded-full overflow-hidden bg-[#1a1025] flex items-center justify-center">
+                <div className="relative w-full h-full rounded-full overflow-hidden [webkit-mask-image:-webkit-radial-gradient(white,black)] bg-[#1a1025] flex items-center justify-center">
                   <img
                     src={game.sprite}
                     alt={game.title}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-top origin-top scale-[1.28] block"
+                    className="w-full h-full object-cover object-center origin-center scale-[1.24] transform-gpu block"
                   />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-t from-[#3a1504]/85 via-[#2a0f03]/35 to-transparent" />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-[#2a0f03]/90 via-[#2a0f03]/40 to-transparent" />
                 </div>
                 <LobbyGameTitle title={game.title} />
               </div>

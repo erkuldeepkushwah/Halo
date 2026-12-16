@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { List, MessageCircle, TrendingUp, Users, Volume2, X } from 'lucide-react';
-import { TICKER_ANNOUNCEMENTS } from '../../../data/lobbyData';
+import { List, MessageCircle, TrendingUp, Users, X } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
 import { useZooAudio } from './useZooAudio';
 import {
@@ -1041,15 +1040,15 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
     <div className="fixed inset-0 z-40 bg-[#0b1f17] flex items-center justify-center sm:py-3">
       <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-gradient-to-b from-[#3bc6d9] via-[#135c3d] to-[#0c2617] overflow-hidden flex flex-col select-none">
         {/* ================= TOP SKY + PALM TREES + ROULETTE ZOO HEADER ================= */}
-        <div className="relative shrink-0 h-[clamp(78px,12.5dvh,106px)] overflow-hidden">
+        <div className="relative shrink-0 h-[clamp(90px,13.5dvh,122px)] overflow-hidden">
           <img
             src="/assets/sprites/zoo/zoo_header.jpg"
             alt="ROULETTE ZOO"
             referrerPolicy="no-referrer"
-            className="absolute inset-x-0 bottom-0 w-full h-full object-cover pointer-events-none"
+            className="absolute inset-0 w-full h-full object-cover object-bottom pointer-events-none"
           />
 
-          <div className="relative z-20 flex items-start justify-between px-3 pt-2">
+          <div className="relative z-20 flex items-start justify-between px-3 pt-2.5">
             <button
               type="button"
               onClick={() => {
@@ -1061,7 +1060,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               <List className="w-5 h-5" />
             </button>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-3.5">
               <button
                 type="button"
                 onClick={() => {
@@ -1069,16 +1068,18 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 }}
                 className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
               >
-                <img
-                  src="/assets/sprites/promo_bonus.png"
-                  alt="Bonus Pot"
-                  referrerPolicy="no-referrer"
-                  className="w-9 h-9 rounded-full object-cover"
-                />
-                <span className="absolute -top-1 -right-2 px-1 py-[0.5px] rounded-full bg-gradient-to-b from-[#ff7a18] to-[#d93d00] border border-amber-200/80 text-[8px] font-black text-white tabular-nums">
+                <div className="w-9 h-9 rounded-full overflow-hidden border border-amber-300/40 bg-[#2a0b10] shadow">
+                  <img
+                    src="/assets/sprites/modal_bonus_pot.png"
+                    alt="Bonus Pot"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover object-[50%_20%] scale-[1.35]"
+                  />
+                </div>
+                <span className="absolute -top-1 -right-2.5 px-1.5 py-[0.5px] rounded-full bg-[#ea2815] border border-amber-200/80 text-[8.5px] font-black text-white tabular-nums shadow">
                   ₹{(player.gullakBalance || 0).toFixed(2)}
                 </span>
-                <span className="-mt-1 text-[9px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000]">
+                <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000]">
                   Bonus
                 </span>
               </button>
@@ -1090,43 +1091,27 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 }}
                 className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
               >
-                <img
-                  src="/assets/sprites/dvt/add_cash_coin.png"
-                  alt="Add Cash"
-                  referrerPolicy="no-referrer"
-                  className="w-9 h-9 rounded-full object-cover"
-                />
-                <span className="notif-ring absolute top-0 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
-                <span className="-mt-1 text-[9px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000] whitespace-nowrap">
+                <div className="w-9 h-9 rounded-full overflow-hidden border border-amber-300/60 bg-[#3a2604] shadow">
+                  <img
+                    src="/assets/sprites/dvt/add_cash_coin.png"
+                    alt="Add Cash"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover object-[50%_14%] scale-[1.24]"
+                  />
+                </div>
+                <span className="notif-ring absolute -top-0.5 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
+                <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000] whitespace-nowrap">
                   Add Cash
                 </span>
               </button>
             </div>
           </div>
-
-          {/* Live Ticker Strip Over Jungle Header */}
-          <div className="pointer-events-none absolute bottom-1 inset-x-12 h-[17px] rounded bg-black/55 flex items-center overflow-hidden px-1.5 z-20">
-            <Volume2 className="w-3 h-3 text-sky-300 shrink-0 mr-1" />
-            <div className="overflow-hidden flex-1">
-              <div className="animate-marquee text-[9.5px] font-bold leading-none">
-                {[...TICKER_ANNOUNCEMENTS, ...TICKER_ANNOUNCEMENTS].map((item, idx) => (
-                  <span key={idx} className="inline-flex items-center mr-6">
-                    <span className="text-[#8ae3ff]">{item.vip}</span>
-                    <span className="mx-1 text-white">Won</span>
-                    <span className="text-[#ffd23f]">{item.amount}</span>
-                    <span className="mx-1 text-white">in</span>
-                    <span className="text-[#ff5947]">{item.game}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
         </div>
 
-        {/* ================= MAIN 28-SLOT (9x7) JUNGLE BOARD + SIDE VIP SEATS ================= */}
-        <div className="relative shrink-0 px-1 flex items-center justify-between gap-1">
-          {/* Left 3 VIP Seats — positioned cleanly OUTSIDE the left zoo track */}
-          <div className="w-[50px] min-[390px]:w-[54px] sm:w-[56px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+        {/* ================= MAIN 28-SLOT (9x7) JUNGLE BOARD + OVERLAPPING SIDE VIP SEATS ================= */}
+        <div className="relative shrink-0 px-1.5 flex items-center justify-center">
+          {/* Left 3 VIP Seats — overlapping outer left edge of board like reference screenshot */}
+          <div className="pointer-events-none absolute left-[1px] top-[9%] bottom-[9%] w-[58px] min-[390px]:w-[62px] flex flex-col justify-between items-center z-30">
             {seats
               .filter((s) => s.side === 'left')
               .map((seat) => {
@@ -1153,14 +1138,14 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       });
                     }}
                     aria-label={`View ${seat.name}`}
-                    className={`relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
+                    className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
                       phase === 'betting' || phase === 'result'
                         ? 'translate-x-0 opacity-100'
                         : '-translate-x-10 opacity-0 pointer-events-none'
                     }`}
                   >
                     {seatWin && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
                         +₹{seatWin}
                       </span>
                     )}
@@ -1178,15 +1163,15 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       src={seat.frameSprite}
                       alt={seat.name}
                       referrerPolicy="no-referrer"
-                      className={`w-[42px] h-[42px] min-[390px]:w-[46px] min-[390px]:h-[46px] sm:w-[48px] sm:h-[48px] aspect-square shrink-0 rounded-full object-cover transition ${
+                      className={`w-[52px] h-[52px] min-[390px]:w-[56px] min-[390px]:h-[56px] sm:w-[58px] sm:h-[58px] aspect-square shrink-0 rounded-full object-cover transition ${
                         seatWin
                           ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
                           : isJustJoined
                           ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                          : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
+                          : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
                       }`}
                     />
-                    <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/85 border border-amber-200/20 text-[8px] min-[390px]:text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] min-[390px]:max-w-[54px] sm:max-w-[56px] shadow">
+                    <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[60px] shadow">
                       {seat.name}
                     </span>
                   </button>
@@ -1194,7 +1179,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               })}
           </div>
 
-          <div className="relative flex-1 min-w-0 h-[clamp(205px,33.5dvh,276px)] rounded-[12px] bg-[#1e7a52] p-[3.5px] border-2 border-[#3fd18b]/60 shadow-[0_6px_18px_rgba(0,0,0,0.55)]">
+          <div className="relative w-[min(calc(100%-22px),396px,calc(36.5dvh*9/7))] aspect-[9/7] mx-auto rounded-[12px] bg-[#1b754e] p-[4px] border-2 border-[#3fd18b]/65 shadow-[0_8px_22px_rgba(0,0,0,0.6)]">
             <div className="w-full h-full grid grid-cols-9 grid-rows-7 gap-[2px]">
               {/* 28 Perimeter Animal / Special Tiles */}
               {ZOO_TRACK_28.map((slot) => {
@@ -1209,7 +1194,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   <div
                     key={slot.index}
                     style={{ gridRow: slot.row, gridColumn: slot.col }}
-                    className={`relative rounded-[4px] flex items-center justify-center p-[1px] transition-all duration-75 ${
+                    className={`relative rounded-[4px] flex items-center justify-center p-[1.5px] transition-all duration-75 ${
                       isHead
                         ? 'bg-[#fff285]/80 border-2 border-white shadow-[0_0_16px_#ffe64d] scale-[1.08] z-20'
                         : isTrail1
@@ -1225,10 +1210,15 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       src={def.sprite}
                       alt={def.name}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain drop-shadow"
+                      className="w-[92%] h-[92%] object-contain drop-shadow"
                     />
                     {def.tag && (
-                      <span className="absolute bottom-0 inset-x-0 text-center text-[7px] font-black text-[#ffe64d] leading-none drop-shadow-[0_1px_1px_#000]">
+                      <span
+                        className="absolute bottom-0 inset-x-0 text-center text-[8.5px] sm:text-[9.5px] font-black text-[#ffdf3b] leading-none"
+                        style={{
+                          textShadow: '0 1.5px 0 #000, -1px 0 0 #000, 1px 0 0 #000',
+                        }}
+                      >
                         {def.tag}
                       </span>
                     )}
@@ -1242,7 +1232,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 className="relative col-start-2 col-end-9 row-start-2 row-end-7 rounded-[7px] overflow-hidden bg-[#062922] border-2 border-[#08382c] flex flex-col justify-between"
               >
                 {/* Top Lion vs Eagle Banner + Countdown Ring */}
-                <div className="relative h-[46%] overflow-hidden flex flex-col items-center justify-center">
+                <div className="relative h-[44%] overflow-hidden flex flex-col items-center justify-center pt-0.5">
                   <img
                     src="/assets/sprites/zoo/zoo_arena_top.jpg"
                     alt="Lion vs Eagle"
@@ -1251,42 +1241,63 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   />
 
                   {/* Golden Countdown Circle */}
-                  <div className="relative z-10 w-[44px] h-[44px] rounded-full bg-gradient-to-b from-[#ffeb6b] via-[#e69a12] to-[#9c5100] border-[2.5px] border-[#381800] ring-2 ring-[#48f551] flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.75)]">
-                    <span className="text-[19px] font-black text-[#2b0f00] tabular-nums leading-none">
+                  <div className="relative z-10 w-[46px] h-[46px] sm:w-[50px] sm:h-[50px] rounded-full bg-gradient-to-b from-[#ffeb6b] via-[#e69a12] to-[#9c5100] border-[2.5px] border-[#381800] ring-2 ring-[#48f551] flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.75)]">
+                    <span className="text-[20px] sm:text-[22px] font-black text-[#2b0f00] tabular-nums leading-none">
                       {phase === 'betting' ? timer : 0}
                     </span>
                   </div>
                   <span
-                    className="relative z-10 text-[10.5px] font-black text-[#ffe875] leading-tight"
+                    className="relative z-10 text-[11.5px] sm:text-[12.5px] font-black text-[#ffe875] leading-tight mt-0.5"
                     style={{ textShadow: '0 1.5px 0 #3d1800, 0 2px 4px #000' }}
                   >
-                    {phase === 'betting' ? 'Bet Time ...' : 'Showdown ...'}
+                    {phase === 'betting' ? 'Bet Time' : 'Showdown'}
                   </span>
                 </div>
 
                 {/* Middle Special Hit Times (Win more | Gold Shark | Blue Shark) */}
                 <div className="flex-1 bg-[#062922] px-1.5 py-0.5 grid grid-cols-3 items-center text-center">
                   <div className="flex flex-col items-center">
-                    <img src="/assets/sprites/zoo/icon_winmore.png" alt="Win more" referrerPolicy="no-referrer" className="w-7 h-7 object-contain" />
-                    <span className="text-[7px] font-bold text-teal-200/80 tabular-nums">{specialTimes.winmore}</span>
+                    <img
+                      src="/assets/sprites/zoo/icon_winmore.png"
+                      alt="Win more"
+                      referrerPolicy="no-referrer"
+                      className="w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] object-contain drop-shadow"
+                    />
+                    <span className="text-[8px] sm:text-[8.5px] font-bold text-teal-100/90 tabular-nums">
+                      {specialTimes.winmore}
+                    </span>
                   </div>
                   <div className="flex flex-col items-center">
-                    <img src="/assets/sprites/zoo/animal_goldshark.png" alt="Gold Shark" referrerPolicy="no-referrer" className="w-7 h-7 object-contain" />
-                    <span className="text-[7px] font-bold text-teal-200/80 tabular-nums">{specialTimes.goldshark}</span>
+                    <img
+                      src="/assets/sprites/zoo/animal_goldshark.png"
+                      alt="Gold Shark"
+                      referrerPolicy="no-referrer"
+                      className="w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] object-contain drop-shadow"
+                    />
+                    <span className="text-[8px] sm:text-[8.5px] font-bold text-teal-100/90 tabular-nums">
+                      {specialTimes.goldshark}
+                    </span>
                   </div>
                   <div className="flex flex-col items-center">
-                    <img src="/assets/sprites/zoo/animal_shark.png" alt="Blue Shark" referrerPolicy="no-referrer" className="w-7 h-7 object-contain" />
-                    <span className="text-[7px] font-bold text-teal-200/80 tabular-nums">{specialTimes.shark}</span>
+                    <img
+                      src="/assets/sprites/zoo/animal_shark.png"
+                      alt="Blue Shark"
+                      referrerPolicy="no-referrer"
+                      className="w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] object-contain drop-shadow"
+                    />
+                    <span className="text-[8px] sm:text-[8.5px] font-bold text-teal-100/90 tabular-nums">
+                      {specialTimes.shark}
+                    </span>
                   </div>
                 </div>
 
                 {/* Bottom 7-Animal Road + Purple Trend Button */}
-                <div className="bg-[#051f1a] px-1 py-0.5 flex items-center justify-between gap-0.5 border-t border-teal-400/20">
-                  <div className="flex items-center justify-between flex-1 min-w-0">
+                <div className="bg-[#051f1a] px-1.5 py-1 flex items-center justify-between gap-1 border-t border-teal-400/25">
+                  <div className="flex items-center justify-between flex-1 min-w-0 gap-0.5">
                     {recent7.map((oid, idx) => (
-                      <div key={idx} className="relative w-4 h-4 flex items-center justify-center">
+                      <div key={idx} className="relative w-[20px] h-[20px] sm:w-[22px] sm:h-[22px] flex items-center justify-center">
                         {idx === recent7.length - 1 && (
-                          <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-0.5 py-[0.5px] rounded-[2px] bg-red-600 text-[5px] font-black text-amber-200 leading-none">
+                          <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-1 py-[0.5px] rounded-[3px] bg-[#ea2414] text-[6px] font-black text-amber-200 leading-none shadow">
                             NEW
                           </span>
                         )}
@@ -1294,7 +1305,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                           src={ZOO_OUTCOMES[oid].sprite}
                           alt={ZOO_OUTCOMES[oid].name}
                           referrerPolicy="no-referrer"
-                          className="w-3.5 h-3.5 object-contain"
+                          className="w-full h-full object-contain drop-shadow"
                         />
                       </div>
                     ))}
@@ -1305,9 +1316,9 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       setSubModal('trend');
                     }}
                     aria-label="Open Zoo Trend"
-                    className="w-6 h-4 rounded bg-gradient-to-b from-[#8b8df0] to-[#4f52b8] border border-indigo-200/70 text-white flex items-center justify-center active:scale-90 transition cursor-pointer shrink-0"
+                    className="w-[28px] h-[20px] rounded-[4px] bg-gradient-to-b from-[#8b8df0] to-[#4f52b8] border border-indigo-200/75 text-white flex items-center justify-center active:scale-90 transition cursor-pointer shrink-0 shadow"
                   >
-                    <TrendingUp className="w-3 h-3 stroke-[2.8]" />
+                    <TrendingUp className="w-3.5 h-3.5 stroke-[2.8]" />
                   </button>
                 </div>
 
@@ -1348,8 +1359,8 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             )}
           </div>
 
-          {/* Right 3 VIP Seats — positioned cleanly OUTSIDE the right zoo track */}
-          <div className="w-[50px] min-[390px]:w-[54px] sm:w-[56px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+          {/* Right 3 VIP Seats — overlapping outer right edge of board like reference screenshot */}
+          <div className="pointer-events-none absolute right-[1px] top-[9%] bottom-[9%] w-[58px] min-[390px]:w-[62px] flex flex-col justify-between items-center z-30">
             {seats
               .filter((s) => s.side === 'right')
               .map((seat) => {
@@ -1376,14 +1387,14 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       });
                     }}
                     aria-label={`View ${seat.name}`}
-                    className={`relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
+                    className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
                       phase === 'betting' || phase === 'result'
                         ? 'translate-x-0 opacity-100'
                         : 'translate-x-10 opacity-0 pointer-events-none'
                     }`}
                   >
                     {seatWin && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
                         +₹{seatWin}
                       </span>
                     )}
@@ -1401,15 +1412,15 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                       src={seat.frameSprite}
                       alt={seat.name}
                       referrerPolicy="no-referrer"
-                      className={`w-[42px] h-[42px] min-[390px]:w-[46px] min-[390px]:h-[46px] sm:w-[48px] sm:h-[48px] aspect-square shrink-0 rounded-full object-cover transition ${
+                      className={`w-[52px] h-[52px] min-[390px]:w-[56px] min-[390px]:h-[56px] sm:w-[58px] sm:h-[58px] aspect-square shrink-0 rounded-full object-cover transition ${
                         seatWin
                           ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
                           : isJustJoined
                           ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                          : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
+                          : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
                       }`}
                     />
-                    <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/85 border border-amber-200/20 text-[8px] min-[390px]:text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] min-[390px]:max-w-[54px] sm:max-w-[56px] shadow">
+                    <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[60px] shadow">
                       {seat.name}
                     </span>
                   </button>
@@ -1419,7 +1430,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         </div>
 
         {/* ================= 11-CARD ZOO BETTING GRID (Bird / Shark / Beast + 8 Animals) ================= */}
-        <div className="relative z-30 flex-1 min-h-0 px-1.5 pt-1 pb-0.5 flex flex-col justify-evenly overflow-visible">
+        <div className="relative z-30 flex-1 min-h-0 px-2 pt-1.5 pb-0.5 flex flex-col justify-evenly overflow-visible">
           {/* Row 1: Bird x2 | Shark x24 | Beast x2 */}
           <div className="grid grid-cols-3 gap-1.5">
             {(
@@ -1448,6 +1459,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               ]
             ).map((card) => {
               const win = isBetCardWinning(card.id);
+              const isShark = card.id === 'shark';
               return (
                 <button
                   key={card.id}
@@ -1456,7 +1468,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   }}
                   type="button"
                   onClick={() => placeZooBet(card.id)}
-                  className={`relative h-[clamp(42px,7.2dvh,56px)] rounded-[9px] bg-gradient-to-b ${card.bg} border-2 overflow-visible flex flex-col items-center justify-between py-0.5 px-1 transition cursor-pointer shadow ${
+                  className={`relative h-[clamp(46px,7dvh,56px)] rounded-[9px] bg-gradient-to-b ${card.bg} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-1 transition cursor-pointer shadow ${
                     win ? 'ring-[3px] ring-white brightness-125 shadow-[0_0_20px_#fff]' : 'active:scale-[0.97]'
                   }`}
                 >
@@ -1464,14 +1476,16 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                     src={card.sprite}
                     alt=""
                     referrerPolicy="no-referrer"
-                    className="pointer-events-none absolute inset-0 m-auto w-12 h-12 object-contain opacity-35"
+                    className={`pointer-events-none absolute inset-0 m-auto object-contain ${
+                      isShark ? 'w-14 h-14 -translate-y-1 opacity-90' : 'w-12 h-12 opacity-40'
+                    }`}
                   />
                   <span className="relative z-20 text-[11px] font-black text-white tabular-nums leading-none drop-shadow-[0_1.5px_1px_#000]">
                     {tablePools[card.id] > 0 ? tablePools[card.id] : '\u00A0'}
                   </span>
                   <div className="relative z-20 flex items-baseline gap-1 leading-none">
                     <span
-                      className="text-[16px] font-black text-white"
+                      className="text-[16px] sm:text-[17px] font-black text-white"
                       style={{ textShadow: '0 1.5px 0 #000, 0 -1px 0 #000, 1.5px 0 0 #000, -1.5px 0 0 #000' }}
                     >
                       {card.label}
@@ -1510,22 +1524,22 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   }}
                   type="button"
                   onClick={() => placeZooBet(card.id)}
-                  className={`relative h-[clamp(44px,7.4dvh,58px)] rounded-[8px] bg-gradient-to-b ${bgClass} border-2 overflow-visible flex flex-col items-center justify-between py-0.5 px-0.5 transition cursor-pointer shadow ${
+                  className={`relative h-[clamp(52px,8.2dvh,64px)] rounded-[8px] bg-gradient-to-b ${bgClass} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-0.5 transition cursor-pointer shadow ${
                     win ? 'ring-[3px] ring-white brightness-125 shadow-[0_0_18px_#fff]' : 'active:scale-[0.97]'
                   }`}
                 >
+                  <span className="relative z-20 text-[10.5px] font-black text-white tabular-nums leading-none drop-shadow-[0_1.5px_1px_#000]">
+                    {tablePools[card.id] > 0 ? tablePools[card.id] : '\u00A0'}
+                  </span>
                   <img
                     src={card.sprite}
                     alt={card.label}
                     referrerPolicy="no-referrer"
-                    className="pointer-events-none absolute top-1.5 inset-x-0 mx-auto w-9 h-9 object-contain"
+                    className="pointer-events-none relative z-10 w-[28px] h-[28px] sm:w-[32px] sm:h-[32px] object-contain drop-shadow"
                   />
-                  <span className="relative z-20 text-[10.5px] font-black text-white tabular-nums leading-none drop-shadow-[0_1.5px_1px_#000]">
-                    {tablePools[card.id] > 0 ? tablePools[card.id] : '\u00A0'}
-                  </span>
                   <div className="relative z-20 flex items-baseline gap-0.5 leading-none">
                     <span
-                      className="text-[11px] font-black text-white"
+                      className="text-[11px] sm:text-[11.5px] font-black text-white"
                       style={{ textShadow: '0 1.5px 0 #000, -1px 0 0 #000, 1px 0 0 #000' }}
                     >
                       {card.label}
@@ -1549,7 +1563,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
 
           <div className="text-center text-[10.5px] font-bold text-emerald-100/80 mt-0.5 tabular-nums">
             Period{' '}
-            <span className="px-2 py-0.5 rounded bg-black/55 text-white font-extrabold">
+            <span className="px-2 py-0.5 rounded bg-black/55 border border-white/10 text-white font-extrabold">
               {period}
             </span>
           </div>
@@ -1565,7 +1579,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
 
         {/* ================= LOWER ACTION BAR + WOODEN BALANCE ARCH ================= */}
         <div className="relative z-20 shrink-0 px-3 pt-0.5 flex items-end justify-between">
-          <div className="flex items-center gap-3 pb-1">
+          <div className="flex items-center gap-2.5 pb-1">
             <button
               type="button"
               onClick={() => {
@@ -1574,7 +1588,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               aria-label="Lucky 3Patti Jackpot"
               className="active:scale-92 transition cursor-pointer"
             >
-              <img src="/assets/sprites/dvt/jackpot_badge.png" alt="Jackpot" referrerPolicy="no-referrer" className="w-[44px] h-[44px] object-contain" />
+              <img src="/assets/sprites/dvt/jackpot_badge.png" alt="Jackpot" referrerPolicy="no-referrer" className="w-[46px] h-[46px] object-contain" />
             </button>
             <button
               type="button"
@@ -1590,14 +1604,14 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
 
           <div
             ref={playerBalanceRef}
-            className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#9c693e] to-[#7a4f2c] border-t-2 border-x-2 border-[#d4a26a] shadow"
+            className="relative -mb-[2px] px-3.5 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#9c693e] to-[#7a4f2c] border-t-2 border-x-2 border-[#d4a26a] shadow"
           >
-            <div className="px-4 py-[2px] rounded-full bg-[#4a2a14] text-[12px] font-black text-[#ffdf66] tabular-nums">
+            <div className="px-4 py-[2px] rounded-full bg-[#4a2a14] text-[12px] font-black text-[#ffdf66] tabular-nums text-center min-w-[92px]">
               ₹{player.balance.toFixed(2)}
             </div>
           </div>
 
-          <div className="flex items-center gap-3 pb-1">
+          <div className="flex items-center gap-2.5 pb-1">
             <button
               ref={onlinePlayersBtnRef}
               type="button"
@@ -1650,7 +1664,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             >
               <CasinoChip
                 value={val}
-                size="lg"
+                size="tray"
                 selected={selectedChip === val}
                 dimmed={player.balance < val && selectedChip !== val}
               />
@@ -1661,7 +1675,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             type="button"
             onClick={handleRebet}
             aria-label="Rebet"
-            className="w-[52px] h-[52px] min-[380px]:w-[60px] min-[380px]:h-[60px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
+            className="w-[52px] h-[52px] min-[375px]:w-[58px] min-[375px]:h-[58px] sm:w-[62px] sm:h-[62px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
           >
             <img src="/assets/sprites/dvt/btn_rebet.png" alt="REBET" referrerPolicy="no-referrer" className="w-full h-full rounded-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]" />
           </button>

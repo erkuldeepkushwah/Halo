@@ -809,7 +809,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
             <List className="w-5 h-5" />
           </button>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={() => {
@@ -818,16 +818,20 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               }}
               className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
             >
-              <img
-                src="/assets/sprites/promo_bonus.png"
-                alt="Bonus Pot"
-                referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-full object-cover"
-              />
-              <span className="absolute -top-1 -right-2.5 px-1.5 py-[0.5px] rounded-full bg-gradient-to-b from-[#ff7a18] to-[#d93d00] border border-amber-200/80 text-[8.5px] font-black text-white tabular-nums">
+              <div className="w-9 h-9 rounded-full overflow-hidden border border-amber-300/40 bg-[#2a0b10] shadow">
+                <img
+                  src="/assets/sprites/modal_bonus_pot.png"
+                  alt="Bonus Pot"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-[50%_20%] scale-[1.35]"
+                />
+              </div>
+              <span className="absolute -top-1 -right-2.5 px-1.5 py-[0.5px] rounded-full bg-[#ea2815] border border-amber-200/80 text-[8.5px] font-black text-white tabular-nums shadow">
                 ₹{(player.gullakBalance || 0).toFixed(2)}
               </span>
-              <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow">Bonus</span>
+              <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000]">
+                Bonus
+              </span>
             </button>
 
             <button
@@ -838,34 +842,53 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               }}
               className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
             >
-              <img
-                src="/assets/sprites/dvt/add_cash_coin.png"
-                alt="Add Cash"
-                referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-full object-cover"
-              />
-              <span className="notif-ring absolute top-0 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
-              <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow whitespace-nowrap">
+              <div className="w-9 h-9 rounded-full overflow-hidden border border-amber-300/60 bg-[#3a2604] shadow">
+                <img
+                  src="/assets/sprites/dvt/add_cash_coin.png"
+                  alt="Add Cash"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-[50%_14%] scale-[1.24]"
+                />
+              </div>
+              <span className="notif-ring absolute -top-0.5 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
+              <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000] whitespace-nowrap">
                 Add Cash
               </span>
             </button>
           </div>
         </div>
 
-        {/* ================= GOLDEN CAR ROULETTE MARQUEE SIGN ================= */}
-        <div className="relative z-20 shrink-0 flex justify-center -mt-1 -mb-1.5">
+        {/* ================= GOLDEN CAR ROULETTE MARQUEE SIGN + LIVE TICKER ================= */}
+        <div className="relative z-20 shrink-0 flex flex-col items-center -mt-1 mb-1 px-3">
           <img
             src="/assets/sprites/car/header_sign.png"
             alt="CAR ROULETTE"
             referrerPolicy="no-referrer"
-            className="h-[34px] w-auto object-contain drop-shadow-[0_3px_10px_rgba(0,0,0,0.8)]"
+            className="h-[36px] w-auto object-contain drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]"
           />
+          {/* Live Winner Ticker Strip Directly Under Header Sign (matching screenshot) */}
+          <div className="pointer-events-none mt-0.5 w-full max-w-[360px] h-[18px] rounded-[4px] bg-[#081529]/90 border border-cyan-400/35 flex items-center overflow-hidden px-1.5 shadow">
+            <Volume2 className="w-3 h-3 text-sky-300 shrink-0 mr-1" />
+            <div className="overflow-hidden flex-1">
+              <div className="animate-marquee text-[9.5px] font-bold leading-none">
+                {[...TICKER_ANNOUNCEMENTS, ...TICKER_ANNOUNCEMENTS].map((item, idx) => (
+                  <span key={idx} className="inline-flex items-center mr-6">
+                    <span className="text-[#8ae3ff]">{item.vip}</span>
+                    <span className="mx-1 text-white">Won</span>
+                    <span className="text-[#ffd23f]">{item.amount}</span>
+                    <span className="mx-1 text-white">in</span>
+                    <span className="text-[#ff5947]">{item.game}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* ================= MAIN 24-SLOT BLUE CAR ROULETTE BOARD + SIDE VIP SEATS ================= */}
-        <div className="relative shrink-0 px-1 flex items-center justify-between gap-1">
-          {/* Left 3 VIP Seats — positioned cleanly OUTSIDE the left car track */}
-          <div className="w-[50px] min-[390px]:w-[54px] sm:w-[56px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+        {/* ================= MAIN 24-SLOT BLUE CAR ROULETTE BOARD + OVERLAPPING SIDE VIP SEATS ================= */}
+        <div className="relative shrink-0 px-1.5 flex items-center justify-center">
+          {/* Left 3 VIP Seats — overlapping outer left edge of board like reference screenshot */}
+          <div className="pointer-events-none absolute left-[1px] top-[10%] bottom-[10%] w-[60px] min-[390px]:w-[64px] flex flex-col justify-between items-center z-30">
             {seats
               .filter((s) => s.side === 'left')
               .map((seat) => {
@@ -894,14 +917,14 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                     }}
                     aria-label={`View ${seat.name}`}
                     data-testid={`car-seat-${seat.id}`}
-                    className={`relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
+                    className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
                       phase === 'betting' || phase === 'result'
                         ? 'translate-x-0 opacity-100'
                         : '-translate-x-10 opacity-0 pointer-events-none'
                     }`}
                   >
                     {seatWin && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
                         +₹{seatWin}
                       </span>
                     )}
@@ -919,15 +942,15 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                       src={seat.frameSprite}
                       alt={seat.name}
                       referrerPolicy="no-referrer"
-                      className={`w-[44px] h-[44px] min-[390px]:w-[48px] min-[390px]:h-[48px] sm:w-[50px] sm:h-[50px] aspect-square shrink-0 rounded-full object-cover transition ${
+                      className={`w-[54px] h-[54px] min-[390px]:w-[58px] min-[390px]:h-[58px] sm:w-[60px] sm:h-[60px] aspect-square shrink-0 rounded-full object-cover transition ${
                         seatWin
                           ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
                           : isJustJoined
                           ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                          : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
+                          : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
                       }`}
                     />
-                    <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/85 border border-amber-200/20 text-[8px] min-[390px]:text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] min-[390px]:max-w-[54px] sm:max-w-[56px] shadow">
+                    <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[62px] shadow">
                       {seat.name}
                     </span>
                   </button>
@@ -935,10 +958,10 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               })}
           </div>
 
-          {/* Center 7x7 Unobstructed Blue Car Roulette Board */}
+          {/* Wide 7x7 Blue Car Roulette Board */}
           <div
             data-testid="car-roulette-board"
-            className="relative flex-1 min-w-0 max-w-[min(calc(100%-108px),308px,42dvh)] aspect-square mx-auto rounded-[13px] bg-gradient-to-b from-[#1e60d4] via-[#134299] to-[#1a52bd] p-[4px] border-2 border-cyan-300/65 shadow-[0_0_22px_rgba(30,130,255,0.4)]"
+            className="relative w-[min(calc(100%-24px),392px,43dvh)] aspect-square mx-auto rounded-[13px] bg-gradient-to-b from-[#1a56c4] via-[#134299] to-[#174db0] p-[4px] border-2 border-[#39b6ff]/75 shadow-[0_0_24px_rgba(30,130,255,0.45)]"
           >
             <div className="w-full h-full grid grid-cols-7 grid-rows-7 gap-[2.5px]">
               {/* 24 Perimeter Circular Car Brand Medallions */}
@@ -970,7 +993,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                       src={brand.logo}
                       alt={brand.name}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full rounded-full object-contain drop-shadow"
+                      className="w-full h-full rounded-full object-contain scale-[1.03] drop-shadow"
                     />
                   </div>
                 );
@@ -979,37 +1002,19 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               {/* Center 5x5 Futuristic Racing Arena */}
               <div
                 ref={arenaCenterRef}
-                className="relative col-start-2 col-end-7 row-start-2 row-end-7 rounded-[9px] overflow-hidden bg-[#0a1a36] border-2 border-cyan-400/50 flex flex-col justify-between"
+                className="relative col-start-2 col-end-7 row-start-2 row-end-7 rounded-[9px] overflow-hidden bg-[#0a1a36] border-2 border-cyan-400/55 flex flex-col justify-between"
               >
                 {/* Top Racing Track + Glowing Speedometer Dial */}
-                <div className="relative flex-1 overflow-hidden flex flex-col items-center justify-center">
+                <div className="relative flex-1 overflow-hidden flex flex-col items-center justify-center pt-1">
                   <img
                     src="/assets/sprites/car/track_bg.jpg"
                     alt="Race track"
                     referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover opacity-85 pointer-events-none"
+                    className="absolute inset-0 w-full h-full object-cover opacity-90 pointer-events-none"
                   />
 
-                  {/* Live Ticker Strip over top of track */}
-                  <div className="pointer-events-none absolute top-0.5 inset-x-1 h-[15px] rounded bg-black/65 flex items-center overflow-hidden px-1 z-10">
-                    <Volume2 className="w-2.5 h-2.5 text-sky-300 shrink-0 mr-1" />
-                    <div className="overflow-hidden flex-1">
-                      <div className="animate-marquee text-[8.5px] font-bold leading-none">
-                        {[...TICKER_ANNOUNCEMENTS, ...TICKER_ANNOUNCEMENTS].map((item, idx) => (
-                          <span key={idx} className="inline-flex items-center mr-6">
-                            <span className="text-[#8ae3ff]">{item.vip}</span>
-                            <span className="mx-1 text-white">Won</span>
-                            <span className="text-[#ffd23f]">{item.amount}</span>
-                            <span className="mx-1 text-white">in</span>
-                            <span className="text-[#ff5947]">{item.game}</span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
                   {/* Speedometer Countdown Ring */}
-                  <div className="relative z-10 mt-3 w-[60px] h-[60px] rounded-full bg-gradient-to-b from-[#2b3b54] to-[#0c1829] border-2 border-cyan-300/80 shadow-[0_0_18px_rgba(0,220,255,0.65)] flex items-center justify-center">
+                  <div className="relative z-10 w-[60px] h-[60px] sm:w-[68px] sm:h-[68px] rounded-full bg-gradient-to-b from-[#2b3b54] to-[#0c1829] border-2 border-cyan-300/85 shadow-[0_0_20px_rgba(0,220,255,0.7)] flex items-center justify-center">
                     <svg
                       viewBox="0 0 84 84"
                       className={`absolute inset-0 w-full h-full -rotate-90 ${
@@ -1030,29 +1035,29 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                         className="transition-all duration-500"
                       />
                     </svg>
-                    <div className="w-[42px] h-[42px] rounded-full bg-gradient-to-b from-[#077694] to-[#04415e] flex items-center justify-center shadow-inner">
-                      <span className="font-mono text-[22px] font-black text-[#d8ffff] drop-shadow-[0_0_8px_#00f7ff] tabular-nums leading-none">
+                    <div className="w-[70%] h-[70%] rounded-full bg-gradient-to-b from-[#077694] to-[#04415e] flex items-center justify-center shadow-inner">
+                      <span className="font-mono text-[23px] sm:text-[26px] font-black text-[#d8ffff] drop-shadow-[0_0_8px_#00f7ff] tabular-nums leading-none">
                         {phase === 'betting' ? timer : 0}
                       </span>
                     </div>
                   </div>
 
-                  <div className="relative z-10 text-[11px] font-black text-white drop-shadow-[0_2px_4px_#000] mt-0.5">
-                    {phase === 'betting' ? 'Bet Time' : 'Showdown'}
+                  <div className="relative z-10 text-[12.5px] sm:text-[14px] font-black text-white drop-shadow-[0_2px_4px_#000] mt-0.5 tracking-wide">
+                    {phase === 'betting' ? 'Bet Time ..' : 'Showdown ..'}
                   </div>
                 </div>
 
                 {/* Middle 3-Column Last Big-Car Hit Timestamps */}
-                <div className="grid grid-cols-3 divide-x divide-cyan-300/20 bg-gradient-to-b from-[#0c4c7a] to-[#083459] py-1 px-0.5 border-y border-cyan-300/30">
+                <div className="grid grid-cols-3 divide-x divide-cyan-300/25 bg-gradient-to-b from-[#0c5c94] via-[#0b4b7a] to-[#083459] py-1.5 px-1 border-y border-cyan-300/35">
                   {(['ferrari', 'lambo', 'maserati'] as const).map((bigId) => (
                     <div key={bigId} className="flex flex-col items-center text-center min-w-0">
                       <img
                         src={CAR_MAP[bigId].logo}
                         alt={CAR_MAP[bigId].name}
                         referrerPolicy="no-referrer"
-                        className="w-6 h-6 rounded-full object-contain"
+                        className="w-[30px] h-[30px] sm:w-[34px] sm:h-[34px] rounded-full object-contain drop-shadow"
                       />
-                      <span className="mt-0.5 text-[7px] font-bold text-cyan-100 tabular-nums whitespace-nowrap">
+                      <span className="mt-0.5 text-[8px] sm:text-[8.5px] font-bold text-cyan-50 tabular-nums whitespace-nowrap">
                         {lastBigTimes[bigId]}
                       </span>
                     </div>
@@ -1060,12 +1065,12 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                 </div>
 
                 {/* Bottom 6-Icon Car Road + Purple Trend Button */}
-                <div className="bg-[#071a33] px-1 py-1 flex items-center justify-between gap-0.5">
-                  <div className="flex items-center justify-between flex-1 min-w-0">
+                <div className="bg-[#061c38] px-1.5 py-1 flex items-center justify-between gap-1">
+                  <div className="flex items-center justify-between flex-1 min-w-0 gap-0.5">
                     {recent6.map((bid, idx) => (
-                      <div key={idx} className="relative w-5 h-5 flex items-center justify-center">
+                      <div key={idx} className="relative w-[22px] h-[22px] sm:w-[24px] sm:h-[24px] flex items-center justify-center">
                         {idx === recent6.length - 1 && (
-                          <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-0.5 py-[0.5px] rounded-[2px] bg-red-600 text-[5.5px] font-black text-amber-200 leading-none">
+                          <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-1 py-[0.5px] rounded-[3px] bg-[#ea2414] text-[6.5px] font-black text-amber-200 leading-none shadow">
                             NEW
                           </span>
                         )}
@@ -1073,7 +1078,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                           src={CAR_MAP[bid].logo}
                           alt={CAR_MAP[bid].name}
                           referrerPolicy="no-referrer"
-                          className="w-4 h-4 rounded-full object-contain"
+                          className="w-full h-full rounded-full object-contain drop-shadow"
                         />
                       </div>
                     ))}
@@ -1085,17 +1090,17 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                       setSubModal('trend');
                     }}
                     aria-label="Open Car Roulette Trend"
-                    className="w-6 h-5 rounded bg-gradient-to-b from-[#8b8df0] to-[#4f52b8] border border-indigo-200/70 text-white flex items-center justify-center active:scale-90 transition cursor-pointer shrink-0"
+                    className="w-[30px] h-[22px] rounded-[5px] bg-gradient-to-b from-[#8b8df0] to-[#4f52b8] border border-indigo-200/75 text-white flex items-center justify-center active:scale-90 transition cursor-pointer shrink-0 shadow"
                   >
-                    <TrendingUp className="w-3 h-3 stroke-[2.8]" />
+                    <TrendingUp className="w-3.5 h-3.5 stroke-[2.8]" />
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right 3 VIP Seats — positioned cleanly OUTSIDE the right car track */}
-          <div className="w-[50px] min-[390px]:w-[54px] sm:w-[56px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+          {/* Right 3 VIP Seats — overlapping outer right edge of board like reference screenshot */}
+          <div className="pointer-events-none absolute right-[1px] top-[10%] bottom-[10%] w-[60px] min-[390px]:w-[64px] flex flex-col justify-between items-center z-30">
             {seats
               .filter((s) => s.side === 'right')
               .map((seat) => {
@@ -1124,14 +1129,14 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                     }}
                     aria-label={`View ${seat.name}`}
                     data-testid={`car-seat-${seat.id}`}
-                    className={`relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
+                    className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
                       phase === 'betting' || phase === 'result'
                         ? 'translate-x-0 opacity-100'
                         : 'translate-x-10 opacity-0 pointer-events-none'
                     }`}
                   >
                     {seatWin && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
                         +₹{seatWin}
                       </span>
                     )}
@@ -1149,15 +1154,15 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                       src={seat.frameSprite}
                       alt={seat.name}
                       referrerPolicy="no-referrer"
-                      className={`w-[44px] h-[44px] min-[390px]:w-[48px] min-[390px]:h-[48px] sm:w-[50px] sm:h-[50px] aspect-square shrink-0 rounded-full object-cover transition ${
+                      className={`w-[54px] h-[54px] min-[390px]:w-[58px] min-[390px]:h-[58px] sm:w-[60px] sm:h-[60px] aspect-square shrink-0 rounded-full object-cover transition ${
                         seatWin
                           ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
                           : isJustJoined
                           ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                          : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
+                          : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
                       }`}
                     />
-                    <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/85 border border-amber-200/20 text-[8px] min-[390px]:text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] min-[390px]:max-w-[54px] sm:max-w-[56px] shadow">
+                    <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[62px] shadow">
                       {seat.name}
                     </span>
                   </button>
@@ -1166,7 +1171,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
           </div>
 
           {drawingNotice && (
-            <div className="pointer-events-none absolute inset-x-0 top-[68%] z-40 bg-black/85 py-2 px-3 text-center text-[12px] font-bold text-white border-y border-white/15">
+            <div className="pointer-events-none absolute inset-x-0 top-[76%] z-40 bg-black/82 py-2 px-3 text-center text-[12px] font-bold text-white border-y border-white/15">
               {drawingNotice}
             </div>
           )}
@@ -1188,28 +1193,41 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                   }}
                   type="button"
                   onClick={() => placeCarBet(brand.id)}
-                  className={`relative h-[clamp(54px,9.2dvh,76px)] rounded-[7px] overflow-visible flex flex-col items-center justify-between py-1 px-1 border transition cursor-pointer bg-gradient-to-b from-[#081938] via-[#0b2b63] to-[#0f489e] ${
+                  className={`relative h-[clamp(62px,9.8dvh,80px)] rounded-[7px] overflow-hidden flex flex-col items-center justify-between py-1 px-1 border transition cursor-pointer bg-gradient-to-b from-[#071836] via-[#0b2a5e] to-[#114ea8] ${
                     isWin
                       ? 'border-white ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(0,238,255,0.95)] brightness-125'
-                      : 'border-cyan-400/55 active:scale-[0.97] active:brightness-115'
+                      : 'border-[#298cff]/70 active:scale-[0.97] active:brightness-115'
                   }`}
                 >
+                  {/* Subtle Cyber Dot-Hex Overlay */}
+                  <span
+                    className="pointer-events-none absolute inset-0 opacity-25"
+                    style={{
+                      backgroundImage:
+                        'radial-gradient(circle, rgba(120,215,255,0.75) 1px, transparent 1px)',
+                      backgroundSize: '8px 8px',
+                    }}
+                  />
+
                   {/* Top Yellow Pool Counter */}
-                  <span className="relative z-20 text-[11px] font-black text-[#ffe454] tabular-nums leading-none drop-shadow-[0_1px_2px_#000]">
+                  <span className="relative z-20 text-[11px] font-black text-[#ffe440] tabular-nums leading-none drop-shadow-[0_1px_2px_#000]">
                     {poolAmt > 0 ? poolAmt : '\u00A0'}
                   </span>
 
-                  {/* Center Car Medallion + Multiplier */}
-                  <div className="relative flex flex-col items-center justify-center flex-1">
+                  {/* Large Car Medallion + Bold Outlined Multiplier */}
+                  <div className="relative z-10 flex flex-col items-center justify-center flex-1">
                     <img
                       src={brand.logo}
                       alt={brand.name}
                       referrerPolicy="no-referrer"
-                      className="w-[36px] h-[36px] rounded-full object-contain drop-shadow"
+                      className="w-[40px] h-[40px] sm:w-[44px] sm:h-[44px] rounded-full object-contain drop-shadow"
                     />
                     <span
-                      className="-mt-2 text-[15px] font-black text-white tracking-tight leading-none"
-                      style={{ textShadow: '0 1.5px 0 #021433, 0 0 6px #00d9ff' }}
+                      className="-mt-2.5 text-[16px] sm:text-[17px] font-black text-white tracking-tight leading-none"
+                      style={{
+                        textShadow:
+                          '0 1.5px 0 #000, 0 -1px 0 #000, 1.5px 0 0 #000, -1.5px 0 0 #000, 0 0 8px rgba(0,217,255,0.65)',
+                      }}
                     >
                       x{brand.multiplier}
                     </span>
@@ -1227,9 +1245,9 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
           </div>
 
           {/* Period Row Below Cards Matching Reference Photo */}
-          <div className="text-center text-[11px] font-bold text-slate-300/85 mt-1.5 tabular-nums">
+          <div className="text-center text-[11px] font-bold text-slate-300/85 mt-1 tabular-nums">
             Period{' '}
-            <span className="px-2 py-0.5 rounded bg-black/55 text-white font-extrabold">
+            <span className="px-2 py-0.5 rounded bg-black/55 border border-white/10 text-white font-extrabold">
               {period}
             </span>
           </div>
@@ -1245,7 +1263,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
 
         {/* ================= LOWER ACTION BAR + STEEL BALANCE ARCH ================= */}
         <div className="relative z-20 shrink-0 px-3 pt-0.5 flex items-end justify-between">
-          <div className="flex items-center gap-3 pb-1">
+          <div className="flex items-center gap-2.5 pb-1">
             <button
               type="button"
               onClick={() => {
@@ -1259,7 +1277,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                 src="/assets/sprites/dvt/jackpot_badge.png"
                 alt="Jackpot"
                 referrerPolicy="no-referrer"
-                className="w-[46px] h-[46px] object-contain"
+                className="w-[48px] h-[48px] object-contain"
               />
             </button>
             <button
@@ -1277,14 +1295,14 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
 
           <div
             ref={playerBalanceRef}
-            className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#455166] to-[#2e3747] border-t-2 border-x-2 border-[#7f90ad] shadow"
+            className="relative -mb-[2px] px-3.5 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#455166] to-[#2e3747] border-t-2 border-x-2 border-[#7f90ad] shadow"
           >
-            <div className="px-4 py-[2px] rounded-full bg-[#121824] text-[12px] font-black text-[#ffdf66] tabular-nums">
+            <div className="px-4 py-[2px] rounded-full bg-[#121824] text-[12px] font-black text-[#ffdf66] tabular-nums text-center min-w-[92px]">
               ₹{player.balance.toFixed(2)}
             </div>
           </div>
 
-          <div className="flex items-center gap-3 pb-1">
+          <div className="flex items-center gap-2.5 pb-1">
             <button
               ref={onlinePlayersBtnRef}
               type="button"
@@ -1344,7 +1362,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
             >
               <CasinoChip
                 value={val}
-                size="lg"
+                size="tray"
                 selected={selectedChip === val}
                 dimmed={player.balance < val && selectedChip !== val}
               />
@@ -1355,7 +1373,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
             type="button"
             onClick={handleRepeat}
             aria-label="Repeat previous bet"
-            className="w-[52px] h-[52px] min-[380px]:w-[60px] min-[380px]:h-[60px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
+            className="w-[52px] h-[52px] min-[375px]:w-[58px] min-[375px]:h-[58px] sm:w-[62px] sm:h-[62px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
           >
             <img
               src="/assets/sprites/car/btn_repeat.png"

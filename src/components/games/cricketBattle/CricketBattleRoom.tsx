@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { List, MessageCircle, TrendingUp, Users, Volume2, X } from 'lucide-react';
-import { TICKER_ANNOUNCEMENTS } from '../../../data/lobbyData';
+import { List, MessageCircle, TrendingUp, Users, X } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
 import {
@@ -807,7 +806,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
     <div className="fixed inset-0 z-40 bg-[#0b101c] flex items-center justify-center sm:py-3">
       <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-400/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.88)] bg-gradient-to-b from-[#111929] via-[#141e30] to-[#111827] overflow-hidden flex flex-col select-none">
         {/* ================= TOP HEADER BAR ================= */}
-        <div className="relative z-20 shrink-0 flex items-start justify-between px-3 pt-2.5 pb-1">
+        <div className="relative z-20 shrink-0 flex items-start justify-between px-3 pt-2.5 pb-0.5">
           {/* Left Hamburger Menu */}
           <button
             type="button"
@@ -816,13 +815,13 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
               setSubModal('menu');
             }}
             aria-label="Game menu"
-            className="w-10 h-10 rounded-full bg-white/5 border border-white/20 text-white flex items-center justify-center active:scale-90 transition cursor-pointer"
+            className="w-10 h-10 rounded-full bg-white/5 border border-white/25 text-white flex items-center justify-center active:scale-90 transition cursor-pointer"
           >
             <List className="w-5 h-5" />
           </button>
 
           {/* Right: Bonus Pot + Add Cash */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={() => {
@@ -831,13 +830,15 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
               }}
               className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
             >
-              <img
-                src="/assets/sprites/promo_bonus.png"
-                alt="Bonus Pot"
-                referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-full object-cover"
-              />
-              <span className="absolute -top-1 -right-2.5 px-1.5 py-[0.5px] rounded-full bg-gradient-to-b from-[#ff7a18] to-[#d93d00] border border-amber-200/80 text-[8.5px] font-black text-white tabular-nums shadow">
+              <div className="w-9 h-9 rounded-full overflow-hidden border border-amber-300/40 bg-[#2a0b10] shadow">
+                <img
+                  src="/assets/sprites/modal_bonus_pot.png"
+                  alt="Bonus Pot"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-[50%_20%] scale-[1.35]"
+                />
+              </div>
+              <span className="absolute -top-1 -right-2.5 px-1.5 py-[0.5px] rounded-full bg-[#ea2815] border border-amber-200/80 text-[8.5px] font-black text-white tabular-nums shadow">
                 ₹{(player.gullakBalance || 0).toFixed(2)}
               </span>
               <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000]">
@@ -853,13 +854,15 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
               }}
               className="relative flex flex-col items-center active:scale-90 transition cursor-pointer"
             >
-              <img
-                src="/assets/sprites/dvt/add_cash_coin.png"
-                alt="Add Cash"
-                referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-full object-cover"
-              />
-              <span className="notif-ring absolute top-0 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
+              <div className="w-9 h-9 rounded-full overflow-hidden border border-amber-300/60 bg-[#3a2604] shadow">
+                <img
+                  src="/assets/sprites/dvt/add_cash_coin.png"
+                  alt="Add Cash"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-[50%_14%] scale-[1.24]"
+                />
+              </div>
+              <span className="notif-ring absolute -top-0.5 right-0 w-2 h-2 rounded-full bg-red-500 border border-white" />
               <span className="-mt-1 text-[9.5px] font-black text-amber-200 drop-shadow-[0_1px_2px_#000] whitespace-nowrap">
                 Add Cash
               </span>
@@ -875,10 +878,10 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           </span>
         </div>
 
-        {/* ================= MAIN 24-SLOT GREEN CRICKET BOARD + SIDE VIP SEATS ================= */}
-        <div className="relative shrink-0 px-1 flex items-center justify-between gap-1">
-          {/* Left 3 VIP Seats — positioned cleanly OUTSIDE the left cricket track */}
-          <div className="w-[50px] min-[390px]:w-[54px] sm:w-[56px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+        {/* ================= MAIN 24-SLOT GREEN CRICKET BOARD + OVERLAPPING SIDE VIP SEATS ================= */}
+        <div className="relative shrink-0 px-1.5 flex items-center justify-center">
+          {/* Left 3 VIP Seats — overlapping outer left edge of board like reference screenshot */}
+          <div className="pointer-events-none absolute left-[1px] top-[10%] bottom-[10%] w-[60px] min-[390px]:w-[64px] flex flex-col justify-between items-center z-30">
             {seats
               .filter((s) => s.side === 'left')
               .map((seat) => {
@@ -908,14 +911,14 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                     }}
                     aria-label={`View ${seat.name} profile`}
                     data-testid={`cricket-seat-${seat.id}`}
-                    className={`relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
+                    className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
                       phase === 'betting' || phase === 'result'
                         ? 'translate-x-0 opacity-100'
                         : '-translate-x-10 opacity-0 pointer-events-none'
                     }`}
                   >
                     {seatWin && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
                         +₹{seatWin}
                       </span>
                     )}
@@ -933,15 +936,15 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                       src={seat.frameSprite}
                       alt={seat.name}
                       referrerPolicy="no-referrer"
-                      className={`w-[44px] h-[44px] min-[390px]:w-[48px] min-[390px]:h-[48px] sm:w-[50px] sm:h-[50px] aspect-square shrink-0 rounded-full object-cover transition ${
+                      className={`w-[54px] h-[54px] min-[390px]:w-[58px] min-[390px]:h-[58px] sm:w-[60px] sm:h-[60px] aspect-square shrink-0 rounded-full object-cover transition ${
                         seatWin
                           ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
                           : isJustJoined
                           ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                          : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
+                          : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
                       }`}
                     />
-                    <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/85 border border-amber-200/20 text-[8px] min-[390px]:text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] min-[390px]:max-w-[54px] sm:max-w-[56px] shadow">
+                    <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[62px] shadow">
                       {seat.name}
                     </span>
                   </button>
@@ -949,12 +952,12 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
               })}
           </div>
 
-          {/* Center Unobstructed 7x7 Deep Emerald Cricket Board */}
+          {/* Wide 7x7 Deep Emerald Cricket Board */}
           <div
             data-testid="cricket-battle-board"
-            className="relative flex-1 min-w-0 max-w-[min(calc(100%-108px),308px,42dvh)] aspect-square mx-auto rounded-[13px] bg-[#08121f] p-[3.5px] border border-[#2c3a54] shadow-[0_8px_22px_rgba(0,0,0,0.65)]"
+            className="relative w-[min(calc(100%-24px),392px,45dvh)] aspect-square mx-auto rounded-[13px] bg-[#07111e] p-[4px] border border-[#24344d] shadow-[0_10px_26px_rgba(0,0,0,0.7)]"
           >
-            <div className="w-full h-full rounded-[10px] bg-[#0c5d49] p-[4px] grid grid-cols-7 grid-rows-7 gap-[3px]">
+            <div className="w-full h-full rounded-[10px] bg-[#0d5841] p-[4px] grid grid-cols-7 grid-rows-7 gap-[3px]">
               {/* 24 Perimeter IPL Team Tiles */}
               {BOARD_TRACK_24.map((slot) => {
                 const team = CRICKET_TEAM_MAP[slot.teamId];
@@ -979,8 +982,8 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                         : isTrail2
                         ? 'bg-[#5dff9e]/15 border border-[#b4ff70]/65'
                         : isTrail3
-                        ? 'bg-[#107c67] border border-[#8aff9a]/45'
-                        : 'bg-[#107c67] border border-[#34b698]/55'
+                        ? 'bg-[#10785a] border border-[#8aff9a]/45'
+                        : 'bg-[#10785a] border border-[#2aa882]/55'
                     }`}
                   >
                     <img
@@ -1006,7 +1009,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                 />
 
                 {/* Animated Golden-Orange Circular Countdown Dial aligned directly over baked dial */}
-                <div className="pointer-events-none absolute top-[5.2%] left-1/2 -translate-x-1/2 w-[36.5%] aspect-square rounded-full flex items-center justify-center">
+                <div className="pointer-events-none absolute top-[4.8%] left-1/2 -translate-x-1/2 w-[35.5%] aspect-square rounded-full flex items-center justify-center">
                   <div className="relative w-full h-full rounded-full bg-gradient-to-b from-[#ff8800] via-[#d94d00] to-[#992b00] p-[3px] shadow-[0_4px_12px_rgba(0,0,0,0.65)]">
                     <div className="w-full h-full rounded-full bg-[#1a0a00] p-[2.5px] flex items-center justify-center relative">
                       {/* Green Progress Arc */}
@@ -1040,7 +1043,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                       </svg>
                       {/* Inner Golden Coin Face */}
                       <div className="w-[74%] h-[74%] rounded-full bg-gradient-to-b from-[#fff28a] via-[#f5bd22] to-[#c97e06] border border-amber-200/80 flex items-center justify-center shadow-inner">
-                        <span className="text-[19px] sm:text-[22px] font-black text-[#260b00] tabular-nums leading-none">
+                        <span className="text-[21px] sm:text-[24px] font-black text-[#260b00] tabular-nums leading-none">
                           {phase === 'betting' ? timer : 0}
                         </span>
                       </div>
@@ -1049,46 +1052,28 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                 </div>
 
                 {/* Golden Status Label Below Countdown Dial */}
-                <div className="pointer-events-none absolute top-[41.5%] inset-x-0 text-center">
+                <div className="pointer-events-none absolute top-[41%] inset-x-0 text-center">
                   <span
-                    className="text-[12px] sm:text-[13.5px] font-black text-[#ffe678] tracking-wide"
+                    className="text-[13.5px] sm:text-[15px] font-black text-[#ffe678] tracking-wide"
                     style={{
                       textShadow:
                         '0 1.5px 0 #572500, 0 -1px 0 #572500, 1.5px 0 0 #572500, -1.5px 0 0 #572500, 0 2px 6px rgba(0,0,0,0.85)',
                     }}
                   >
-                    {phase === 'betting' ? 'Bet Time ...' : 'Showdown ...'}
+                    {phase === 'betting' ? 'Bet Time' : 'Showdown'}
                   </span>
                 </div>
 
-                {/* Live Floating Winner Marquee Strip */}
-                <div className="pointer-events-none absolute top-[17%] inset-x-1 h-[17px] rounded-[4px] bg-black/62 border border-white/10 flex items-center overflow-hidden px-1 z-10">
-                  <Volume2 className="w-2.5 h-2.5 text-sky-300 shrink-0 mr-1" />
-                  <div className="overflow-hidden flex-1">
-                    <div className="animate-marquee text-[9px] font-bold leading-none">
-                      {[...TICKER_ANNOUNCEMENTS, ...TICKER_ANNOUNCEMENTS].map((item, idx) => (
-                        <span key={idx} className="inline-flex items-center mr-6">
-                          <span className="text-[#8ae3ff] font-bold">{item.vip}</span>
-                          <span className="mx-1 text-white/95">Won</span>
-                          <span className="text-[#ffd23f] font-extrabold">{item.amount}</span>
-                          <span className="mx-1 text-white/95">in</span>
-                          <span className="text-[#ff5947] font-bold">{item.game}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
                 {/* Bottom 6-Icon Winner Road + Purple Trend Button */}
-                <div className="absolute bottom-1 inset-x-1 z-20 flex items-center justify-between gap-0.5 bg-black/68 rounded-[6px] px-1 py-0.5 border border-white/10">
-                  <div className="flex items-center justify-between flex-1 min-w-0 gap-0.5">
+                <div className="absolute bottom-1 inset-x-1 z-20 flex items-center justify-between gap-1 bg-black/55 rounded-[6px] px-1.5 py-1 border border-white/10">
+                  <div className="flex items-center justify-between flex-1 min-w-0 gap-1">
                     {recent6.map((tid, idx) => {
                       const team = CRICKET_TEAM_MAP[tid];
                       const isNewest = idx === recent6.length - 1;
                       return (
-                        <div key={idx} className="relative flex items-center justify-center w-5 h-5">
+                        <div key={idx} className="relative flex items-center justify-center w-[22px] h-[22px] sm:w-[24px] sm:h-[24px]">
                           {isNewest && (
-                            <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-0.5 py-[0.5px] rounded-[2px] bg-red-600 text-[5.5px] font-black text-amber-200 leading-none shadow">
+                            <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-1 py-[0.5px] rounded-[3px] bg-[#ea2414] text-[6.5px] font-black text-amber-200 leading-none shadow">
                               NEW
                             </span>
                           )}
@@ -1096,7 +1081,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                             src={team.logo}
                             alt={team.shortName}
                             referrerPolicy="no-referrer"
-                            className="w-4 h-4 object-contain drop-shadow"
+                            className="w-full h-full object-contain drop-shadow"
                           />
                         </div>
                       );
@@ -1109,17 +1094,17 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                       setSubModal('trend');
                     }}
                     aria-label="Open Cricket Battle Trend"
-                    className="w-6 h-5 rounded-[4px] bg-gradient-to-b from-[#8b8df0] via-[#6669d4] to-[#4b4eb0] border border-indigo-200/80 text-white flex items-center justify-center shadow active:scale-90 transition cursor-pointer shrink-0"
+                    className="w-[30px] h-[22px] rounded-[5px] bg-gradient-to-b from-[#8b8df0] via-[#6669d4] to-[#4b4eb0] border border-indigo-200/80 text-white flex items-center justify-center shadow active:scale-90 transition cursor-pointer shrink-0"
                   >
-                    <TrendingUp className="w-3 h-3 stroke-[2.8]" />
+                    <TrendingUp className="w-3.5 h-3.5 stroke-[2.8]" />
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right 3 VIP Seats — positioned cleanly OUTSIDE the right cricket track */}
-          <div className="w-[50px] min-[390px]:w-[54px] sm:w-[56px] shrink-0 flex flex-col justify-between self-stretch py-1 z-30">
+          {/* Right 3 VIP Seats — overlapping outer right edge of board like reference screenshot */}
+          <div className="pointer-events-none absolute right-[1px] top-[10%] bottom-[10%] w-[60px] min-[390px]:w-[64px] flex flex-col justify-between items-center z-30">
             {seats
               .filter((s) => s.side === 'right')
               .map((seat) => {
@@ -1149,14 +1134,14 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                     }}
                     aria-label={`View ${seat.name} profile`}
                     data-testid={`cricket-seat-${seat.id}`}
-                    className={`relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
+                    className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
                       phase === 'betting' || phase === 'result'
                         ? 'translate-x-0 opacity-100'
                         : 'translate-x-10 opacity-0 pointer-events-none'
                     }`}
                   >
                     {seatWin && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
                         +₹{seatWin}
                       </span>
                     )}
@@ -1174,15 +1159,15 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                       src={seat.frameSprite}
                       alt={seat.name}
                       referrerPolicy="no-referrer"
-                      className={`w-[44px] h-[44px] min-[390px]:w-[48px] min-[390px]:h-[48px] sm:w-[50px] sm:h-[50px] aspect-square shrink-0 rounded-full object-cover transition ${
+                      className={`w-[54px] h-[54px] min-[390px]:w-[58px] min-[390px]:h-[58px] sm:w-[60px] sm:h-[60px] aspect-square shrink-0 rounded-full object-cover transition ${
                         seatWin
                           ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
                           : isJustJoined
                           ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                          : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]'
+                          : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
                       }`}
                     />
-                    <span className="-mt-1 px-1.5 py-[1px] rounded-full bg-black/85 border border-amber-200/20 text-[8px] min-[390px]:text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] min-[390px]:max-w-[54px] sm:max-w-[56px] shadow">
+                    <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[62px] shadow">
                       {seat.name}
                     </span>
                   </button>
@@ -1192,14 +1177,14 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
 
           {/* Exact "The game is drawing a lottery, waiting for the next round!" Banner */}
           {drawingNotice && (
-            <div className="pointer-events-none absolute inset-x-0 top-[68%] z-40 bg-black/82 py-2 px-3 text-center text-[12px] font-bold text-white shadow-lg border-y border-white/10">
+            <div className="pointer-events-none absolute inset-x-0 top-[76%] z-40 bg-black/82 py-2 px-3 text-center text-[12px] font-bold text-white shadow-lg border-y border-white/10">
               {drawingNotice}
             </div>
           )}
         </div>
 
         {/* ================= 4x2 GOLDEN IPL TEAM BETTING CARDS ================= */}
-        <div className="relative z-30 flex-1 min-h-0 px-2.5 pt-1 pb-0.5 flex flex-col justify-center">
+        <div className="relative z-30 flex-1 min-h-0 px-2.5 pt-1.5 pb-1 flex flex-col justify-center">
           <div className="grid grid-cols-4 gap-1.5">
             {CRICKET_TEAMS.map((team) => {
               const poolAmt = tablePools[team.id];
@@ -1214,40 +1199,41 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                   }}
                   type="button"
                   onClick={() => placeTeamBet(team.id)}
-                  className={`relative h-[clamp(54px,9.2dvh,76px)] rounded-[8px] overflow-visible flex flex-col border transition cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.5)] ${
+                  className={`relative h-[clamp(58px,9dvh,74px)] rounded-[7px] overflow-hidden flex flex-col justify-center border transition cursor-pointer bg-gradient-to-b from-[#ecc13c] via-[#d39614] to-[#b57a08] shadow-[0_3px_8px_rgba(0,0,0,0.5)] ${
                     isWinCard
                       ? 'border-white ring-2 ring-[#ffe86b] shadow-[0_0_20px_rgba(255,232,107,0.95)] brightness-110'
-                      : 'border-[#f5cd58]/60 active:scale-[0.97] active:brightness-110'
+                      : 'border-[#f5cd58]/65 active:scale-[0.97] active:brightness-110'
                   }`}
                 >
-                  {/* Top Pool Strip */}
-                  <div className="relative z-20 w-full h-[17px] bg-[#b57f0c] flex items-center justify-center shrink-0">
-                    <span className="text-[11px] font-black text-[#fff38a] tabular-nums drop-shadow-[0_1px_1px_rgba(0,0,0,0.65)]">
-                      {poolAmt > 0 ? poolAmt : ''}
-                    </span>
-                  </div>
+                  {/* Subtle Top Sheen Matching Two-Tone Gold Card */}
+                  <span className="pointer-events-none absolute inset-x-0 top-0 h-[44%] bg-gradient-to-b from-[#ffe27a]/35 to-transparent" />
 
-                  {/* Middle Golden Card Body: Team Crest + Multiplier */}
-                  <div className="relative flex-1 w-full bg-gradient-to-b from-[#e0ab1e] via-[#d49a12] to-[#be840a] flex items-center justify-between px-1.5 overflow-visible">
+                  {/* Pool Total Tucked Above Multiplier */}
+                  {poolAmt > 0 && (
+                    <span className="pointer-events-none absolute top-[2px] right-2 z-20 text-[10.5px] font-black text-[#fff38a] tabular-nums leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.75)]">
+                      {poolAmt}
+                    </span>
+                  )}
+
+                  {/* Large Team Crest + Bold Dark-Brown Multiplier */}
+                  <div className="relative z-10 w-full flex items-center justify-between px-1.5 pt-1">
                     <img
                       src={team.logo}
                       alt={team.shortName}
                       referrerPolicy="no-referrer"
-                      className="w-[34px] h-[34px] object-contain shrink-0 drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.35)]"
+                      className="w-[34px] h-[34px] sm:w-[38px] sm:h-[38px] object-contain shrink-0 drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.35)]"
                     />
-                    <span className="text-[16px] sm:text-[17px] font-black text-[#5c3002] tracking-tight leading-none pr-0.5">
+                    <span className="text-[17px] sm:text-[18.5px] font-black text-[#542900] tracking-tight leading-none pr-0.5">
                       x{team.multiplier}
                     </span>
                   </div>
 
-                  {/* Bottom Player Own Bet Strip */}
-                  <div className="relative z-20 w-full h-[15px] bg-[#9c6908] flex items-center justify-center shrink-0">
-                    {myAmt > 0 && (
-                      <span className="text-[10.5px] font-black text-[#7eff5c] tabular-nums drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
-                        ₹{myAmt}
-                      </span>
-                    )}
-                  </div>
+                  {/* Player Own Bet Pill */}
+                  {myAmt > 0 && (
+                    <span className="absolute bottom-0.5 right-1 z-20 px-1 rounded bg-black/75 text-[9.5px] font-black text-[#7eff5c] tabular-nums leading-tight">
+                      ₹{myAmt}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -1271,7 +1257,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
 
         {/* ================= LOWER ACTION ICONS + CURVED BALANCE ARCH ================= */}
         <div className="relative z-20 shrink-0 px-3 pt-0.5 flex items-end justify-between">
-          <div className="flex items-center gap-3 pb-1">
+          <div className="flex items-center gap-2.5 pb-1">
             <button
               type="button"
               onClick={() => {
@@ -1285,7 +1271,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                 src="/assets/sprites/dvt/jackpot_badge.png"
                 alt="Jackpot Lucky 3Patti"
                 referrerPolicy="no-referrer"
-                className="w-[46px] h-[46px] object-contain drop-shadow"
+                className="w-[48px] h-[48px] object-contain drop-shadow"
               />
             </button>
 
@@ -1296,7 +1282,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                 setSubModal('emote');
               }}
               aria-label="Open Emotes and Chat"
-              className="w-10 h-10 rounded-full bg-white/8 border border-white/20 text-slate-200 flex items-center justify-center active:scale-90 transition cursor-pointer"
+              className="w-10 h-10 rounded-full bg-white/8 border border-white/25 text-slate-200 flex items-center justify-center active:scale-90 transition cursor-pointer"
             >
               <MessageCircle className="w-5 h-5 fill-slate-200/85 text-slate-900" />
             </button>
@@ -1305,14 +1291,14 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           {/* Curved Slate-Steel Balance Arch Matching Cricket Battle Screenshots */}
           <div
             ref={playerBalanceRef}
-            className="relative -mb-[2px] px-3 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#3f4d63] to-[#2e384a] border-t-2 border-x-2 border-[#6e7e99] shadow"
+            className="relative -mb-[2px] px-3.5 pt-1.5 pb-1 rounded-t-2xl bg-gradient-to-b from-[#3f4d63] to-[#2e384a] border-t-2 border-x-2 border-[#6e7e99] shadow"
           >
-            <div className="px-4 py-[2px] rounded-full bg-[#151c29] text-[12px] font-black text-[#ffdf66] tabular-nums">
+            <div className="px-4 py-[2px] rounded-full bg-[#151c29] text-[12px] font-black text-[#ffdf66] tabular-nums text-center min-w-[92px]">
               ₹{player.balance.toFixed(2)}
             </div>
           </div>
 
-          <div className="flex items-center gap-3 pb-1">
+          <div className="flex items-center gap-2.5 pb-1">
             <button
               ref={onlinePlayersBtnRef}
               type="button"
@@ -1326,7 +1312,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                   ? 'border-[#a8ff47] ring-2 ring-[#a8ff47] shadow-[0_0_16px_rgba(168,255,71,0.95)] scale-105'
                   : otherThrowPulse
                   ? 'border-amber-300 scale-105 shadow-[0_0_10px_rgba(251,191,36,0.75)]'
-                  : 'border-white/20'
+                  : 'border-white/25'
               }`}
             >
               {otherWinFloat !== null && (
@@ -1373,7 +1359,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
             >
               <CasinoChip
                 value={val}
-                size="lg"
+                size="tray"
                 selected={selectedChip === val}
                 dimmed={player.balance < val && selectedChip !== val}
               />
@@ -1384,7 +1370,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
             type="button"
             onClick={handleRebet}
             aria-label="Rebet previous round"
-            className="w-[52px] h-[52px] min-[380px]:w-[60px] min-[380px]:h-[60px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
+            className="w-[52px] h-[52px] min-[375px]:w-[58px] min-[375px]:h-[58px] sm:w-[62px] sm:h-[62px] rounded-full active:scale-92 transition cursor-pointer shrink-0"
           >
             <img
               src="/assets/sprites/dvt/btn_rebet.png"

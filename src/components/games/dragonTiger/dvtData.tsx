@@ -30,7 +30,7 @@ export const CHIP_MAP: Record<number, ChipDef> = Object.fromEntries(
 
 export const CasinoChip: React.FC<{
   value: number;
-  size?: 'xs' | 'board' | 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'board' | 'sm' | 'md' | 'lg' | 'tray';
   selected?: boolean;
   dimmed?: boolean;
   className?: string;
@@ -45,6 +45,8 @@ export const CasinoChip: React.FC<{
       ? 'w-9 h-9'
       : size === 'md'
       ? 'w-[46px] h-[46px] sm:w-[54px] sm:h-[54px]'
+      : size === 'tray'
+      ? 'w-[52px] h-[52px] min-[375px]:w-[58px] min-[375px]:h-[58px] sm:w-[62px] sm:h-[62px]'
       : 'w-[62px] h-[62px]';
 
   return (
