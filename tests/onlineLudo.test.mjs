@@ -1,6 +1,8 @@
 import test from 'node:test';
+import { createMatchDeck, dieForSeat } from '../src/components/games/ludo/matchDice.js';
 import assert from 'node:assert/strict';
 import {
+  resolveOnlineDeck,
   playerAt,
   initialState,
   legalMoves,
@@ -136,7 +138,7 @@ for (const mode of ['1v1', '2v2']) {
     test(`${mode} plays all 24 moves when mixed rolls ${mixedRollsMatch ? 'match' : 'differ'}`, t => {
       // Exercise both branches of the per-move coin flip deterministically.
       t.mock.method(crypto, 'getRandomValues', values => values.fill(mixedRollsMatch ? 0 : 1));
-      const r = room(mode);
+      const r = room(mode, createMatchDeck(mode === '1v1' ? 2 : 4));
       const rolls = r.players.map((player, seat) => {
         const restored = JSON.parse(JSON.stringify(r));
         restored.state.turn = seat;
@@ -155,4 +157,33 @@ for (const mode of ['1v1', '2v2']) {
       }
     });
   }
+}
+
+for (const mode of ['1v1', '2v2']) {
+  test(mode + ' restores per-player previews and rolls from the original 24-number room format', () => {
+    const r = room(mode);
+    const count = r.players.length;
+    const stored = r.state.deck;
+    assert.equal(stored.length, 24);
+    assert.ok(stored.every(n => Number.isInteger(n) && n >= 1 && n <= 6));
+    const preview = resolveOnlineDeck(stored, count);
+    assert.equal(preview.length, 24);
+    const restored = JSON.parse(JSON.stringify(r));
+    for (let i = 0; i < 24; i++) {
+      const rolls = r.players.map((player, seat) => {
+        restored.state.turn = seat;
+        restored.state.movesUsed[seat] = i;
+        const next = updateGame(restored, 'roll', player.uid, 0, null, 1, 1100);
+        assert.deepEqual(next.state.deck, stored);
+        assert.equal(next.state.roll, dieForSeat(preview, seat, i));
+        return next.state.roll;
+      });
+      const distinct = new Set(rolls).size;
+      if (i < 6 || i >= 22) assert.equal(distinct, count);
+      else if (i >= 12 && i < 16) assert.equal(distinct, 1);
+      else assert.ok(distinct === 1 || distinct === count);
+    }
+    const legacy = makeDeck([3]);
+    assert.deepEqual(resolveOnlineDeck(legacy, count), legacy);
+  });
 }

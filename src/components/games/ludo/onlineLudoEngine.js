@@ -1,4 +1,4 @@
-import { createMatchDeck, dieForSeat, TOTAL_MOVES } from './matchDice.js';
+import { createMatchDeck, randomInt, dieForSeat, TOTAL_MOVES } from './matchDice.js';
 
 const COLORS = ['yellow', 'blue', 'red', 'green'];
 const OFFSET = { yellow: 0, blue: 13, red: 26, green: 39 };
@@ -15,7 +15,36 @@ function playerAt(uid, name, mode, index) {
   return { uid, name, color: colorsFor(mode)[index], team: index % 2 };
 }
 
-function initialState(count, now, deck = createMatchDeck(count)) {
+// Legacy flat decks always contained four of each face. Reserve those for
+// ongoing games so a reconnect never changes the rest of their sequence.
+function isLegacyFlatDeck(deck) {
+  return [1, 2, 3, 4, 5, 6].every(face => deck.filter(n => n === face).length === 4);
+}
+
+function newOnlineDeck() {
+  let deck;
+  do {
+    deck = Array.from({ length: TOTAL_MOVES }, () => randomInt(6) + 1);
+  } while (isLegacyFlatDeck(deck));
+  return deck;
+}
+
+// The room stores 24 ordinary die values. Fold those base-six digits into
+// a reproducible SplitMix64 stream so all clients build the same match.
+export function resolveOnlineDeck(deck, seatCount) {
+  if (Array.isArray(deck[0]) || isLegacyFlatDeck(deck)) return deck;
+  let seed = deck.reduce((value, face) => value * 6n + BigInt(face - 1), 0n);
+  const uint64 = value => BigInt.asUintN(64, value);
+  return createMatchDeck(seatCount, max => {
+    seed = uint64(seed + 0x9e3779b97f4a7c15n);
+    let z = uint64((seed ^ (seed >> 30n)) * 0xbf58476d1ce4e5b9n);
+    z = uint64((z ^ (z >> 27n)) * 0x94d049bb133111ebn);
+    const bits = (z ^ (z >> 31n)) >> 32n;
+    return Math.floor(Number(bits) * max / 0x100000000);
+  });
+}
+
+function initialState(count, now, deck = newOnlineDeck()) {
   return {
     tokens: Array.from({ length: count }, () => [0, 0, 0, 0]),
     deck,
@@ -146,7 +175,7 @@ function updateGame(room, action, uid, revision, tokenId, die, now) {
     if (action === 'roll' && state.phase === 'roll') {
       const used = state.movesUsed[seat] || 0;
       if (!state.bonus && used >= TOTAL_MOVES) throw Error('No regular moves left.');
-      const rolled = state.bonus ? die : dieForSeat(state.deck, seat, used);
+      const rolled = state.bonus ? die : dieForSeat(resolveOnlineDeck(state.deck, count), seat, used);
       state.roll = rolled;
       if (legalMoves(state.tokens[seat], rolled).length) {
         state.phase = 'move';

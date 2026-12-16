@@ -8,9 +8,9 @@ export function randomInt(max) {
   return a[0] % max;
 }
 
-function shuffle(values) {
+function shuffle(values, draw) {
   for (let i = values.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
+    const j = draw(i + 1);
     [values[i], values[j]] = [values[j], values[i]];
   }
   return values;
@@ -20,14 +20,14 @@ export const MATCH_DICE_RULES =
   'Players roll different numbers on moves 1–6 and 23–24. On moves 7–12 and 17–22, rolls can match or differ. Moves 13–16 are shared.';
 
 /** @returns {(number | number[])[]} */
-export function createMatchDeck(seatCount) {
-  const pool = shuffle(faces.flatMap(face => Array(4).fill(face)));
+export function createMatchDeck(seatCount, draw = randomInt) {
+  const pool = shuffle(faces.flatMap(face => Array(4).fill(face)), draw);
   return pool.map((face, index) => {
     const move = index + 1;
     if (move >= 13 && move <= 16) return face;
     const mixed = (move >= 7 && move <= 12) || (move >= 17 && move <= 22);
-    if (mixed && randomInt(2) === 0) return face;
-    return shuffle([...faces]).slice(0, seatCount);
+    if (mixed && draw(2) === 0) return face;
+    return shuffle([...faces], draw).slice(0, seatCount);
   });
 }
 

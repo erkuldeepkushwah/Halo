@@ -1,4 +1,5 @@
 import './LudoLobby.css';
+import { resolveOnlineDeck } from './onlineLudoEngine.js';
 import { dieForSeat, MATCH_DICE_RULES } from './matchDice.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
@@ -93,7 +94,7 @@ function stakeRoomKey(code: string, createdAt: number) {
 function message(e: unknown) {
   const code = (e as { code?: string } | null)?.code;
   if (code === 'PERMISSION_DENIED' || code === 'permission-denied') {
-    return 'RTDB room permission denied. Publish the updated database.rules.json first.';
+    return 'Your account does not have permission for this room action.';
   }
   return e instanceof Error
     ? e.message.replace(/^Firebase: /, '')
@@ -841,10 +842,12 @@ export function OnlineLudo({
   const myMovesUsed = myIndex >= 0 ? (game?.movesUsed?.[myIndex] ?? 0) : 0;
   const myMovesLeft = Math.max(0, TOTAL_MOVES - myMovesUsed);
   const deck = game?.deck;
-  const myDeck = useMemo(
-    () => deck && myIndex >= 0 ? deck.map((_, i) => dieForSeat(deck, myIndex, i)) : [],
-    [deck, myIndex]
-  );
+  const playerCount = room?.players.length ?? 0;
+  const myDeck = useMemo(() => {
+    if (!deck || myIndex < 0) return [];
+    const rolls = resolveOnlineDeck(deck, playerCount);
+    return rolls.map((_, i) => dieForSeat(rolls, myIndex, i));
+  }, [deck, myIndex, playerCount]);
   const myUpcomingMoves = useMemo(
     () => myDeck.slice(myMovesUsed, myMovesUsed + 9),
     [myDeck, myMovesUsed]
