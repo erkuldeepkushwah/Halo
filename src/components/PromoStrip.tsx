@@ -31,6 +31,7 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
       id: 'free_gift',
       label: 'Free Gift',
       sprite: '/assets/sprites/promo_free_gift.png',
+      redDot: true,
     },
     {
       id: 'scratch_card',
@@ -54,6 +55,7 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
       id: 'vip',
       label: 'VIP',
       sprite: '/assets/sprites/promo_vip.png',
+      redDot: true,
     },
     {
       id: 'more',
@@ -81,7 +83,7 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
 
       <nav
         aria-label="Promotions and rewards"
-        className="relative z-30 shrink-0 grid grid-cols-6 gap-1 sm:gap-2.5 px-2 sm:px-4 pt-1 pb-1.5 select-none"
+        className="relative z-30 shrink-0 grid grid-cols-6 gap-1 min-[375px]:gap-1.5 sm:gap-2.5 px-1.5 min-[375px]:px-2.5 sm:px-4 pt-1 pb-1 select-none"
       >
         {items.map((item) => (
           <button
@@ -98,9 +100,9 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
                 onOpenModal(item.id);
               }
             }}
-            className="relative flex flex-col items-center justify-start group cursor-pointer active:scale-92 transition-transform focus-visible:outline-2 focus-visible:outline-amber-300 rounded-xl py-0.5 px-0.5 min-w-0"
+            className="relative flex flex-col items-center justify-start group cursor-pointer active:scale-92 transition-transform focus-visible:outline-2 focus-visible:outline-amber-300 rounded-xl py-0.5 px-0 min-w-0"
           >
-            <div className="relative w-[48px] h-[48px] sm:w-[54px] sm:h-[54px] md:w-[58px] md:h-[58px] aspect-square shrink-0 rounded-full flex items-center justify-center bg-emerald-950/50">
+            <div className="relative w-full max-w-[46px] min-[375px]:max-w-[50px] sm:max-w-[56px] md:max-w-[58px] aspect-square shrink-0 rounded-full flex items-center justify-center bg-[#094730] ring-1 ring-emerald-200/20 shadow-[0_4px_10px_rgba(0,0,0,0.45)]">
               <img
                 src={item.sprite}
                 alt={item.label}
@@ -108,14 +110,22 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
                 decoding="async"
                 fetchPriority="high"
                 referrerPolicy="no-referrer"
-                className={`w-full h-full rounded-full object-cover object-center shadow-[0_4px_8px_rgba(0,0,0,0.4)] group-hover:scale-105 transition-transform block ${
+                className={`w-full h-full rounded-full object-cover object-center group-hover:scale-105 transition-transform block ${
                   item.id === 'more' && moreOpen ? 'ring-2 ring-amber-300' : ''
                 }`}
               />
 
+              {/* Mask the partial baked speech-bubble corner on promo_bonus.png so the live ₹ badge sits cleanly */}
+              {item.id === 'bonus_pot' && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 right-0 w-[40%] h-[42%] rounded-tr-full bg-[radial-gradient(circle_at_75%_25%,#0c563a_58%,transparent_100%)]"
+                />
+              )}
+
               {/* Top-right orange Gullak badge on Bonus */}
               {item.badgeText && (
-                <span className="absolute -top-1 -right-1.5 z-10 px-1.5 py-[1px] rounded-full bg-gradient-to-b from-[#ff9824] to-[#d95300] border border-amber-200/90 text-[8.5px] sm:text-[9.5px] font-black text-white shadow-[0_2px_4px_rgba(0,0,0,0.55)] tabular-nums leading-none whitespace-nowrap">
+                <span className="absolute -top-1 -right-1 z-10 px-1.5 py-[1.5px] rounded-full bg-gradient-to-b from-[#ff9f26] to-[#db5500] border border-[#ffe38a] text-[8.5px] min-[375px]:text-[9px] sm:text-[9.5px] font-black text-white shadow-[0_2px_4px_rgba(0,0,0,0.55)] tabular-nums leading-none whitespace-nowrap">
                   {item.badgeText}
                 </span>
               )}
@@ -126,7 +136,7 @@ export const PromoStrip: React.FC<PromoStripProps> = ({ player, onOpenModal }) =
               )}
             </div>
 
-            <span className="promo-label-shadow mt-1 text-[9.5px] sm:text-[10.5px] font-extrabold text-white leading-[1.15] text-center tracking-tight w-full break-words">
+            <span className="promo-label-shadow -mt-2 relative z-10 text-[8.5px] min-[375px]:text-[9.5px] sm:text-[10.5px] font-extrabold text-white leading-none text-center tracking-tighter whitespace-nowrap">
               {item.label}
             </span>
           </button>

@@ -818,12 +818,12 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
   }
 
   return (
-    <div className="w-full h-[100dvh] max-h-[100dvh] lobby-felt-bg flex items-center justify-center sm:py-3 sm:px-4 overflow-hidden">
+    <div className="w-full h-full max-h-full lobby-felt-bg flex items-center justify-center sm:py-3 sm:px-4 overflow-hidden">
       {/* Main Responsive Lobby Container (fills 100% on phone, balanced arcade dashboard on tablet & desktop) */}
       <div
         onTouchStart={handleSwipeStart}
         onTouchEnd={handleSwipeEnd}
-        className="relative w-full sm:max-w-[460px] md:max-w-[720px] lg:max-w-[840px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.7)] lobby-felt-bg overflow-hidden flex flex-col"
+        className="relative w-full sm:max-w-[460px] md:max-w-[720px] lg:max-w-[840px] h-full max-h-full sm:h-[850px] sm:max-h-[94%] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/30 sm:shadow-[0_24px_70px_rgba(0,0,0,0.7)] lobby-felt-bg overflow-hidden flex flex-col"
       >
         {/* Soft Floating Bokeh Orbs */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">

@@ -101,9 +101,9 @@ export const CategorySwitcher: React.FC<CategorySwitcherProps> = ({
   };
 
   return (
-    <div className="relative z-20 shrink-0 flex items-center justify-between px-2.5 sm:px-5 pb-5 pt-1.5 select-none">
+    <div className="relative z-20 shrink-0 flex items-center justify-between px-2 sm:px-5 pb-6 sm:pb-7 pt-1 select-none">
       {/* Left symmetrical spacer balancing the Lucky Spin dock */}
-      <div className="w-[48px] sm:w-[56px] shrink-0" aria-hidden="true" />
+      <div className="w-[44px] min-[375px]:w-[48px] sm:w-[56px] shrink-0" aria-hidden="true" />
 
       {/* Center switcher group */}
       <div className="flex items-center justify-center gap-2 sm:gap-4 min-w-0">
@@ -181,7 +181,7 @@ export const CategorySwitcher: React.FC<CategorySwitcherProps> = ({
       </div>
 
       {/* Right docked Lucky Spin shortcut (non-overlapping with lobby grid & bottom nav) */}
-      <div className="w-[48px] sm:w-[56px] shrink-0 flex justify-center">
+      <div className="w-[44px] min-[375px]:w-[48px] sm:w-[56px] shrink-0 flex justify-center">
         {onOpenLuckySpin && (
           <button
             type="button"
