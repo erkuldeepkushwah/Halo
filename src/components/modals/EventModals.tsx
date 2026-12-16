@@ -542,7 +542,7 @@ export const GiftCodeModal: React.FC<{
       setStatus({ type: 'err', text: 'Please enter a Gift Code first.' });
       return;
     }
-    if (redeemedCodes.includes(clean) && clean !== 'WELCOME12') {
+    if (redeemedCodes.includes(clean) && clean !== 'WELCOME12' && clean !== 'WELCOME24') {
       soundFX.playLoss();
       setStatus({ type: 'err', text: 'This Gift Code has already been claimed!' });
       return;
