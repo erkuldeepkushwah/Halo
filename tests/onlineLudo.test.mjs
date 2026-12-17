@@ -187,3 +187,117 @@ for (const mode of ['1v1', '2v2']) {
     assert.deepEqual(resolveOnlineDeck(legacy, count), legacy);
   });
 }
+
+function magicRoom(mode = '2v2') {
+  const n = mode === '1v1' ? 2 : 4;
+  return {
+    mode,
+    variant: 'magic',
+    entryAmount: 50,
+    status: 'playing',
+    players: Array.from({ length: n }, (_, i) => playerAt('u' + i, 'Player ' + i, mode, i)),
+    state: initialState(n, 1000, undefined, true),
+  };
+}
+
+test('online magic mode: yard start -1, opens on 6, random roll ignores 24-move deck, 3 sixes pass turn', () => {
+  let r = magicRoom('1v1');
+  assert.deepEqual(r.state.tokens[0], [-1, -1, -1, -1]);
+  assert.equal(r.state.magic.pickups.length, 9);
+  assert.deepEqual(legalMoves([-1, -1, -1, -1], 4, true), []);
+  assert.deepEqual(legalMoves([-1, -1, -1, -1], 6, true), [0, 1, 2, 3]);
+  assert.equal(seatScore([-1, -1, 0, 5]), 5);
+
+  // Rolling a 4 with all tokens in yard advances turn cleanly
+  r = updateGame(r, 'roll', 'u0', 0, null, 4, 1100);
+  assert.equal(r.state.roll, 4);
+  assert.equal(r.state.turn, 1);
+  assert.equal(r.state.movesUsed[0], 0);
+
+  // Player 1 rolls three consecutive 6s -> third 6 caps extra move and ends turn
+  r = updateGame(r, 'roll', 'u1', 1, null, 6, 1200);
+  assert.equal(r.state.phase, 'move');
+  r = updateGame(r, 'move', 'u1', 2, 0, 0, 1300);
+  assert.equal(r.state.tokens[1][0], 0);
+  assert.equal(r.state.turn, 1);
+  assert.equal(r.state.streak, 1);
+
+  r = updateGame(r, 'roll', 'u1', 3, null, 6, 1400);
+  r = updateGame(r, 'move', 'u1', 4, 0, 0, 1500);
+  assert.equal(r.state.tokens[1][0], 6);
+  assert.equal(r.state.turn, 1);
+  assert.equal(r.state.streak, 2);
+
+  r = updateGame(r, 'roll', 'u1', 5, null, 6, 1600);
+  r = updateGame(r, 'move', 'u1', 6, 0, 0, 1700);
+  assert.equal(r.state.tokens[1][0], 12);
+  assert.equal(r.state.turn, 0);
+  assert.equal(r.state.streak, 0);
+  assert.ok(r.state.magic.lastEvent.includes('threesix:1'));
+});
+
+test('online magic mode: shifting pickups, Breaker wall block & smash, +1 extra move, Magic Dice, and yard capture', () => {
+  let r = magicRoom('2v2');
+  r.state.tokens[0] = [3, -1, -1, -1];
+  r.state.tokens[1] = [44, -1, -1, -1]; // Blue global 5
+  r.state.magic.pickups = [
+    { id: 'p-plus1', kind: 'plus1', perimIndex: 4 },
+    { id: 'p-dice', kind: 'dice', perimIndex: 6 },
+    { id: 'p-breaker', kind: 'breaker', perimIndex: 7 },
+  ];
+
+  // Player 0 moves 1 to global 4 -> collects +1 pickup and relocates it
+  r = updateGame(r, 'roll', 'u0', 0, null, 1, 1100);
+  r = updateGame(r, 'move', 'u0', 1, 0, 0, 1200);
+  assert.equal(r.state.magic.inventory[0].plus1, 1);
+  const movedPickup = r.state.magic.pickups[0];
+  assert.notEqual(movedPickup.perimIndex, 4);
+  assert.equal(r.state.turn, 1);
+
+  // Player 1 lands on Blue global 4 (step 42 -> step 43) and captures Yellow back to -1
+  r.state.tokens[1][0] = 42; // global 3
+  r = updateGame(r, 'roll', 'u1', 2, null, 1, 1300);
+  r = updateGame(r, 'move', 'u1', 3, 0, 0, 1400);
+  assert.equal(r.state.tokens[0][0], -1);
+  assert.equal(r.state.turn, 1);
+  assert.equal(r.state.bonus, true);
+
+  // Player 1 gives turn back with small roll; jump back to Player 0 testing +1, Magic Dice, and Breaker
+  r = updateGame(r, 'roll', 'u1', 4, null, 2, 1500);
+  r = updateGame(r, 'move', 'u1', 5, 0, 0, 1600);
+  // Seat 2 (red) has all tokens in yard -> roll 2 auto-passes to seat 3 -> roll 2 auto-passes to seat 0
+  r = updateGame(r, 'roll', 'u2', 6, null, 2, 1700);
+  r = updateGame(r, 'roll', 'u3', 7, null, 2, 1800);
+  assert.equal(r.state.turn, 0);
+
+  // Player 0 has +1 and uses it + gets extra roll even when rolling a 3 with all tokens in yard!
+  r = updateGame(r, 'plus1', 'u0', 8, null, 0, 1900);
+  assert.equal(r.state.magic.inventory[0].plus1, 0);
+  assert.equal(r.state.magic.extraArmed, true);
+  r = updateGame(r, 'roll', 'u0', 9, null, 3, 2000);
+  assert.equal(r.state.turn, 0);
+  assert.equal(r.state.bonus, true);
+  assert.equal(r.state.magic.extraArmed, false);
+
+  // Player 0 uses Magic Dice (face 6) to open token 0 from yard, and places Breaker to block enemy Blue
+  r.state.magic.inventory[0].dice = 1;
+  r.state.magic.inventory[0].breaker = 1;
+  r = updateGame(r, 'breaker', 'u0', 10, 16, 0, 2100); // global 16 (Blue step 3)
+  assert.equal(r.state.magic.barriers.length, 1);
+  assert.equal(r.state.magic.barriers[0].perimIndex, 16);
+  r = updateGame(r, 'magicDice', 'u0', 11, 6, 6, 2200);
+  assert.equal(r.state.phase, 'move');
+  assert.equal(r.state.roll, 6);
+  r = updateGame(r, 'move', 'u0', 12, 0, 0, 2300); // bonus roll on 6
+  r = updateGame(r, 'roll', 'u0', 13, null, 2, 2400);
+  r = updateGame(r, 'move', 'u0', 14, 0, 0, 2500);
+  assert.equal(r.state.turn, 1);
+
+  // Enemy Blue (seat 1) at step 1 (global 14) rolls 5 -> would reach step 6 (global 19), halted at step 3 (global 16)!
+  r.state.tokens[1][1] = 1;
+  r = updateGame(r, 'roll', 'u1', 15, null, 5, 2600);
+  r = updateGame(r, 'move', 'u1', 16, 1, 0, 2700);
+  assert.equal(r.state.tokens[1][1], 3);
+  assert.equal(r.state.magic.barriers.length, 0);
+});
+

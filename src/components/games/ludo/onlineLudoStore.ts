@@ -2,11 +2,21 @@ import { get, onValue, ref, runTransaction } from 'firebase/database';
 import { auth, db, playerPath } from '../../../firebase';
 import { randomInt } from './matchDice.js';
 import type { LudoColor } from './ludoTypes';
+import type { MagicBarrier, MagicInventory, MagicPickup } from './magicLudo';
 import { playerAt, initialState, updateGame } from './onlineLudoEngine.js';
 
 export type Mode = '1v1' | '2v2';
+export type Variant = 'classic' | 'magic';
 export type EntryAmount = 0 | 10 | 20 | 50 | 100;
 export type RoomPlayer = { uid: string; name: string; color: LudoColor; team: number };
+export type OnlineMagicBarrier = MagicBarrier & { ownerTeam?: number };
+export type OnlineMagicState = {
+  pickups?: MagicPickup[];
+  barriers?: OnlineMagicBarrier[];
+  inventory?: MagicInventory[] | Record<string, MagicInventory>;
+  extraArmed?: boolean;
+  lastEvent?: string;
+};
 export type Game = {
   tokens: number[][];
   deck: (number | number[])[];
@@ -20,9 +30,11 @@ export type Game = {
   revision: number;
   deadline: number;
   winner: number;
+  magic?: OnlineMagicState;
 };
 export type Room = {
   mode: Mode;
+  variant?: Variant;
   entryAmount: number;
   owner: string;
   createdAt: number;
@@ -44,22 +56,31 @@ export async function peekRoom(code: string): Promise<Room | null> {
 }
 
 export async function callRoom(data: Record<string, unknown>): Promise<{
-  data: { code: string; entryAmount: number; createdAt: number; alreadyMember?: boolean; mode: Mode };
+  data: {
+    code: string;
+    entryAmount: number;
+    createdAt: number;
+    alreadyMember?: boolean;
+    mode: Mode;
+    variant: Variant;
+  };
 }> {
   const user = auth.currentUser;
   if (!user || user.isAnonymous) throw Error('Sign in with your Halo account.');
   const nameSnap = await get(ref(db, playerPath(user.uid) + '/profile/playerName'));
   const name = nameSnap.val();
   if (typeof name !== 'string' || !name.trim()) throw Error('Complete your Halo profile first.');
-  const { action, mode, code, revision, tokenId, entryAmount, balance } = data;
+  const { action, mode, variant, code, revision, tokenId, face, entryAmount, balance } = data;
   if (action === 'create') {
     if (mode !== '1v1' && mode !== '2v2') throw Error('Invalid mode.');
+    const safeVariant: Variant = variant === 'magic' ? 'magic' : 'classic';
     const safeEntry = [0, 10, 20, 50, 100].includes(Number(entryAmount)) ? Number(entryAmount) : 0;
     const createdAt = now();
     for (let i = 0; i < 15; i++) {
       const c = String(100000 + randomInt(900000));
       const room: Room = {
         mode,
+        ...(safeVariant === 'magic' ? { variant: 'magic' as const } : {}),
         entryAmount: safeEntry,
         owner: user.uid,
         createdAt,
@@ -67,12 +88,14 @@ export async function callRoom(data: Record<string, unknown>): Promise<{
         players: [playerAt(user.uid, name, mode, 0) as RoomPlayer],
       };
       const result = await runTransaction(ref(db, 'haloLudoRooms/' + c), old => old === null ? room : undefined, { applyLocally: false });
-      if (result.committed) return { data: { code: c, entryAmount: safeEntry, createdAt, mode } };
+      if (result.committed) return { data: { code: c, entryAmount: safeEntry, createdAt, mode, variant: safeVariant } };
     }
     throw Error('Could not allocate a room. Try again.');
   }
   if (typeof code !== 'string' || !/^[1-9]\d{5}$/.test(code)) throw Error('Enter a valid 6-digit code.');
-  if (!['join', 'leave', 'roll', 'move', 'timeout'].includes(String(action))) throw Error('Invalid action.');
+  if (!['join', 'leave', 'roll', 'move', 'timeout', 'plus1', 'magicDice', 'breaker'].includes(String(action))) {
+    throw Error('Invalid action.');
+  }
   const roomRef = ref(db, 'haloLudoRooms/' + code);
   const existingSnap = await get(roomRef);
   if (!existingSnap.exists()) throw Error('Room not found.');
@@ -87,13 +110,19 @@ export async function callRoom(data: Record<string, unknown>): Promise<{
     }
   }
 
-  const die = action === 'roll' ? randomInt(6) + 1 : 0;
+  const die =
+    action === 'roll'
+      ? randomInt(6) + 1
+      : action === 'magicDice'
+      ? Number(face ?? tokenId ?? 0)
+      : 0;
   let problem = '';
   let alreadyMember = false;
   let joinedRoomMeta = {
     entryAmount: Number(existingRoom.entryAmount) || 0,
     createdAt: Number(existingRoom.createdAt) || 0,
     mode: existingRoom.mode,
+    variant: (existingRoom.variant === 'magic' ? 'magic' : 'classic') as Variant,
   };
 
   const result = await runTransaction(roomRef, value => {
@@ -105,10 +134,12 @@ export async function callRoom(data: Record<string, unknown>): Promise<{
         if (room.status === 'closed') throw Error('Room is closed.');
         if (mode && mode !== room.mode) throw Error('This code belongs to a different mode.');
         const roomEntry = Number(room.entryAmount) || 0;
+        const roomVariant: Variant = room.variant === 'magic' ? 'magic' : 'classic';
         joinedRoomMeta = {
           entryAmount: roomEntry,
           createdAt: Number(room.createdAt) || 0,
           mode: room.mode,
+          variant: roomVariant,
         };
         if (index >= 0) {
           alreadyMember = true;
@@ -122,7 +153,12 @@ export async function callRoom(data: Record<string, unknown>): Promise<{
         if (room.players.length >= count) throw Error('Room is full.');
         const players = [...room.players, playerAt(user.uid, name, room.mode, room.players.length) as RoomPlayer];
         if (players.length === count) {
-          return { ...room, players, status: 'playing', state: initialState(count, now()) };
+          return {
+            ...room,
+            players,
+            status: 'playing',
+            state: initialState(count, now(), undefined, roomVariant === 'magic'),
+          };
         }
         return { ...room, players };
       }
@@ -143,6 +179,7 @@ export async function callRoom(data: Record<string, unknown>): Promise<{
       entryAmount: joinedRoomMeta.entryAmount,
       createdAt: joinedRoomMeta.createdAt,
       mode: joinedRoomMeta.mode,
+      variant: joinedRoomMeta.variant,
       alreadyMember,
     },
   };

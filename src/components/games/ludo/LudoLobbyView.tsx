@@ -189,7 +189,7 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
                     <small>{isJoinedThis
                       ? remSec > 5 ? 'Match starts soon...' : 'Finding players...'
                       : contest.isMagic
-                      ? `${contest.playerCount} Players · +1, Dice & Breaker`
+                      ? `${contest.playerCount} Players · Dice only`
                       : `${contest.playerCount} Players · ${TOTAL_MOVES} ${gameMode === 'snakes' ? 'Moves' : 'Steps'}`}</small>
                   </div>
                   <div>

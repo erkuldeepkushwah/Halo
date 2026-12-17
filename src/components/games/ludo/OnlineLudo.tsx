@@ -24,7 +24,14 @@ import type { GameBalanceAdjuster } from '../../../wallet';
 import { soundFX } from '../../../utils/sound';
 import { LudoBoard } from './LudoBoard';
 import { CountdownAvatar, DiceFace, SkipDots } from './LudoPieces';
+import { MagicBreakerIcon, MagicDiceIcon, MagicPlusOneIcon } from './MagicIcons';
 import { MatchResultScreen } from './MatchResultScreen';
+import {
+  MagicBarrier,
+  MagicInventory,
+  MagicPickup,
+  VALID_MAGIC_PERIM_INDICES,
+} from './magicLudo';
 import {
   COLOR_THEME,
   Coord,
@@ -34,14 +41,52 @@ import {
   MAX_SKIPS,
   TOTAL_MOVES,
   calculateSeatScore,
+  canTokenMove,
   getBoardCorners,
   getTokenGridCoord,
 } from './ludoTypes';
 import { callRoom } from './onlineLudoStore';
-import type { EntryAmount, Game, Mode, Room } from './onlineLudoStore';
+import type { EntryAmount, Game, Mode, Room, Variant } from './onlineLudoStore';
 
 const ENTRY_AMOUNTS: readonly EntryAmount[] = [0, 10, 20, 50, 100];
 const ONLINE_TURN_SECONDS = 60;
+
+function toArray<T>(val: unknown): T[] {
+  if (Array.isArray(val)) return val.filter(Boolean) as T[];
+  if (val && typeof val === 'object') return Object.values(val).filter(Boolean) as T[];
+  return [];
+}
+
+const SeatMagicPill: React.FC<{ inv?: MagicInventory }> = ({
+  inv = { plus1: 0, dice: 0, breaker: 0 },
+}) => (
+  <div className="flex items-center gap-0.5 rounded-full bg-[#09144a]/85 border border-indigo-300/35 px-1 py-0.5 shadow-sm shrink-0">
+    <div className="relative w-[16px] h-[16px] flex items-center justify-center">
+      <MagicPlusOneIcon className="w-[16px] h-[16px]" />
+      {inv.plus1 > 0 && (
+        <span className="absolute -bottom-1 -right-1 min-w-[9px] h-[9px] px-0.5 rounded-full bg-amber-400 text-amber-950 text-[7px] font-black flex items-center justify-center leading-none">
+          {inv.plus1}
+        </span>
+      )}
+    </div>
+    <div className="relative w-[16px] h-[16px] flex items-center justify-center">
+      <MagicDiceIcon className="w-[16px] h-[16px]" />
+      {inv.dice > 0 && (
+        <span className="absolute -bottom-1 -right-1 min-w-[9px] h-[9px] px-0.5 rounded-full bg-amber-400 text-amber-950 text-[7px] font-black flex items-center justify-center leading-none">
+          {inv.dice}
+        </span>
+      )}
+    </div>
+    <div className="relative w-[16px] h-[16px] flex items-center justify-center">
+      <MagicBreakerIcon className="w-[16px] h-[16px]" />
+      {inv.breaker > 0 && (
+        <span className="absolute -bottom-1 -right-1 min-w-[9px] h-[9px] px-0.5 rounded-full bg-amber-400 text-amber-950 text-[7px] font-black flex items-center justify-center leading-none">
+          {inv.breaker}
+        </span>
+      )}
+    </div>
+  </div>
+);
 
 interface StakeLedgerEntry {
   entryAmount: number;
@@ -91,10 +136,12 @@ function stakeRoomKey(code: string, createdAt: number) {
   return `${code}:${createdAt}`;
 }
 
-function message(e: unknown) {
+function message(e: unknown, isMagicAttempt = false) {
   const code = (e as { code?: string } | null)?.code;
   if (code === 'PERMISSION_DENIED' || code === 'permission-denied') {
-    return 'Your account does not have permission for this room action.';
+    return isMagicAttempt
+      ? 'Permission denied. Publish the updated database.rules.json to enable Online Magic rooms.'
+      : 'Your account does not have permission for this room action.';
   }
   return e instanceof Error
     ? e.message.replace(/^Firebase: /, '')
@@ -132,12 +179,12 @@ function useAnimatedTokens(
     let lastSoundStep = -1;
     const copy = (v: number[][]) => v.map((row) => [...row]);
 
-    // Check if an opponent pawn was captured (dropped from > 0 back to start 0)
+    // Check if an opponent pawn was captured (dropped from > 0 back to 0 in Classic, or >= 0 back to -1 in Magic)
     if (from && curRoom) {
       target.forEach((row, seatIdx) =>
         row.forEach((end, id) => {
           const start = from[seatIdx]?.[id];
-          if (start !== undefined && start > 0 && end === 0) {
+          if (start !== undefined && ((start > 0 && end === 0) || (start >= 0 && end === -1))) {
             const color = curRoom.players[seatIdx]?.color;
             if (color) {
               const coord = getTokenGridCoord(color, start);
@@ -153,7 +200,7 @@ function useAnimatedTokens(
       target.forEach((row, seat) =>
         row.forEach((end, id) => {
           const start = from[seat]?.[id];
-          if (start !== undefined && start >= 0 && end > start && end - start <= 6) {
+          if (start !== undefined && start >= -1 && end > start && end - start <= 6) {
             moving = { seat, id, start, end };
           }
         })
@@ -247,6 +294,7 @@ export function OnlineLudo({
   const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
   const [screen, setScreen] = useState<'setup' | 'room'>('setup');
   const [selectedMode, setSelectedMode] = useState<Mode>(mode);
+  const [selectedVariant, setSelectedVariant] = useState<Variant>('classic');
   const [entryAmount, setEntryAmount] = useState<EntryAmount>(0);
   const [code, setCode] = useState('');
   const [input, setInput] = useState('');
@@ -263,6 +311,8 @@ export function OnlineLudo({
   const [inspectedSeatColor, setInspectedSeatColor] = useState<LudoColor | null>(null);
   const [bannerText, setBannerText] = useState<string | null>(null);
   const [captureFlash, setCaptureFlash] = useState<{ coord: Coord; id: number } | null>(null);
+  const [magicDicePickerOpen, setMagicDicePickerOpen] = useState(false);
+  const [breakerTargetMode, setBreakerTargetMode] = useState(false);
   const [lastDiceByColor, setLastDiceByColor] = useState<Partial<Record<LudoColor, number>>>({
     yellow: 1,
     blue: 1,
@@ -304,6 +354,8 @@ export function OnlineLudo({
     balance,
     entryAmount,
     selectedMode,
+    selectedVariant,
+    isMagicRoom: room?.variant === 'magic',
     code,
     onAdjustBalance,
     onRecordMatchOutcome,
@@ -313,6 +365,8 @@ export function OnlineLudo({
     balance,
     entryAmount,
     selectedMode,
+    selectedVariant,
+    isMagicRoom: room?.variant === 'magic',
     code,
     onAdjustBalance,
     onRecordMatchOutcome,
@@ -585,7 +639,7 @@ export function OnlineLudo({
         setScreen('setup');
       }
     } catch (e) {
-      const msg = message(e);
+      const msg = message(e, data.variant === 'magic' || cur.isMagicRoom);
       setError(msg);
       setNeedCashError(msg.toLowerCase().includes('insufficient balance'));
     } finally {
@@ -623,7 +677,7 @@ export function OnlineLudo({
   );
   const myIndex = room?.players.findIndex((p) => p.uid === uid) ?? -1;
 
-  // Track dice rolls, turn chimes, skips, and countdown ticks
+  // Track dice rolls, Magic events, turn chimes, skips, and countdown ticks
   useEffect(() => {
     if (!room || !game) {
       prevTurnRef.current = null;
@@ -635,6 +689,7 @@ export function OnlineLudo({
 
     const turnChanged = prevTurnRef.current !== null && prevTurnRef.current !== game.turn;
     const revChanged = prevRevisionRef.current !== null && prevRevisionRef.current !== game.revision;
+    const isMagic = room.variant === 'magic';
 
     if (prevRevisionRef.current === null && game.roll > 0 && game.phase === 'move') {
       const c = room.players[game.turn]?.color;
@@ -644,9 +699,70 @@ export function OnlineLudo({
     }
 
     if (revChanged) {
+      setMagicDicePickerOpen(false);
+      setBreakerTargetMode(false);
+
       const rollerIdx = turnChanged ? prevTurnRef.current : game.turn;
       const rollerPlayer = rollerIdx !== null ? room.players[rollerIdx] : undefined;
       const rollerColor = rollerPlayer?.color;
+
+      // Sync Magic notifications & audio FX across all clients
+      const eventStr = isMagic ? game.magic?.lastEvent || '' : '';
+      const eventParts = eventStr ? eventStr.split('|') : [];
+      let showedMagicEvent = false;
+
+      for (const part of eventParts) {
+        const [kind, arg1, arg2] = part.split(':');
+        const actorIdx = Number(arg1);
+        const actor = Number.isInteger(actorIdx) ? room.players[actorIdx] : undefined;
+        const actorLabel = actorIdx === myIndex ? 'YOU' : actor?.name || 'PLAYER';
+
+        if (kind === 'plus1') {
+          soundFX.playCoin();
+          flashBanner(actorIdx === myIndex ? '+1 EXTRA MOVE ARMED!' : `${actorLabel} USED +1 EXTRA MOVE!`, 1500);
+          showedMagicEvent = true;
+        } else if (kind === 'plus1_reroll') {
+          soundFX.playLudo('skip');
+          flashBanner(`No move for ${arg2} · +1 EXTRA ROLL!`, 1500);
+          showedMagicEvent = true;
+        } else if (kind === 'plus1_extra') {
+          flashBanner(`${actorLabel} +1 EXTRA MOVE!`, 1500);
+          showedMagicEvent = true;
+        } else if (kind === 'mdice') {
+          soundFX.playLudo('roll');
+          if (actor?.color) {
+            setLastDiceByColor((prev) => ({ ...prev, [actor.color]: Number(arg2) || game.roll }));
+          }
+          flashBanner(`${actorLabel} USED MAGIC DICE (${arg2})!`, 1500);
+          showedMagicEvent = true;
+        } else if (kind === 'place') {
+          soundFX.playCoin();
+          flashBanner(actorIdx === myIndex ? 'BREAKER WALL PLACED!' : `${actorLabel} PLACED BREAKER!`, 1600);
+          showedMagicEvent = true;
+        } else if (kind === 'smash') {
+          soundFX.playLudo('capture');
+          flashBanner(actorIdx === myIndex ? 'OPPONENT BREAKER SMASHED!' : `${actorLabel} SMASHED BREAKER!`, 1600);
+          showedMagicEvent = true;
+        } else if (kind === 'blocked') {
+          soundFX.playLudo('capture');
+          const ownerLabel = (COLOR_THEME[arg2 as LudoColor]?.label || arg2 || 'ENEMY').toUpperCase();
+          flashBanner(`BLOCKED BY ${ownerLabel} BREAKER!`, 1800);
+          showedMagicEvent = true;
+        } else if (kind === 'got') {
+          soundFX.playCoin();
+          const itemName =
+            arg2 === 'plus1' ? '+1 EXTRA MOVE' : arg2 === 'dice' ? 'MAGIC DICE' : 'BREAKER';
+          flashBanner(`${actorIdx === myIndex ? 'YOU GOT' : `${actorLabel} GOT`} ${itemName}!`, 1700);
+          showedMagicEvent = true;
+        } else if (kind === 'threesix') {
+          flashBanner('3 SIXES! NO MORE EXTRA MOVE!', 1800);
+          showedMagicEvent = true;
+        } else if (kind === 'nomove') {
+          soundFX.playLudo('skip');
+          flashBanner(`No legal move for ${arg2 || game.roll}`, 1100);
+          showedMagicEvent = true;
+        }
+      }
 
       // Detect skip increments
       const skips = game.skips || [];
@@ -668,14 +784,16 @@ export function OnlineLudo({
         }
       } else if (rollerColor && game.roll > 0 && (prevPhaseRef.current === 'roll' || game.phase === 'move')) {
         setLastDiceByColor((prev) => ({ ...prev, [rollerColor]: game.roll }));
-        if (game.phase === 'move' && game.roll === 6 && (game.streak || 0) < 2) {
-          flashBanner(
-            `${rollerIdx === myIndex ? 'ROLLED 6!' : `${rollerPlayer?.name} ROLLED 6!`} FREE DICE ROLL!`,
-            1400
-          );
-        } else if (turnChanged && prevPhaseRef.current === 'roll') {
-          soundFX.playLudo('skip');
-          flashBanner(`No legal move for ${game.roll}`, 1100);
+        if (!showedMagicEvent) {
+          if (game.phase === 'move' && game.roll === 6 && (!isMagic ? (game.streak || 0) < 2 : (game.streak || 0) < 3)) {
+            flashBanner(
+              `${rollerIdx === myIndex ? 'ROLLED 6!' : `${rollerPlayer?.name} ROLLED 6!`} FREE DICE ROLL!`,
+              1400
+            );
+          } else if (turnChanged && prevPhaseRef.current === 'roll') {
+            soundFX.playLudo('skip');
+            flashBanner(`No legal move for ${game.roll}`, 1100);
+          }
         }
       }
     }
@@ -741,14 +859,83 @@ export function OnlineLudo({
     [room, game, uid, visual]
   );
 
+  const isMagicRoom = room?.variant === 'magic';
+  const myColor: LudoColor = (myIndex >= 0 ? room?.players[myIndex]?.color : undefined) ?? 'yellow';
+  const myTeam: number = myIndex >= 0 ? (room?.players[myIndex]?.team ?? 0) : 0;
+
+  const magicPickups = useMemo<MagicPickup[]>(
+    () => (isMagicRoom ? toArray<MagicPickup>(game?.magic?.pickups) : []),
+    [isMagicRoom, game?.magic?.pickups]
+  );
+
+  const magicBarriers = useMemo<(MagicBarrier & { ownerTeam?: number })[]>(
+    () => (isMagicRoom ? toArray<MagicBarrier & { ownerTeam?: number }>(game?.magic?.barriers) : []),
+    [isMagicRoom, game?.magic?.barriers]
+  );
+
+  const magicInventoryByColor = useMemo<Partial<Record<LudoColor, MagicInventory>>>(() => {
+    if (!isMagicRoom || !room) return {};
+    const rawInv = game?.magic?.inventory;
+    const map: Partial<Record<LudoColor, MagicInventory>> = {};
+    room.players.forEach((p, idx) => {
+      const seatInv = Array.isArray(rawInv)
+        ? rawInv[idx]
+        : rawInv && typeof rawInv === 'object'
+        ? (rawInv as Record<string, MagicInventory>)[String(idx)]
+        : undefined;
+      map[p.color] = {
+        plus1: Number(seatInv?.plus1) || 0,
+        dice: Number(seatInv?.dice) || 0,
+        breaker: Number(seatInv?.breaker) || 0,
+      };
+    });
+    return map;
+  }, [isMagicRoom, room, game?.magic?.inventory]);
+
+  const myMagicInv: MagicInventory = magicInventoryByColor[myColor] || {
+    plus1: 0,
+    dice: 0,
+    breaker: 0,
+  };
+  const extraTurnArmed = Boolean(isMagicRoom && game?.magic?.extraArmed);
+  const isMyExtraArmed = Boolean(extraTurnArmed && game?.turn === myIndex);
+
+  const selectableBarrierPerims = useMemo(() => {
+    if (
+      !isMagicRoom ||
+      !breakerTargetMode ||
+      !game ||
+      game.phase !== 'roll' ||
+      game.turn !== myIndex ||
+      busy ||
+      animating
+    ) {
+      return null;
+    }
+    const set = new Set<number>();
+    const friendlyBarriers = new Set(
+      magicBarriers
+        .filter((b) => (typeof b.ownerTeam === 'number' ? b.ownerTeam === myTeam : b.ownerColor === myColor))
+        .map((b) => Number(b.perimIndex))
+    );
+    for (const idx of VALID_MAGIC_PERIM_INDICES) {
+      if (!friendlyBarriers.has(idx)) set.add(idx);
+    }
+    for (const b of magicBarriers) {
+      const isEnemy = typeof b.ownerTeam === 'number' ? b.ownerTeam !== myTeam : b.ownerColor !== myColor;
+      if (isEnemy) set.add(Number(b.perimIndex));
+    }
+    return set;
+  }, [isMagicRoom, breakerTargetMode, game, myIndex, busy, animating, magicBarriers, myTeam, myColor]);
+
   const moves = useMemo(
     () =>
       !game || myIndex < 0 || game.turn !== myIndex || game.phase !== 'move'
         ? []
         : game.tokens[myIndex].flatMap((step, i) =>
-            step >= 0 && step < HOME_STEP && step + game.roll <= HOME_STEP ? [i] : []
+            canTokenMove({ id: i, color: myColor, step }, game.roll, isMagicRoom) ? [i] : []
           ),
-    [game, myIndex]
+    [game, myIndex, myColor, isMagicRoom]
   );
 
   const keys = useMemo(
@@ -758,14 +945,22 @@ export function OnlineLudo({
   const turnColor: LudoColor = room?.players[game?.turn ?? 0]?.color || 'yellow';
 
   const act = useCallback(
-    (action: 'roll' | 'move', tokenId?: number) => {
+    (action: 'roll' | 'move' | 'plus1' | 'magicDice' | 'breaker', tokenId?: number, face?: number) => {
       if (!game || busyRef.current) return;
-      if (action === 'roll') {
+      if (action === 'roll' || action === 'magicDice') {
         soundFX.playLudo('roll');
         rollSpinUntilRef.current = Date.now() + 340;
         setRollingDice(true);
+        setMagicDicePickerOpen(false);
+        setBreakerTargetMode(false);
       }
-      void run({ action, code, revision: game.revision, tokenId: tokenId ?? null });
+      void run({
+        action,
+        code,
+        revision: game.revision,
+        tokenId: tokenId ?? null,
+        ...(typeof face === 'number' ? { face } : {}),
+      });
     },
     [game, code, run]
   );
@@ -808,7 +1003,6 @@ export function OnlineLudo({
 
   const isActiveMatch = screen === 'room' && Boolean(room) && Boolean(game);
 
-  const myColor: LudoColor = (myIndex >= 0 ? room?.players[myIndex]?.color : undefined) ?? 'yellow';
   const boardCorners = useMemo(() => getBoardCorners(myColor), [myColor]);
 
   const topLeftSeat = seats.find((s) => s.color === boardCorners.tl);
@@ -905,17 +1099,23 @@ export function OnlineLudo({
     );
 
     const nameEl = (
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
+        {isMagicRoom && side === 'right' && (
+          <SeatMagicPill inv={magicInventoryByColor[seat.color]} />
+        )}
         <button
           type="button"
           onClick={() => {
             soundFX.playClick();
             setInspectedSeatColor(seat.color);
           }}
-          className="h-[22px] px-2.5 sm:px-3.5 rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] text-[11px] font-bold text-white max-w-[106px] sm:max-w-[122px] truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition"
+          className="h-[22px] px-2.5 sm:px-3.5 rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] text-[11px] font-bold text-white max-w-[100px] sm:max-w-[116px] truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition"
         >
           {seat.isHuman ? `${seat.name} (You)` : seat.name}
         </button>
+        {isMagicRoom && side === 'left' && !seat.isHuman && (
+          <SeatMagicPill inv={magicInventoryByColor[seat.color]} />
+        )}
         {row === 'bottom' && side === 'left' && (
           <button
             type="button"
@@ -1067,12 +1267,14 @@ export function OnlineLudo({
                 <ChevronLeft className="w-5 h-5" />
               </button>
 
-              {/* Center MOVES LEFT / BONUS! + Rank Badge (shows only YOUR own 24 moves left) */}
+              {/* Center MOVES LEFT / MAGIC RANDOM DICE / BONUS! + Rank Badge */}
               <div className="flex flex-col items-center shrink-0">
                 <div
                   className={`relative z-10 -mb-2.5 px-4 py-0.5 rounded-full text-[15px] font-extrabold tabular-nums leading-tight shadow ${
                     isMyBonus
                       ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-[#451a03] animate-pulse'
+                      : isMyExtraArmed
+                      ? 'bg-gradient-to-r from-sky-400 to-blue-600 text-white animate-pulse'
                       : 'bg-[#070c3d] text-white'
                   }`}
                 >
@@ -1080,6 +1282,10 @@ export function OnlineLudo({
                     ? 'BONUS!'
                     : game.phase === 'finished'
                     ? 'DONE'
+                    : isMagicRoom
+                    ? isMyExtraArmed
+                      ? '+1'
+                      : 'MAGIC'
                     : myMovesLeft}
                 </div>
                 <div className="px-6 pt-3 pb-1 rounded-full bg-[#322d87]/75 text-[9.5px] font-semibold tracking-wider text-white/95 uppercase leading-[1.08] text-center shadow">
@@ -1087,6 +1293,11 @@ export function OnlineLudo({
                     <>
                       <div>FREE</div>
                       <div>ROLL</div>
+                    </>
+                  ) : isMagicRoom ? (
+                    <>
+                      <div>{isMyExtraArmed ? 'EXTRA' : 'RANDOM'}</div>
+                      <div>{isMyExtraArmed ? 'ROLL' : 'DICE'}</div>
                     </>
                   ) : (
                     <>
@@ -1150,12 +1361,69 @@ export function OnlineLudo({
               {renderCornerDock(topRightSeat, 'right', 'top')}
             </div>
 
-            {/* Center 15x15 Ludo Board + Floating Banners */}
+            {/* Center 15x15 Ludo Board + Floating Banners & Magic Pickers */}
             <div className="relative px-2 py-1 flex-1 flex items-center justify-center min-h-0 w-full [container-type:size]">
-              {bannerText && (
+              {isMagicRoom && breakerTargetMode && isMyTurnRoll && (
+                <div className="absolute top-1 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-gradient-to-r from-purple-700 via-indigo-700 to-purple-700 border border-amber-300 text-white text-[10.5px] font-extrabold shadow-xl flex items-center gap-2 whitespace-nowrap">
+                  <span>Tap track tile to place/break Barrier</span>
+                  <button
+                    type="button"
+                    onClick={() => setBreakerTargetMode(false)}
+                    className="px-2 py-0.5 rounded-full bg-black/40 text-amber-300 text-[10px] font-black cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+
+              {!(isMagicRoom && breakerTargetMode) && bannerText && (
                 <div className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#f59e0b] via-[#fbbf24] to-[#f59e0b] border-2 border-white text-[#451a03] text-[11px] font-black uppercase tracking-wide shadow-[0_6px_20px_rgba(0,0,0,0.6)] whitespace-nowrap flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{bannerText}</span>
+                </div>
+              )}
+
+              {/* Magic Dice 1..6 Picker Popover */}
+              {isMagicRoom && magicDicePickerOpen && isMyTurnRoll && (
+                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-40 rounded-2xl bg-[#0b1348]/95 border-2 border-amber-300 px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.8)] flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[10.5px] font-black uppercase tracking-wider text-amber-300">
+                      Pick Magic Dice (1-6)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMagicDicePickerOpen(false)}
+                      aria-label="Close Magic Dice picker"
+                      className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-white cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5, 6].map((face) => {
+                      const hasMove =
+                        myIndex >= 0 &&
+                        game.tokens[myIndex].some((step, id) =>
+                          canTokenMove({ id, color: myColor, step }, face, true)
+                        );
+                      return (
+                        <button
+                          key={face}
+                          type="button"
+                          disabled={!hasMove || busy}
+                          onClick={() => act('magicDice', face, face)}
+                          className={`p-0.5 rounded-lg border transition ${
+                            hasMove && !busy
+                              ? 'bg-white/15 hover:bg-amber-400/30 border-amber-300/70 active:scale-90 cursor-pointer'
+                              : 'bg-black/30 border-white/10 opacity-35 cursor-not-allowed'
+                          }`}
+                          aria-label={`Use Magic Dice ${face}`}
+                        >
+                          <DiceFace value={face} size={30} />
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -1181,6 +1449,14 @@ export function OnlineLudo({
                 captureFlash={captureFlash}
                 highlightDestCoord={null}
                 perspectiveColor={myColor}
+                magicPickups={isMagicRoom ? magicPickups : undefined}
+                magicBarriers={isMagicRoom ? magicBarriers : undefined}
+                selectableBarrierPerims={selectableBarrierPerims}
+                onSelectBarrierCell={(perimIndex) => {
+                  if (isMagicRoom && breakerTargetMode && isMyTurnRoll) {
+                    act('breaker', perimIndex);
+                  }
+                }}
               />
             </div>
 
@@ -1190,42 +1466,137 @@ export function OnlineLudo({
               {renderCornerDock(bottomRightSeat, 'right', 'bottom')}
             </div>
 
-            {/* Bottom 24-Step Sequence Strip (YOUR moves only) + VIEW ALL Button — 100% matching LudoNinjaRoom */}
+            {/* Bottom Strip: Classic 24-Step Strip OR Magic Power-Up Bar */}
             <div className="shrink-0 px-3 pb-3 pt-1">
-              <div className="h-[52px] w-full relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#09154a] rounded-full pl-2.5 pr-2 py-1.5 shadow-[0_6px_22px_rgba(12,35,120,0.65)]">
-                <div className="flex items-center justify-between gap-1 overflow-hidden rounded-full bg-[#050b33]/95 px-2 py-1.5 flex-1 mr-2">
-                  {myUpcomingMoves.length > 0 ? (
-                    myUpcomingMoves.map((num, idx) => (
-                      <span
-                        key={`${myMovesUsed + idx}-${num}`}
-                        className={`w-[25px] h-[25px] min-[390px]:w-[27px] min-[390px]:h-[27px] rounded-full flex items-center justify-center text-[13px] font-extrabold tabular-nums shrink-0 transition-transform ${
-                          idx === 0
-                            ? 'bg-[#ffd426] text-[#141740] shadow-[0_0_10px_rgba(255,212,38,0.85)]'
-                            : 'bg-[#3c59b8] text-white/95'
-                        }`}
-                      >
-                        {num}
+              {isMagicRoom ? (
+                <div className="h-[52px] w-full flex items-center justify-between gap-2 bg-gradient-to-b from-[#132982] to-[#09154a] border border-[#387bff]/40 rounded-full px-3 py-1.5 shadow-[0_6px_22px_rgba(12,35,120,0.65)]">
+                  <button
+                    type="button"
+                    disabled={
+                      (!isMyTurnRoll && !isMyTurnMove) ||
+                      busy ||
+                      animating ||
+                      myMagicInv.plus1 <= 0 ||
+                      extraTurnArmed
+                    }
+                    onClick={() => {
+                      soundFX.playClick();
+                      setMagicDicePickerOpen(false);
+                      setBreakerTargetMode(false);
+                      act('plus1');
+                    }}
+                    aria-label={`Use +1 Extra Move (${myMagicInv.plus1} available)`}
+                    className={`relative flex-1 h-[40px] rounded-full px-2.5 flex items-center justify-center gap-1.5 border transition ${
+                      isMyExtraArmed
+                        ? 'bg-sky-500/35 border-sky-300 ring-2 ring-sky-300/80 cursor-default'
+                        : (isMyTurnRoll || isMyTurnMove) && !busy && !animating && myMagicInv.plus1 > 0
+                        ? 'bg-[#0b195c] hover:bg-[#14277d] border-[#60a5fa] shadow-[0_0_10px_rgba(96,165,250,0.5)] cursor-pointer active:scale-95'
+                        : 'bg-[#070f3b]/75 border-indigo-400/20 opacity-55 cursor-default'
+                    }`}
+                  >
+                    <MagicPlusOneIcon className="w-[30px] h-[30px] shrink-0" />
+                    <div className="flex flex-col items-start leading-none">
+                      <span className="text-[10.5px] font-black text-white whitespace-nowrap">
+                        {isMyExtraArmed ? 'ARMED' : '+1 Roll'}
                       </span>
-                    ))
-                  ) : (
-                    <span className="text-xs font-bold text-indigo-200 px-2">
-                      {isMyBonus ? 'Free Bonus Roll!' : 'All 24 moves used!'}
-                    </span>
-                  )}
-                </div>
+                      <span className="text-[9px] font-bold text-amber-300 tabular-nums mt-0.5">
+                        ×{myMagicInv.plus1}
+                      </span>
+                    </div>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFX.playClick();
-                    setShowViewAll(true);
-                  }}
-                  className="w-[56px] h-[56px] -my-2 rounded-full bg-gradient-to-b from-[#387bff] via-[#1d54db] to-[#11359c] border-[2px] border-[#78b0ff] shadow-[0_4px_18px_rgba(56,123,255,0.75)] flex flex-col items-center justify-center text-[10.5px] font-black leading-[1.08] text-white uppercase tracking-tight shrink-0 active:scale-95 transition cursor-pointer"
-                >
-                  <span>VIEW</span>
-                  <span>ALL</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    disabled={!isMyTurnRoll || myMagicInv.dice <= 0}
+                    onClick={() => {
+                      soundFX.playClick();
+                      setBreakerTargetMode(false);
+                      setMagicDicePickerOpen((o) => !o);
+                    }}
+                    aria-label={`Use Magic Dice (${myMagicInv.dice} available)`}
+                    className={`relative flex-1 h-[40px] rounded-full px-2.5 flex items-center justify-center gap-1.5 border transition ${
+                      isMyTurnRoll && myMagicInv.dice > 0
+                        ? magicDicePickerOpen
+                          ? 'bg-amber-400/30 border-amber-300 ring-2 ring-amber-300/80 cursor-pointer active:scale-95'
+                          : 'bg-[#0b195c] hover:bg-[#14277d] border-[#60a5fa] shadow-[0_0_10px_rgba(96,165,250,0.5)] cursor-pointer active:scale-95'
+                        : 'bg-[#070f3b]/75 border-indigo-400/20 opacity-55 cursor-default'
+                    }`}
+                  >
+                    <MagicDiceIcon className="w-[30px] h-[30px] shrink-0" />
+                    <div className="flex flex-col items-start leading-none">
+                      <span className="text-[10.5px] font-black text-white whitespace-nowrap">
+                        Dice
+                      </span>
+                      <span className="text-[9px] font-bold text-amber-300 tabular-nums mt-0.5">
+                        ×{myMagicInv.dice}
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!isMyTurnRoll || myMagicInv.breaker <= 0}
+                    onClick={() => {
+                      soundFX.playClick();
+                      setMagicDicePickerOpen(false);
+                      setBreakerTargetMode((b) => !b);
+                    }}
+                    aria-label={`Use Breaker (${myMagicInv.breaker} available)`}
+                    className={`relative flex-1 h-[40px] rounded-full px-2.5 flex items-center justify-center gap-1.5 border transition ${
+                      isMyTurnRoll && myMagicInv.breaker > 0
+                        ? breakerTargetMode
+                          ? 'bg-amber-400/30 border-amber-300 ring-2 ring-amber-300/80 cursor-pointer active:scale-95'
+                          : 'bg-[#0b195c] hover:bg-[#14277d] border-[#60a5fa] shadow-[0_0_10px_rgba(96,165,250,0.5)] cursor-pointer active:scale-95'
+                        : 'bg-[#070f3b]/75 border-indigo-400/20 opacity-55 cursor-default'
+                    }`}
+                  >
+                    <MagicBreakerIcon className="w-[30px] h-[30px] shrink-0" />
+                    <div className="flex flex-col items-start leading-none">
+                      <span className="text-[10.5px] font-black text-white whitespace-nowrap">
+                        Breaker
+                      </span>
+                      <span className="text-[9px] font-bold text-amber-300 tabular-nums mt-0.5">
+                        ×{myMagicInv.breaker}
+                      </span>
+                    </div>
+                  </button>
+                </div>
+              ) : (
+                <div className="h-[52px] w-full relative flex items-center justify-between bg-gradient-to-b from-[#132982] to-[#09154a] rounded-full pl-2.5 pr-2 py-1.5 shadow-[0_6px_22px_rgba(12,35,120,0.65)]">
+                  <div className="flex items-center justify-between gap-1 overflow-hidden rounded-full bg-[#050b33]/95 px-2 py-1.5 flex-1 mr-2">
+                    {myUpcomingMoves.length > 0 ? (
+                      myUpcomingMoves.map((num, idx) => (
+                        <span
+                          key={`${myMovesUsed + idx}-${num}`}
+                          className={`w-[25px] h-[25px] min-[390px]:w-[27px] min-[390px]:h-[27px] rounded-full flex items-center justify-center text-[13px] font-extrabold tabular-nums shrink-0 transition-transform ${
+                            idx === 0
+                              ? 'bg-[#ffd426] text-[#141740] shadow-[0_0_10px_rgba(255,212,38,0.85)]'
+                              : 'bg-[#3c59b8] text-white/95'
+                          }`}
+                        >
+                          {num}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs font-bold text-indigo-200 px-2">
+                        {isMyBonus ? 'Free Bonus Roll!' : 'All 24 moves used!'}
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      setShowViewAll(true);
+                    }}
+                    className="w-[56px] h-[56px] -my-2 rounded-full bg-gradient-to-b from-[#387bff] via-[#1d54db] to-[#11359c] border-[2px] border-[#78b0ff] shadow-[0_4px_18px_rgba(56,123,255,0.75)] flex flex-col items-center justify-center text-[10.5px] font-black leading-[1.08] text-white uppercase tracking-tight shrink-0 active:scale-95 transition cursor-pointer"
+                  >
+                    <span>VIEW</span>
+                    <span>ALL</span>
+                  </button>
+                </div>
+              )}
             </div>
           </>
         ) : (
@@ -1373,6 +1744,46 @@ export function OnlineLudo({
                         </div>
 
                         <div className="mt-4">
+                          <div className="text-[15px] font-bold text-white mb-2">Game Type</div>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            {(
+                              [
+                                { id: 'classic', title: 'Classic', sub: '(24 Moves)' },
+                                { id: 'magic', title: 'Magic', sub: '(Random + Powers)' },
+                              ] as const
+                            ).map((opt) => {
+                              const selected = selectedVariant === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  aria-pressed={selected}
+                                  onClick={() => {
+                                    soundFX.playClick();
+                                    setError('');
+                                    setNeedCashError(false);
+                                    setSelectedVariant(opt.id);
+                                  }}
+                                  className={`min-h-[44px] rounded-[12px] px-2.5 py-2 flex items-center gap-2 text-left whitespace-nowrap transition-all cursor-pointer active:scale-[0.98] ${
+                                    selected
+                                      ? 'border-[1.5px] border-[#6ae5ff] bg-gradient-to-b from-[#123978] via-[#0d285c] to-[#0a214f] shadow-[0_0_14px_rgba(68,218,255,0.4),inset_0_1px_1px_rgba(190,245,255,0.28)]'
+                                      : 'border border-[#4c65a6]/85 bg-[#0c1a4d]/85 hover:border-[#6e8ad4]'
+                                  }`}
+                                >
+                                  <RadioIndicator selected={selected} />
+                                  <span className="truncate text-[13.5px] sm:text-[14px]">
+                                    <span className="font-bold text-white">{opt.title}</span>{' '}
+                                    <span className="font-medium text-[#c9d7f5] text-[11px]">
+                                      {opt.sub}
+                                    </span>
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="mt-4">
                           <div className="text-[15px] font-bold text-white mb-2">Entry Amount</div>
                           <div className="grid grid-cols-5 gap-1.5">
                             {ENTRY_AMOUNTS.map((amt) => {
@@ -1431,7 +1842,7 @@ export function OnlineLudo({
                           disabled={busy}
                           onClick={() => {
                             soundFX.playClick();
-                            void run({ action: 'create', mode: selectedMode });
+                            void run({ action: 'create', mode: selectedMode, variant: selectedVariant });
                           }}
                           className="mt-5 w-full min-h-[52px] rounded-[14px] border border-[#72fca2]/75 bg-gradient-to-b from-[#2be06c] via-[#17b850] to-[#0e8636] px-4 py-3 flex items-center justify-center gap-2.5 text-[18px] font-extrabold text-white shadow-[0_6px_22px_rgba(20,192,82,0.45),inset_0_2px_2px_rgba(255,255,255,0.38)] hover:brightness-105 active:scale-[0.98] disabled:opacity-55 transition-all cursor-pointer"
                         >
@@ -1550,6 +1961,10 @@ export function OnlineLudo({
                 <div className="mx-auto w-full max-w-[424px] rounded-[22px] border-[1.5px] border-[#255cc7]/90 bg-gradient-to-b from-[#0b2067] via-[#08174f] to-[#05103a] p-5 shadow-[0_0_28px_rgba(30,104,240,0.28)]">
                   <div className="text-center">
                     <p className="text-xs font-semibold text-[#a8c4f5]">
+                      <span className={room.variant === 'magic' ? 'text-amber-300 font-extrabold' : ''}>
+                        {room.variant === 'magic' ? 'Magic Mode' : 'Classic'}
+                      </span>
+                      <span aria-hidden="true"> · </span>
                       {room.mode === '2v2' ? '2 vs 2 · 4 Players' : '1 vs 1 · 2 Players'}
                       <span aria-hidden="true"> · </span>
                       {roomEntryAmount > 0 ? `Entry ₹${roomEntryAmount} · Win ₹${prizeAmount}` : 'Free Room'}
@@ -2008,11 +2423,18 @@ export function OnlineLudo({
               </div>
               <ul className="space-y-2 text-xs text-indigo-100 leading-relaxed">
                 <li>
-                  <strong className="text-amber-300">24 Regular Moves:</strong> {MATCH_DICE_RULES}
+                  <strong className="text-amber-300">Classic Mode (24 Moves):</strong> {MATCH_DICE_RULES}{' '}
+                  All 4 pawns start open on your start tile!
                 </li>
                 <li>
-                  <strong className="text-amber-300">Open Pawns &amp; Free Roll on 6:</strong> All
-                  4 pawns start open on your start square (no 6 needed to unlock). Rolling a{' '}
+                  <strong className="text-sky-300">Magic Mode (Random Dice):</strong> Pure random dice
+                  (no 24-move numbers), tokens start in Yard and open on <strong>6</strong>, and{' '}
+                  <strong>3 sixes = no more extra move</strong>! Collect shifting{' '}
+                  <strong>+1</strong> (extra roll), <strong>Dice</strong> (pick 1–6), and{' '}
+                  <strong>Breaker</strong> (place/smash barrier) pickups on the board.
+                </li>
+                <li>
+                  <strong className="text-amber-300">Bonus Rolls &amp; Captures:</strong> Rolling a{' '}
                   <strong>6</strong>, cutting an opponent, or reaching Home grants a{' '}
                   <strong>Free Bonus Dice Roll</strong>!
                 </li>
@@ -2020,11 +2442,6 @@ export function OnlineLudo({
                   <strong className="text-amber-300">60s Turn Timer &amp; 3-Skip Forfeit:</strong>{' '}
                   Each turn has a <strong>60-second</strong> countdown. Missing a turn skips that
                   move; after <strong>3 skips</strong>, that player leaves the match!
-                </li>
-                <li>
-                  <strong className="text-amber-300">Entry &amp; Winning Payout:</strong> Both
-                  players pay the room entry fee to join; the winner receives the prize pool in
-                  their main wallet!
                 </li>
               </ul>
               <button

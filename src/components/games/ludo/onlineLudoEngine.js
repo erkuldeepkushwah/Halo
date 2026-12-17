@@ -1,4 +1,10 @@
 import { createMatchDeck, randomInt, dieForSeat, TOTAL_MOVES } from './matchDice.js';
+import {
+  MAX_MAGIC_CHARGES,
+  VALID_MAGIC_PERIM_INDICES,
+  generateInitialMagicPickups,
+  relocateMagicPickup,
+} from './magicRules.js';
 
 const COLORS = ['yellow', 'blue', 'red', 'green'];
 const OFFSET = { yellow: 0, blue: 13, red: 26, green: 39 };
@@ -10,6 +16,43 @@ const HOME_BONUS_POINTS = 56;
 
 const colorsFor = mode => mode === '1v1' ? ['yellow', 'red'] : COLORS;
 const square = (color, step) => step >= 0 && step <= 50 ? (OFFSET[color] + step) % 52 : null;
+
+const toArray = val =>
+  Array.isArray(val)
+    ? val.filter(Boolean)
+    : val && typeof val === 'object'
+    ? Object.values(val).filter(Boolean)
+    : [];
+
+function normalizeMagic(rawMagic, count) {
+  const m = rawMagic || {};
+  const rawInv = Array.isArray(m.inventory)
+    ? m.inventory
+    : m.inventory && typeof m.inventory === 'object'
+    ? Array.from({ length: count }, (_, i) => m.inventory[i])
+    : [];
+
+  return {
+    pickups: toArray(m.pickups).map(p => ({
+      id: String(p.id),
+      kind: p.kind,
+      perimIndex: Number(p.perimIndex),
+    })),
+    barriers: toArray(m.barriers).map(b => ({
+      id: String(b.id),
+      ownerColor: b.ownerColor,
+      ownerTeam: typeof b.ownerTeam === 'number' ? b.ownerTeam : (b.ownerColor === 'yellow' || b.ownerColor === 'red' ? 0 : 1),
+      perimIndex: Number(b.perimIndex),
+    })),
+    inventory: Array.from({ length: count }, (_, i) => ({
+      plus1: Number(rawInv[i]?.plus1) || 0,
+      dice: Number(rawInv[i]?.dice) || 0,
+      breaker: Number(rawInv[i]?.breaker) || 0,
+    })),
+    extraArmed: Boolean(m.extraArmed),
+    lastEvent: typeof m.lastEvent === 'string' ? m.lastEvent : '',
+  };
+}
 
 function playerAt(uid, name, mode, index) {
   return { uid, name, color: colorsFor(mode)[index], team: index % 2 };
@@ -49,9 +92,10 @@ export function resolveOnlineDeck(deck, seatCount) {
   });
 }
 
-function initialState(count, now, deck = newOnlineDeck()) {
-  return {
-    tokens: Array.from({ length: count }, () => [0, 0, 0, 0]),
+function initialState(count, now, deck = newOnlineDeck(), isMagic = false) {
+  const initialStep = isMagic ? -1 : 0;
+  const base = {
+    tokens: Array.from({ length: count }, () => [initialStep, initialStep, initialStep, initialStep]),
     deck,
     movesUsed: Array(count).fill(0),
     skips: Array(count).fill(0),
@@ -64,10 +108,23 @@ function initialState(count, now, deck = newOnlineDeck()) {
     deadline: now + TURN_MS,
     winner: -1,
   };
+  if (isMagic) {
+    base.magic = {
+      pickups: generateInitialMagicPickups(3, 3, 3),
+      barriers: [],
+      inventory: Array.from({ length: count }, () => ({ plus1: 0, dice: 0, breaker: 0 })),
+      extraArmed: false,
+      lastEvent: '',
+    };
+  }
+  return base;
 }
 
-function legalMoves(tokens, roll) {
-  return tokens.flatMap((step, i) => (step >= 0 && step < HOME_STEP && step + roll <= HOME_STEP ? [i] : []));
+function legalMoves(tokens, roll, isMagic = false) {
+  return tokens.flatMap((step, i) => {
+    if (step < 0) return isMagic && roll === 6 ? [i] : [];
+    return step < HOME_STEP && step + roll <= HOME_STEP ? [i] : [];
+  });
 }
 
 function seatScore(tokens) {
@@ -92,17 +149,17 @@ function winnerByScore(players, state) {
   return 0;
 }
 
-function nextEligibleTurn(state, count, fromIdx) {
+function nextEligibleTurn(state, count, fromIdx, isMagic = false) {
   for (let offset = 1; offset <= count; offset++) {
     const idx = (fromIdx + offset) % count;
-    if ((state.skips[idx] || 0) < MAX_SKIPS && (state.movesUsed[idx] || 0) < TOTAL_MOVES) {
+    if ((state.skips[idx] || 0) < MAX_SKIPS && (isMagic || (state.movesUsed[idx] || 0) < TOTAL_MOVES)) {
       return idx;
     }
   }
   return -1;
 }
 
-function advance(players, state, now, grantBonus = false) {
+function advance(players, state, now, grantBonus = false, isMagic = false) {
   const count = players.length;
 
   // Check if an entire team left due to 3 skips
@@ -114,6 +171,7 @@ function advance(players, state, now, grantBonus = false) {
     state.winner = [...activeTeams][0];
     state.deadline = 0;
     state.bonus = false;
+    if (state.magic) state.magic.extraArmed = false;
     return;
   }
 
@@ -124,6 +182,7 @@ function advance(players, state, now, grantBonus = false) {
       state.winner = team;
       state.deadline = 0;
       state.bonus = false;
+      if (state.magic) state.magic.extraArmed = false;
       return;
     }
   }
@@ -135,12 +194,13 @@ function advance(players, state, now, grantBonus = false) {
     return;
   }
 
-  const nextIdx = nextEligibleTurn(state, count, state.turn);
+  const nextIdx = nextEligibleTurn(state, count, state.turn, isMagic);
   if (nextIdx === -1) {
     state.phase = 'finished';
     state.winner = winnerByScore(players, state);
     state.deadline = 0;
     state.bonus = false;
+    if (state.magic) state.magic.extraArmed = false;
     return;
   }
 
@@ -148,7 +208,42 @@ function advance(players, state, now, grantBonus = false) {
   state.phase = 'roll';
   state.bonus = false;
   state.streak = 0;
+  if (state.magic) state.magic.extraArmed = false;
   state.deadline = now + TURN_MS;
+}
+
+function executeMagicOrClassicRoll(room, state, seat, rolled, now, isMagic, isMagicDice = false) {
+  const count = room.players.length;
+  const used = state.movesUsed[seat] || 0;
+  state.roll = rolled;
+
+  if (isMagic) {
+    state.streak = rolled === 6 ? (state.streak || 0) + 1 : 0;
+  }
+
+  if (legalMoves(state.tokens[seat], rolled, isMagic).length) {
+    state.phase = 'move';
+    state.deadline = now + TURN_MS;
+    if (isMagic && isMagicDice) {
+      state.magic.lastEvent = `mdice:${seat}:${rolled}`;
+    } else if (isMagic) {
+      state.magic.lastEvent = '';
+    }
+  } else {
+    if (!state.bonus && !isMagic) {
+      state.movesUsed[seat] = Math.min(TOTAL_MOVES, used + 1);
+    }
+    if (isMagic && state.magic?.extraArmed) {
+      state.magic.extraArmed = false;
+      state.streak = 0;
+      state.magic.lastEvent = `plus1_reroll:${seat}:${rolled}`;
+      advance(room.players, state, now, true, true);
+      return;
+    }
+    state.streak = 0;
+    if (isMagic) state.magic.lastEvent = `nomove:${seat}:${rolled}`;
+    advance(room.players, state, now, false, isMagic);
+  }
 }
 
 function updateGame(room, action, uid, revision, tokenId, die, now) {
@@ -158,6 +253,8 @@ function updateGame(room, action, uid, revision, tokenId, die, now) {
   const seat = room.players.findIndex(p => p.uid === uid);
   if (seat < 0) throw Error('Not a room member.');
   const count = room.players.length;
+  const isMagic = room.variant === 'magic';
+
   const state = {
     ...old,
     tokens: old.tokens.map(row => [...row]),
@@ -166,58 +263,181 @@ function updateGame(room, action, uid, revision, tokenId, die, now) {
     bonus: Boolean(old.bonus),
     streak: Number(old.streak) || 0,
   };
+  if (isMagic) {
+    state.magic = normalizeMagic(old.magic, count);
+  }
 
   if (action === 'timeout') {
     if (now < state.deadline) throw Error('Turn has not expired.');
     const timedOutSeat = state.turn;
     state.skips[timedOutSeat] = Math.min(MAX_SKIPS, (state.skips[timedOutSeat] || 0) + 1);
-    if (!state.bonus) {
+    if (!state.bonus && !isMagic) {
       state.movesUsed[timedOutSeat] = Math.min(TOTAL_MOVES, (state.movesUsed[timedOutSeat] || 0) + 1);
     }
-    advance(room.players, state, now, false);
+    if (isMagic && state.magic) {
+      state.magic.extraArmed = false;
+      state.magic.lastEvent = `timeout:${timedOutSeat}`;
+    }
+    advance(room.players, state, now, false, isMagic);
   } else {
     if (seat !== state.turn || now >= state.deadline) throw Error('Not your turn or turn expired.');
-    if (action === 'roll' && state.phase === 'roll') {
-      const used = state.movesUsed[seat] || 0;
-      if (!state.bonus && used >= TOTAL_MOVES) throw Error('No regular moves left.');
-      const rolled = state.bonus ? die : dieForSeat(resolveOnlineDeck(state.deck, count), seat, used);
-      state.roll = rolled;
-      if (legalMoves(state.tokens[seat], rolled).length) {
-        state.phase = 'move';
-        state.deadline = now + TURN_MS;
-      } else {
-        if (!state.bonus) {
-          state.movesUsed[seat] = Math.min(TOTAL_MOVES, used + 1);
-        }
-        advance(room.players, state, now, false);
+
+    if (action === 'plus1' && isMagic && (state.phase === 'roll' || state.phase === 'move')) {
+      const inv = state.magic.inventory[seat];
+      if (!inv || inv.plus1 <= 0) throw Error('No +1 charge available.');
+      if (state.magic.extraArmed) throw Error('+1 Extra Move already armed.');
+      inv.plus1 -= 1;
+      state.magic.extraArmed = true;
+      state.magic.lastEvent = `plus1:${seat}`;
+      state.deadline = now + TURN_MS;
+    } else if (action === 'breaker' && isMagic && state.phase === 'roll') {
+      const inv = state.magic.inventory[seat];
+      if (!inv || inv.breaker <= 0) throw Error('No Breaker charge available.');
+      const perimIndex = Number(tokenId);
+      if (!Number.isInteger(perimIndex) || perimIndex < 0 || perimIndex >= 52) {
+        throw Error('Invalid Breaker square.');
       }
+      const myTeam = room.players[seat].team;
+      const myColor = room.players[seat].color;
+      const enemyBarrier = state.magic.barriers.find(
+        b => b.perimIndex === perimIndex && b.ownerTeam !== myTeam
+      );
+      if (enemyBarrier) {
+        state.magic.barriers = state.magic.barriers.filter(b => b.id !== enemyBarrier.id);
+        state.magic.lastEvent = `smash:${seat}:${enemyBarrier.ownerColor}`;
+      } else {
+        if (
+          !VALID_MAGIC_PERIM_INDICES.includes(perimIndex) ||
+          state.magic.barriers.some(b => b.perimIndex === perimIndex)
+        ) {
+          throw Error('Cannot place Breaker on this square.');
+        }
+        state.magic.barriers.push({
+          id: `mb-${now}-${seat}-${perimIndex}`,
+          ownerColor: myColor,
+          ownerTeam: myTeam,
+          perimIndex,
+        });
+        state.magic.lastEvent = `place:${seat}:${myColor}`;
+      }
+      inv.breaker -= 1;
+      state.deadline = now + TURN_MS;
+    } else if (action === 'magicDice' && isMagic && state.phase === 'roll') {
+      const inv = state.magic.inventory[seat];
+      if (!inv || inv.dice <= 0) throw Error('No Magic Dice charge available.');
+      const chosenFace = Number(die || tokenId);
+      if (!Number.isInteger(chosenFace) || chosenFace < 1 || chosenFace > 6) {
+        throw Error('Pick a dice face between 1 and 6.');
+      }
+      if (legalMoves(state.tokens[seat], chosenFace, true).length === 0) {
+        throw Error('No legal move for that dice number.');
+      }
+      inv.dice -= 1;
+      executeMagicOrClassicRoll(room, state, seat, chosenFace, now, true, true);
+    } else if (action === 'roll' && state.phase === 'roll') {
+      const used = state.movesUsed[seat] || 0;
+      if (!isMagic && !state.bonus && used >= TOTAL_MOVES) throw Error('No regular moves left.');
+      const rolled =
+        isMagic || state.bonus ? die : dieForSeat(resolveOnlineDeck(state.deck, count), seat, used);
+      executeMagicOrClassicRoll(room, state, seat, rolled, now, isMagic, false);
     } else if (action === 'move' && state.phase === 'move') {
-      if (!Number.isInteger(tokenId) || !legalMoves(state.tokens[seat], state.roll).includes(tokenId)) {
+      if (!Number.isInteger(tokenId) || !legalMoves(state.tokens[seat], state.roll, isMagic).includes(tokenId)) {
         throw Error('Invalid token move.');
       }
-      if (!state.bonus) {
+      if (!state.bonus && !isMagic) {
         state.movesUsed[seat] = Math.min(TOTAL_MOVES, (state.movesUsed[seat] || 0) + 1);
       }
-      const next = state.tokens[seat][tokenId] + state.roll;
+      const prevStep = state.tokens[seat][tokenId];
+      const myColor = room.players[seat].color;
+      const myTeam = room.players[seat].team;
+      let next = prevStep < 0 ? 0 : prevStep + state.roll;
+      let blockedByBarrier = false;
+      const eventParts = [];
+
+      // Magic Mode: Check opponent Breaker barriers along movement path (only when already on track)
+      if (isMagic && prevStep >= 0 && state.magic.barriers.length > 0) {
+        for (let hop = 1; hop <= state.roll; hop++) {
+          const hopStep = Math.min(HOME_STEP, prevStep + hop);
+          const hopPerim = square(myColor, hopStep);
+          if (hopPerim !== null) {
+            const hitBarrier = state.magic.barriers.find(
+              b => b.perimIndex === hopPerim && b.ownerTeam !== myTeam
+            );
+            if (hitBarrier) {
+              next = hopStep;
+              blockedByBarrier = true;
+              state.magic.barriers = state.magic.barriers.filter(b => b.id !== hitBarrier.id);
+              eventParts.push(`blocked:${seat}:${hitBarrier.ownerColor}`);
+              break;
+            }
+          }
+        }
+      }
+
       state.tokens[seat][tokenId] = next;
-      const dest = square(room.players[seat].color, next);
+      const dest = square(myColor, next);
+
+      // Magic Mode: Collect & relocate +1 / Dice / Breaker pickup
+      if (isMagic && dest !== null && state.magic.pickups.length > 0) {
+        const hitPickup = state.magic.pickups.find(p => p.perimIndex === dest);
+        if (hitPickup) {
+          const seatInv = state.magic.inventory[seat];
+          seatInv[hitPickup.kind] = Math.min(MAX_MAGIC_CHARGES, (seatInv[hitPickup.kind] || 0) + 1);
+          state.magic.pickups = relocateMagicPickup(
+            state.magic.pickups,
+            hitPickup.id,
+            state.magic.barriers
+          );
+          eventParts.push(`got:${seat}:${hitPickup.kind}`);
+        }
+      }
+
       let captured = false;
       if (dest !== null && !SAFE.has(dest)) {
         room.players.forEach((p, i) => {
-          if (p.team === room.players[seat].team) return;
+          if (p.team === myTeam) return;
           state.tokens[i] = state.tokens[i].map(step => {
-            if (step <= 50 && square(p.color, step) === dest) {
+            if (step >= 0 && step <= 50 && square(p.color, step) === dest) {
               captured = true;
-              return 0;
+              return isMagic ? -1 : 0;
             }
             return step;
           });
         });
       }
-      state.streak = state.roll === 6 ? (state.streak || 0) + 1 : 0;
-      const sixBonus = state.roll === 6 && state.streak <= 2;
-      const earnedBonus = captured || next === HOME_STEP || sixBonus;
-      advance(room.players, state, now, earnedBonus);
+
+      if (isMagic) {
+        const hadPlusOne = Boolean(state.magic.extraArmed);
+        if (hadPlusOne) {
+          state.magic.extraArmed = false;
+          state.streak = 0;
+          eventParts.push(`plus1_extra:${seat}`);
+          state.magic.lastEvent = eventParts.join('|');
+          advance(room.players, state, now, true, true);
+        } else if (captured || next === HOME_STEP) {
+          state.magic.lastEvent = eventParts.join('|');
+          advance(room.players, state, now, true, true);
+        } else if (!blockedByBarrier && state.roll === 6) {
+          if (state.streak >= 3) {
+            state.streak = 0;
+            eventParts.push(`threesix:${seat}`);
+            state.magic.lastEvent = eventParts.join('|');
+            advance(room.players, state, now, false, true);
+          } else {
+            state.magic.lastEvent = eventParts.join('|');
+            advance(room.players, state, now, true, true);
+          }
+        } else {
+          state.streak = 0;
+          state.magic.lastEvent = eventParts.join('|');
+          advance(room.players, state, now, false, true);
+        }
+      } else {
+        state.streak = state.roll === 6 ? (state.streak || 0) + 1 : 0;
+        const sixBonus = state.roll === 6 && state.streak <= 2;
+        const earnedBonus = captured || next === HOME_STEP || sixBonus;
+        advance(room.players, state, now, earnedBonus, false);
+      }
     } else {
       throw Error('Invalid action for this phase.');
     }
