@@ -399,7 +399,7 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
 
         <div className="p-4 space-y-3">
           <WalletSummary player={player} />
-          <p className="text-[11px] text-emerald-100/80">Only winnings can be withdrawn. Demo requests do not initiate a bank transfer.</p>
+          <p className="text-[11px] text-emerald-100/80"></p>
 
           <div className="rounded-lg bg-emerald-950/60 border border-emerald-400/30 px-3 py-2 text-xs text-emerald-100 flex items-center justify-between">
             <div>
