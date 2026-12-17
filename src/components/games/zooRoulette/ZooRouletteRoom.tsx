@@ -1,3 +1,4 @@
+import { betPhotos, boardPhoto, zooTiles } from '../shared/boardPhoto';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { List, MessageCircle, TrendingUp, Users, X } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
@@ -1019,34 +1020,16 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
     return betId === winDef.id;
   };
 
-  const animalCards: Array<{
-    id: ZooBetId;
-    label: string;
-    mult: string;
-    sprite: string;
-    tone: 'green' | 'purple';
-  }> = [
-    { id: 'pigeon', label: 'Pigeon', mult: 'x8', sprite: '/assets/sprites/zoo/animal_pigeon.png', tone: 'green' },
-    { id: 'peacock', label: 'Peacock', mult: 'x8', sprite: '/assets/sprites/zoo/animal_peacock.png', tone: 'green' },
-    { id: 'panda', label: 'Panda', mult: 'x8', sprite: '/assets/sprites/zoo/animal_panda.png', tone: 'purple' },
-    { id: 'monkey', label: 'Monkey', mult: 'x8', sprite: '/assets/sprites/zoo/animal_monkey.png', tone: 'purple' },
-    { id: 'swallow', label: 'Swallow', mult: 'x6', sprite: '/assets/sprites/zoo/animal_swallow.png', tone: 'green' },
-    { id: 'eagle', label: 'Eagle', mult: 'x12', sprite: '/assets/sprites/zoo/animal_eagle.png', tone: 'green' },
-    { id: 'lion', label: 'Lion', mult: 'x12', sprite: '/assets/sprites/zoo/animal_lion.png', tone: 'purple' },
-    { id: 'rabbit', label: 'Rabbit', mult: 'x6', sprite: '/assets/sprites/zoo/animal_rabbit.png', tone: 'purple' },
-  ];
+  const animalCards = (['pigeon', 'peacock', 'panda', 'monkey', 'swallow', 'eagle', 'lion', 'rabbit'] as const)
+    .map((id) => ({ id, label: ZOO_OUTCOMES[id].name, mult: `x${ZOO_OUTCOMES[id].multiplier}` }));
 
   return (
     <div className="fixed inset-0 z-40 bg-[#0b1f17] flex items-center justify-center sm:py-3">
       <div className="relative w-full sm:max-w-[420px] h-[100dvh] max-h-[100dvh] sm:h-[850px] sm:max-h-[94dvh] sm:rounded-[26px] sm:border-[3px] sm:border-emerald-300/35 sm:shadow-[0_24px_70px_rgba(0,0,0,0.9)] bg-gradient-to-b from-[#3bc6d9] via-[#135c3d] to-[#0c2617] overflow-hidden flex flex-col select-none">
         {/* ================= TOP SKY + PALM TREES + ROULETTE ZOO HEADER ================= */}
         <div className="relative shrink-0 h-[clamp(90px,13.5dvh,122px)] overflow-hidden">
-          <img
-            src="/assets/sprites/zoo/zoo_header.jpg"
-            alt="ROULETTE ZOO"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover object-bottom pointer-events-none"
-          />
+          <div role="img" aria-label="Roulette Zoo" className="absolute inset-0"
+            style={boardPhoto('zoo', [195, 49, 655, 204])} />
 
           <div className="relative z-20 flex items-start justify-between px-3 pt-2.5">
             <button
@@ -1108,82 +1091,15 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
           </div>
         </div>
 
-        {/* ================= MAIN 28-SLOT (9x7) JUNGLE BOARD + OVERLAPPING SIDE VIP SEATS ================= */}
+        {/* ================= MAIN 28-SLOT (9x7) JUNGLE BOARD ================= */}
         <div className="relative shrink-0 px-1.5 flex items-center justify-center">
-          {/* Left 3 VIP Seats — overlapping outer left edge of board like reference screenshot */}
-          <div className="pointer-events-none absolute left-[1px] top-[9%] bottom-[9%] w-[58px] min-[390px]:w-[62px] flex flex-col justify-between items-center z-30">
-            {seats
-              .filter((s) => s.side === 'left')
-              .map((seat) => {
-                const hasMagic = magicFx && magicFx.seatId === seat.id;
-                const seatWin = seatWinFloats[seat.id];
-                const isJustJoined = justJoinedSeats[seat.id];
-                return (
-                  <button
-                    key={seat.id}
-                    ref={(el) => {
-                      seatRefs.current[seat.id] = el;
-                    }}
-                    type="button"
-                    onClick={() => {
-                      setSelectedPlayerInfo({
-                        id: seat.id,
-                        name: seat.fullName,
-                        region: seat.region,
-                        vip: seat.vip,
-                        balance: seat.balance,
-                        sprite: seat.sprite,
-                        ringClass: seat.ringClass,
-                        badgeBg: seat.badgeBg,
-                      });
-                    }}
-                    aria-label={`View ${seat.name}`}
-                    className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
-                      phase === 'betting' || phase === 'result'
-                        ? 'translate-x-0 opacity-100'
-                        : '-translate-x-10 opacity-0 pointer-events-none'
-                    }`}
-                  >
-                    {seatWin && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
-                        +₹{seatWin}
-                      </span>
-                    )}
-                    {isJustJoined && !seatWin && (
-                      <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 px-1 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[6.5px] font-black text-white shadow animate-bounce">
-                        NEW
-                      </span>
-                    )}
-                    {hasMagic && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[24px] animate-bounce">
-                        {magicFx.icon}
-                      </span>
-                    )}
-                    <img
-                      src={seat.frameSprite}
-                      alt={seat.name}
-                      referrerPolicy="no-referrer"
-                      className={`w-[52px] h-[52px] min-[390px]:w-[56px] min-[390px]:h-[56px] sm:w-[58px] sm:h-[58px] aspect-square shrink-0 rounded-full object-cover transition ${
-                        seatWin
-                          ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
-                          : isJustJoined
-                          ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                          : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
-                      }`}
-                    />
-                    <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[60px] shadow">
-                      {seat.name}
-                    </span>
-                  </button>
-                );
-              })}
-          </div>
 
-          <div className="relative w-[min(calc(100%-22px),396px,calc(36.5dvh*9/7))] aspect-[9/7] mx-auto rounded-[12px] bg-[#1b754e] p-[4px] border-2 border-[#3fd18b]/65 shadow-[0_8px_22px_rgba(0,0,0,0.6)]">
-            <div className="w-full h-full grid grid-cols-9 grid-rows-7 gap-[2px]">
+          <div data-testid="zoo-roulette-board" style={boardPhoto('zoo', [38, 252, 1153, 713])} className="relative w-[min(100%,450px,54dvh)] aspect-[1153/713] p-[2%] rounded-xl">
+            <div className="w-full h-full bg-[#063c18] grid grid-cols-9 grid-rows-7 gap-[2px]">
               {/* 28 Perimeter Animal / Special Tiles */}
               {ZOO_TRACK_28.map((slot) => {
                 const def = ZOO_OUTCOMES[slot.outcome];
+                const tile = zooTiles[slot.outcome];
                 const trailPos = trailSlots.indexOf(slot.index);
                 const isHead = trailPos === 0;
                 const isTrail1 = trailPos === 1;
@@ -1193,7 +1109,9 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 return (
                   <div
                     key={slot.index}
-                    style={{ gridRow: slot.row, gridColumn: slot.col }}
+                    role="img"
+                    aria-label={def.name}
+                    style={{ gridRow: slot.row, gridColumn: slot.col, ...(tile && boardPhoto('zoo', tile)) }}
                     className={`relative rounded-[4px] flex items-center justify-center p-[1.5px] transition-all duration-75 ${
                       isHead
                         ? 'bg-[#fff285]/80 border-2 border-white shadow-[0_0_16px_#ffe64d] scale-[1.08] z-20'
@@ -1206,13 +1124,15 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                         : 'bg-[#0e4235] border border-[#247a63]/70'
                     }`}
                   >
-                    <img
-                      src={def.sprite}
-                      alt={def.name}
-                      referrerPolicy="no-referrer"
-                      className="w-[92%] h-[92%] object-contain drop-shadow"
-                    />
-                    {def.tag && (
+                    {!tile && (
+                      <img
+                        src={def.sprite}
+                        alt={def.name}
+                        referrerPolicy="no-referrer"
+                        className="w-[92%] h-[92%] object-contain drop-shadow"
+                      />
+                    )}
+                    {!tile && def.tag && (
                       <span
                         className="absolute bottom-0 inset-x-0 text-center text-[8.5px] sm:text-[9.5px] font-black text-[#ffdf3b] leading-none"
                         style={{
@@ -1231,14 +1151,10 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 ref={arenaCenterRef}
                 className="relative col-start-2 col-end-9 row-start-2 row-end-7 rounded-[7px] overflow-hidden bg-[#062922] border-2 border-[#08382c] flex flex-col justify-between"
               >
-                {/* Top Lion vs Eagle Banner + Countdown Ring */}
+                {/* Top Lion vs Bull Banner + Countdown Ring */}
                 <div className="relative h-[44%] overflow-hidden flex flex-col items-center justify-center pt-0.5">
-                  <img
-                    src="/assets/sprites/zoo/zoo_arena_top.jpg"
-                    alt="Lion vs Eagle"
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-                  />
+                  <div role="img" aria-label="Lion and bull" className="absolute inset-0"
+                    style={boardPhoto('zoo', [218, 394, 795, 225])} />
 
                   {/* Golden Countdown Circle */}
                   <div className="relative z-10 w-[46px] h-[46px] sm:w-[50px] sm:h-[50px] rounded-full bg-gradient-to-b from-[#ffeb6b] via-[#e69a12] to-[#9c5100] border-[2.5px] border-[#381800] ring-2 ring-[#48f551] flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.75)]">
@@ -1255,40 +1171,12 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                 </div>
 
                 {/* Middle Special Hit Times (Win more | Gold Shark | Blue Shark) */}
-                <div className="flex-1 bg-[#062922] px-1.5 py-0.5 grid grid-cols-3 items-center text-center">
-                  <div className="flex flex-col items-center">
-                    <img
-                      src="/assets/sprites/zoo/icon_winmore.png"
-                      alt="Win more"
-                      referrerPolicy="no-referrer"
-                      className="w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] object-contain drop-shadow"
-                    />
-                    <span className="text-[8px] sm:text-[8.5px] font-bold text-teal-100/90 tabular-nums">
-                      {specialTimes.winmore}
+                <div style={boardPhoto('zoo', [219, 624, 791, 119])} className="flex-1 grid grid-cols-3 items-end text-center">
+                  {(['winmore', 'goldshark', 'shark'] as const).map((id) => (
+                    <span key={id} aria-label={ZOO_OUTCOMES[id].name} className="justify-self-center rounded bg-emerald-950 px-1 text-[8px] text-white tabular-nums">
+                      {specialTimes[id]}
                     </span>
-                  </div>
-                  <div className="flex flex-col items-center">
-                    <img
-                      src="/assets/sprites/zoo/animal_goldshark.png"
-                      alt="Gold Shark"
-                      referrerPolicy="no-referrer"
-                      className="w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] object-contain drop-shadow"
-                    />
-                    <span className="text-[8px] sm:text-[8.5px] font-bold text-teal-100/90 tabular-nums">
-                      {specialTimes.goldshark}
-                    </span>
-                  </div>
-                  <div className="flex flex-col items-center">
-                    <img
-                      src="/assets/sprites/zoo/animal_shark.png"
-                      alt="Blue Shark"
-                      referrerPolicy="no-referrer"
-                      className="w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] object-contain drop-shadow"
-                    />
-                    <span className="text-[8px] sm:text-[8.5px] font-bold text-teal-100/90 tabular-nums">
-                      {specialTimes.shark}
-                    </span>
-                  </div>
+                  ))}
                 </div>
 
                 {/* Bottom 7-Animal Road + Purple Trend Button */}
@@ -1359,207 +1247,108 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
             )}
           </div>
 
-          {/* Right 3 VIP Seats — overlapping outer right edge of board like reference screenshot */}
-          <div className="pointer-events-none absolute right-[1px] top-[9%] bottom-[9%] w-[58px] min-[390px]:w-[62px] flex flex-col justify-between items-center z-30">
-            {seats
-              .filter((s) => s.side === 'right')
-              .map((seat) => {
-                const hasMagic = magicFx && magicFx.seatId === seat.id;
-                const seatWin = seatWinFloats[seat.id];
-                const isJustJoined = justJoinedSeats[seat.id];
-                return (
-                  <button
-                    key={seat.id}
-                    ref={(el) => {
-                      seatRefs.current[seat.id] = el;
-                    }}
-                    type="button"
-                    onClick={() => {
-                      setSelectedPlayerInfo({
-                        id: seat.id,
-                        name: seat.fullName,
-                        region: seat.region,
-                        vip: seat.vip,
-                        balance: seat.balance,
-                        sprite: seat.sprite,
-                        ringClass: seat.ringClass,
-                        badgeBg: seat.badgeBg,
-                      });
-                    }}
-                    aria-label={`View ${seat.name}`}
-                    className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
-                      phase === 'betting' || phase === 'result'
-                        ? 'translate-x-0 opacity-100'
-                        : 'translate-x-10 opacity-0 pointer-events-none'
-                    }`}
-                  >
-                    {seatWin && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
-                        +₹{seatWin}
-                      </span>
-                    )}
-                    {isJustJoined && !seatWin && (
-                      <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 px-1 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[6.5px] font-black text-white shadow animate-bounce">
-                        NEW
-                      </span>
-                    )}
-                    {hasMagic && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[24px] animate-bounce">
-                        {magicFx.icon}
-                      </span>
-                    )}
-                    <img
-                      src={seat.frameSprite}
-                      alt={seat.name}
-                      referrerPolicy="no-referrer"
-                      className={`w-[52px] h-[52px] min-[390px]:w-[56px] min-[390px]:h-[56px] sm:w-[58px] sm:h-[58px] aspect-square shrink-0 rounded-full object-cover transition ${
-                        seatWin
-                          ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
-                          : isJustJoined
-                          ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                          : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
-                      }`}
-                    />
-                    <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[60px] shadow">
-                      {seat.name}
-                    </span>
-                  </button>
-                );
-              })}
-          </div>
+        </div>
+
+        <div className="relative shrink-0 grid grid-cols-6 px-2 pt-1 z-20">
+          {seats.map((seat) => {
+            const hasMagic = magicFx && magicFx.seatId === seat.id;
+            const seatWin = seatWinFloats[seat.id];
+            const isJustJoined = justJoinedSeats[seat.id];
+            return (
+              <button
+                key={seat.id}
+                ref={(el) => {
+                  seatRefs.current[seat.id] = el;
+                }}
+                type="button"
+                onClick={() => {
+                  setSelectedPlayerInfo({
+                    id: seat.id,
+                    name: seat.fullName,
+                    region: seat.region,
+                    vip: seat.vip,
+                    balance: seat.balance,
+                    sprite: seat.sprite,
+                    ringClass: seat.ringClass,
+                    badgeBg: seat.badgeBg,
+                  });
+                }}
+                aria-label={`View ${seat.name}`}
+                className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
+                  phase === 'betting' || phase === 'result'
+                    ? 'opacity-100'
+                    : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                {seatWin && (
+                  <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                    +₹{seatWin}
+                  </span>
+                )}
+                {isJustJoined && !seatWin && (
+                  <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 px-1 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[6.5px] font-black text-white shadow animate-bounce">
+                    NEW
+                  </span>
+                )}
+                {hasMagic && (
+                  <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[24px] animate-bounce">
+                    {magicFx.icon}
+                  </span>
+                )}
+                <img
+                  src={seat.frameSprite}
+                  alt={seat.name}
+                  referrerPolicy="no-referrer"
+                  className={`w-7 h-7 aspect-square shrink-0 rounded-full object-cover transition ${
+                    seatWin
+                      ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
+                      : isJustJoined
+                      ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
+                      : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
+                  }`}
+                />
+                <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[60px] shadow">
+                  {seat.name}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* ================= 11-CARD ZOO BETTING GRID (Bird / Shark / Beast + 8 Animals) ================= */}
-        <div className="relative z-30 flex-1 min-h-0 px-2 pt-1.5 pb-0.5 flex flex-col justify-evenly overflow-visible">
-          {/* Row 1: Bird x2 | Shark x24 | Beast x2 */}
-          <div className="grid grid-cols-3 gap-1.5">
-            {(
-              [
-                {
-                  id: 'bird' as const,
-                  label: 'Bird',
-                  mult: 'x2',
-                  bg: 'from-[#6ee38e] via-[#34b357] to-[#1a7836] border-[#a8ffc0]',
-                  sprite: '/assets/sprites/zoo/animal_swallow.png',
-                },
-                {
-                  id: 'shark' as const,
-                  label: 'Shark',
-                  mult: 'x24',
-                  bg: 'from-[#42d6ff] via-[#0ea5e9] to-[#0369a1] border-[#99ecff]',
-                  sprite: '/assets/sprites/zoo/animal_shark.png',
-                },
-                {
-                  id: 'beast' as const,
-                  label: 'Beast',
-                  mult: 'x2',
-                  bg: 'from-[#d78cff] via-[#a83ef2] to-[#7117bd] border-[#f2c4ff]',
-                  sprite: '/assets/sprites/zoo/animal_lion.png',
-                },
-              ]
-            ).map((card) => {
-              const win = isBetCardWinning(card.id);
-              const isShark = card.id === 'shark';
-              return (
+        <div className="relative z-30 flex-1 min-h-0 px-2 pt-1.5 pb-0.5 flex flex-col justify-center gap-1 overflow-visible">
+          {[
+            [
+              { id: 'bird' as const, label: 'Bird', mult: 'x2' },
+              { id: 'shark' as const, label: 'Shark', mult: 'x24' },
+              { id: 'beast' as const, label: 'Beast', mult: 'x2' },
+            ],
+            animalCards,
+          ].map((cards, row) => (
+            <div key={row} className={row === 0 ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-4 gap-1'}>
+              {cards.map((card) => (
                 <button
                   key={card.id}
-                  ref={(el) => {
-                    zoneRefs.current[card.id] = el;
-                  }}
                   type="button"
+                  ref={(el) => { zoneRefs.current[card.id] = el; }}
+                  aria-label={`${card.label} ${card.mult}`}
                   onClick={() => placeZooBet(card.id)}
-                  className={`relative h-[clamp(46px,7dvh,56px)] rounded-[9px] bg-gradient-to-b ${card.bg} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-1 transition cursor-pointer shadow ${
-                    win ? 'ring-[3px] ring-white brightness-125 shadow-[0_0_20px_#fff]' : 'active:scale-[0.97]'
-                  }`}
+                  style={boardPhoto('zoo', betPhotos.zoo[card.id])}
+                  className={`relative h-[clamp(44px,7dvh,62px)] overflow-hidden rounded-lg cursor-pointer active:brightness-110 ${isBetCardWinning(card.id) ? 'ring-2 ring-white brightness-125' : ''}`}
                 >
-                  <img
-                    src={card.sprite}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    className={`pointer-events-none absolute inset-0 m-auto object-contain ${
-                      isShark ? 'w-14 h-14 -translate-y-1 opacity-90' : 'w-12 h-12 opacity-40'
-                    }`}
-                  />
-                  <span className="relative z-20 text-[11px] font-black text-white tabular-nums leading-none drop-shadow-[0_1.5px_1px_#000]">
-                    {tablePools[card.id] > 0 ? tablePools[card.id] : '\u00A0'}
+                  <span className="absolute left-1/2 -translate-x-1/2 min-w-[45%] px-1 top-[3%] h-[29%] rounded-full bg-[#102b25] text-[10px] leading-none flex items-center justify-center text-white font-bold tabular-nums">
+                    {tablePools[card.id]}
+                    {myBets[card.id] > 0 && <span className="ml-1 text-lime-300">₹{myBets[card.id]}</span>}
                   </span>
-                  <div className="relative z-20 flex items-baseline gap-1 leading-none">
-                    <span
-                      className="text-[16px] sm:text-[17px] font-black text-white"
-                      style={{ textShadow: '0 1.5px 0 #000, 0 -1px 0 #000, 1.5px 0 0 #000, -1.5px 0 0 #000' }}
-                    >
-                      {card.label}
-                    </span>
-                    <span
-                      className="text-[14px] font-black text-[#ffe64d]"
-                      style={{ textShadow: '0 1.5px 0 #000' }}
-                    >
-                      {card.mult}
-                    </span>
-                  </div>
-                  {myBets[card.id] > 0 && (
-                    <span className="absolute bottom-0.5 right-1 z-20 px-1 rounded bg-black/75 text-[9px] font-black text-[#6bff52] tabular-nums">
-                      ₹{myBets[card.id]}
+                  {(card.id === 'swallow' || card.id === 'rabbit') && (
+                    <span className="absolute inset-x-[3%] bottom-[4%] h-[35%] rounded-b bg-[#102b25] flex items-center justify-center text-[11px] font-black text-white">
+                      {card.label} {card.mult}
                     </span>
                   )}
                 </button>
-              );
-            })}
-          </div>
-
-          {/* Rows 2 & 3: 4x2 Individual Animals (Green Birds on Left, Purple Beasts on Right) */}
-          <div className="grid grid-cols-4 gap-1.5 mt-1">
-            {animalCards.map((card) => {
-              const win = isBetCardWinning(card.id);
-              const bgClass =
-                card.tone === 'green'
-                  ? 'from-[#70e68f] via-[#34b357] to-[#1a7836] border-[#9effb7]'
-                  : 'from-[#d98eff] via-[#a338eb] to-[#6a15b5] border-[#f0bfff]';
-
-              return (
-                <button
-                  key={card.id}
-                  ref={(el) => {
-                    zoneRefs.current[card.id] = el;
-                  }}
-                  type="button"
-                  onClick={() => placeZooBet(card.id)}
-                  className={`relative h-[clamp(52px,8.2dvh,64px)] rounded-[8px] bg-gradient-to-b ${bgClass} border-2 overflow-hidden flex flex-col items-center justify-between py-0.5 px-0.5 transition cursor-pointer shadow ${
-                    win ? 'ring-[3px] ring-white brightness-125 shadow-[0_0_18px_#fff]' : 'active:scale-[0.97]'
-                  }`}
-                >
-                  <span className="relative z-20 text-[10.5px] font-black text-white tabular-nums leading-none drop-shadow-[0_1.5px_1px_#000]">
-                    {tablePools[card.id] > 0 ? tablePools[card.id] : '\u00A0'}
-                  </span>
-                  <img
-                    src={card.sprite}
-                    alt={card.label}
-                    referrerPolicy="no-referrer"
-                    className="pointer-events-none relative z-10 w-[28px] h-[28px] sm:w-[32px] sm:h-[32px] object-contain drop-shadow"
-                  />
-                  <div className="relative z-20 flex items-baseline gap-0.5 leading-none">
-                    <span
-                      className="text-[11px] sm:text-[11.5px] font-black text-white"
-                      style={{ textShadow: '0 1.5px 0 #000, -1px 0 0 #000, 1px 0 0 #000' }}
-                    >
-                      {card.label}
-                    </span>
-                    <span
-                      className="text-[10.5px] font-black text-[#ffe64d]"
-                      style={{ textShadow: '0 1.5px 0 #000' }}
-                    >
-                      {card.mult}
-                    </span>
-                  </div>
-                  {myBets[card.id] > 0 && (
-                    <span className="absolute top-0.5 right-0.5 z-20 px-1 rounded bg-black/75 text-[8.5px] font-black text-[#6bff52] tabular-nums">
-                      ₹{myBets[card.id]}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          ))}
 
           <div className="text-center text-[10.5px] font-bold text-emerald-100/80 mt-0.5 tabular-nums">
             Period{' '}

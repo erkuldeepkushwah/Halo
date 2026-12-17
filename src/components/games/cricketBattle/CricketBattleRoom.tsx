@@ -1,3 +1,4 @@
+import { betPhotos, boardPhoto, cricketTiles } from '../shared/boardPhoto';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { List, MessageCircle, TrendingUp, Users, X } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
@@ -878,89 +879,20 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           </span>
         </div>
 
-        {/* ================= MAIN 24-SLOT GREEN CRICKET BOARD + OVERLAPPING SIDE VIP SEATS ================= */}
+        {/* ================= MAIN 24-SLOT GREEN CRICKET BOARD ================= */}
         <div className="relative shrink-0 px-1.5 flex items-center justify-center">
-          {/* Left 3 VIP Seats — overlapping outer left edge of board like reference screenshot */}
-          <div className="pointer-events-none absolute left-[1px] top-[10%] bottom-[10%] w-[60px] min-[390px]:w-[64px] flex flex-col justify-between items-center z-30">
-            {seats
-              .filter((s) => s.side === 'left')
-              .map((seat) => {
-                const hasMagic = magicFx && magicFx.seatId === seat.id;
-                const seatWin = seatWinFloats[seat.id];
-                const isJustJoined = justJoinedSeats[seat.id];
-
-                return (
-                  <button
-                    key={seat.id}
-                    ref={(el) => {
-                      seatRefs.current[seat.id] = el;
-                    }}
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setSelectedPlayerInfo({
-                        id: seat.id,
-                        name: seat.fullName,
-                        region: seat.region,
-                        vip: seat.vip,
-                        balance: seat.balance,
-                        sprite: seat.sprite,
-                        ringClass: seat.ringClass,
-                        badgeBg: seat.badgeBg,
-                      });
-                    }}
-                    aria-label={`View ${seat.name} profile`}
-                    data-testid={`cricket-seat-${seat.id}`}
-                    className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
-                      phase === 'betting' || phase === 'result'
-                        ? 'translate-x-0 opacity-100'
-                        : '-translate-x-10 opacity-0 pointer-events-none'
-                    }`}
-                  >
-                    {seatWin && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
-                        +₹{seatWin}
-                      </span>
-                    )}
-                    {isJustJoined && !seatWin && (
-                      <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 px-1 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[6.5px] font-black text-white shadow animate-bounce">
-                        NEW
-                      </span>
-                    )}
-                    {hasMagic && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[26px] animate-bounce drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]">
-                        {magicFx.icon}
-                      </span>
-                    )}
-                    <img
-                      src={seat.frameSprite}
-                      alt={seat.name}
-                      referrerPolicy="no-referrer"
-                      className={`w-[54px] h-[54px] min-[390px]:w-[58px] min-[390px]:h-[58px] sm:w-[60px] sm:h-[60px] aspect-square shrink-0 rounded-full object-cover transition ${
-                        seatWin
-                          ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
-                          : isJustJoined
-                          ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                          : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
-                      }`}
-                    />
-                    <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[62px] shadow">
-                      {seat.name}
-                    </span>
-                  </button>
-                );
-              })}
-          </div>
 
           {/* Wide 7x7 Deep Emerald Cricket Board */}
           <div
             data-testid="cricket-battle-board"
-            className="relative w-[min(calc(100%-24px),392px,45dvh)] aspect-square mx-auto rounded-[13px] bg-[#07111e] p-[4px] border border-[#24344d] shadow-[0_10px_26px_rgba(0,0,0,0.7)]"
+            style={boardPhoto('cricket', [58, 162, 1062, 878])}
+            className="relative w-[min(100%,450px,50dvh)] aspect-[1062/878] p-[2%] rounded-xl"
           >
             <div className="w-full h-full rounded-[10px] bg-[#0d5841] p-[4px] grid grid-cols-7 grid-rows-7 gap-[3px]">
               {/* 24 Perimeter IPL Team Tiles */}
               {BOARD_TRACK_24.map((slot) => {
                 const team = CRICKET_TEAM_MAP[slot.teamId];
+                const tile = cricketTiles[slot.teamId];
                 const trailPos = trailSlots.indexOf(slot.index);
                 const isHead = trailPos === 0;
                 const isTrail1 = trailPos === 1;
@@ -971,7 +903,9 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                 return (
                   <div
                     key={slot.index}
-                    style={{ gridRow: slot.row, gridColumn: slot.col }}
+                    role="img"
+                    aria-label={team.fullName}
+                    style={{ gridRow: slot.row, gridColumn: slot.col, ...(tile && boardPhoto('cricket', tile)) }}
                     className={`relative rounded-[6px] flex items-center justify-center p-[2px] transition-all duration-75 ${
                       isWinnerFlash
                         ? 'bg-[#fff394]/65 border-[2.5px] border-white shadow-[0_0_20px_#ffe64d] scale-[1.06] z-20 animate-pulse'
@@ -986,12 +920,14 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                         : 'bg-[#10785a] border border-[#2aa882]/55'
                     }`}
                   >
-                    <img
-                      src={team.logo}
-                      alt={team.shortName}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.45)]"
-                    />
+                    {!tile && (
+                      <img
+                        src={team.logo}
+                        alt={team.shortName}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.45)]"
+                      />
+                    )}
                   </div>
                 );
               })}
@@ -1001,14 +937,10 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                 ref={stadiumCenterRef}
                 className="relative col-start-2 col-end-7 row-start-2 row-end-7 rounded-[9px] overflow-hidden border-2 border-[#073327] shadow-inner"
               >
-                <img
-                  src="/assets/sprites/cricket/stadium_bg.png"
-                  alt="Cricket Stadium"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-fill pointer-events-none"
-                />
+                <div role="img" aria-label="Cricket stadium" className="absolute inset-0"
+                  style={boardPhoto('cricket', [250, 335, 679, 529])} />
 
-                {/* Animated Golden-Orange Circular Countdown Dial aligned directly over baked dial */}
+                {/* Live countdown */}
                 <div className="pointer-events-none absolute top-[4.8%] left-1/2 -translate-x-1/2 w-[35.5%] aspect-square rounded-full flex items-center justify-center">
                   <div className="relative w-full h-full rounded-full bg-gradient-to-b from-[#ff8800] via-[#d94d00] to-[#992b00] p-[3px] shadow-[0_4px_12px_rgba(0,0,0,0.65)]">
                     <div className="w-full h-full rounded-full bg-[#1a0a00] p-[2.5px] flex items-center justify-center relative">
@@ -1103,84 +1035,81 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
             </div>
           </div>
 
-          {/* Right 3 VIP Seats — overlapping outer right edge of board like reference screenshot */}
-          <div className="pointer-events-none absolute right-[1px] top-[10%] bottom-[10%] w-[60px] min-[390px]:w-[64px] flex flex-col justify-between items-center z-30">
-            {seats
-              .filter((s) => s.side === 'right')
-              .map((seat) => {
-                const hasMagic = magicFx && magicFx.seatId === seat.id;
-                const seatWin = seatWinFloats[seat.id];
-                const isJustJoined = justJoinedSeats[seat.id];
-
-                return (
-                  <button
-                    key={seat.id}
-                    ref={(el) => {
-                      seatRefs.current[seat.id] = el;
-                    }}
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setSelectedPlayerInfo({
-                        id: seat.id,
-                        name: seat.fullName,
-                        region: seat.region,
-                        vip: seat.vip,
-                        balance: seat.balance,
-                        sprite: seat.sprite,
-                        ringClass: seat.ringClass,
-                        badgeBg: seat.badgeBg,
-                      });
-                    }}
-                    aria-label={`View ${seat.name} profile`}
-                    data-testid={`cricket-seat-${seat.id}`}
-                    className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
-                      phase === 'betting' || phase === 'result'
-                        ? 'translate-x-0 opacity-100'
-                        : 'translate-x-10 opacity-0 pointer-events-none'
-                    }`}
-                  >
-                    {seatWin && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
-                        +₹{seatWin}
-                      </span>
-                    )}
-                    {isJustJoined && !seatWin && (
-                      <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 px-1 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[6.5px] font-black text-white shadow animate-bounce">
-                        NEW
-                      </span>
-                    )}
-                    {hasMagic && (
-                      <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[26px] animate-bounce drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]">
-                        {magicFx.icon}
-                      </span>
-                    )}
-                    <img
-                      src={seat.frameSprite}
-                      alt={seat.name}
-                      referrerPolicy="no-referrer"
-                      className={`w-[54px] h-[54px] min-[390px]:w-[58px] min-[390px]:h-[58px] sm:w-[60px] sm:h-[60px] aspect-square shrink-0 rounded-full object-cover transition ${
-                        seatWin
-                          ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
-                          : isJustJoined
-                          ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                          : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
-                      }`}
-                    />
-                    <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[62px] shadow">
-                      {seat.name}
-                    </span>
-                  </button>
-                );
-              })}
-          </div>
-
           {/* Exact "The game is drawing a lottery, waiting for the next round!" Banner */}
           {drawingNotice && (
             <div className="pointer-events-none absolute inset-x-0 top-[76%] z-40 bg-black/82 py-2 px-3 text-center text-[12px] font-bold text-white shadow-lg border-y border-white/10">
               {drawingNotice}
             </div>
           )}
+        </div>
+
+        <div className="relative shrink-0 grid grid-cols-6 px-2 pt-1 z-20">
+          {seats.map((seat) => {
+            const hasMagic = magicFx && magicFx.seatId === seat.id;
+            const seatWin = seatWinFloats[seat.id];
+            const isJustJoined = justJoinedSeats[seat.id];
+
+            return (
+              <button
+                key={seat.id}
+                ref={(el) => {
+                  seatRefs.current[seat.id] = el;
+                }}
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setSelectedPlayerInfo({
+                    id: seat.id,
+                    name: seat.fullName,
+                    region: seat.region,
+                    vip: seat.vip,
+                    balance: seat.balance,
+                    sprite: seat.sprite,
+                    ringClass: seat.ringClass,
+                    badgeBg: seat.badgeBg,
+                  });
+                }}
+                aria-label={`View ${seat.name} profile`}
+                data-testid={`cricket-seat-${seat.id}`}
+                className={`pointer-events-auto relative flex flex-col items-center w-full transition-all duration-300 cursor-pointer ${
+                  phase === 'betting' || phase === 'result'
+                    ? 'opacity-100'
+                    : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                {seatWin && (
+                  <span className="pointer-events-none absolute -top-4 left-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-black/85 border border-[#a8ff47]/80 text-[9.5px] font-black text-[#a8ff47] tabular-nums whitespace-nowrap animate-win-float">
+                    +₹{seatWin}
+                  </span>
+                )}
+                {isJustJoined && !seatWin && (
+                  <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 px-1 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[6.5px] font-black text-white shadow animate-bounce">
+                    NEW
+                  </span>
+                )}
+                {hasMagic && (
+                  <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 z-40 text-[26px] animate-bounce drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]">
+                    {magicFx.icon}
+                  </span>
+                )}
+                <img
+                  src={seat.frameSprite}
+                  alt={seat.name}
+                  referrerPolicy="no-referrer"
+                  className={`w-7 h-7 aspect-square shrink-0 rounded-full object-cover transition ${
+                    seatWin
+                      ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_10px_rgba(168,255,71,0.95)]'
+                      : isJustJoined
+                      ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.9)]'
+                      : 'drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]'
+                  }`}
+                />
+                <span className="-mt-1.5 px-1.5 py-[0.5px] rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#ffdc9c] truncate max-w-[62px] shadow">
+                  {seat.name}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* ================= 4x2 GOLDEN IPL TEAM BETTING CARDS ================= */}
@@ -1199,35 +1128,15 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
                   }}
                   type="button"
                   onClick={() => placeTeamBet(team.id)}
-                  className={`relative h-[clamp(58px,9dvh,74px)] rounded-[7px] overflow-hidden flex flex-col justify-center border transition cursor-pointer bg-gradient-to-b from-[#ecc13c] via-[#d39614] to-[#b57a08] shadow-[0_3px_8px_rgba(0,0,0,0.5)] ${
-                    isWinCard
-                      ? 'border-white ring-2 ring-[#ffe86b] shadow-[0_0_20px_rgba(255,232,107,0.95)] brightness-110'
-                      : 'border-[#f5cd58]/65 active:scale-[0.97] active:brightness-110'
+                  aria-label={`${team.fullName} ×${team.multiplier}`}
+                  style={boardPhoto('cricket', betPhotos.cricket[team.id])}
+                  className={`relative h-[clamp(48px,8.8dvh,76px)] rounded-lg cursor-pointer active:brightness-110 focus-visible:outline-white ${
+                    isWinCard ? 'ring-2 ring-yellow-200 brightness-125' : ''
                   }`}
                 >
-                  {/* Subtle Top Sheen Matching Two-Tone Gold Card */}
-                  <span className="pointer-events-none absolute inset-x-0 top-0 h-[44%] bg-gradient-to-b from-[#ffe27a]/35 to-transparent" />
-
-                  {/* Pool Total Tucked Above Multiplier */}
-                  {poolAmt > 0 && (
-                    <span className="pointer-events-none absolute top-[2px] right-2 z-20 text-[10.5px] font-black text-[#fff38a] tabular-nums leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.75)]">
-                      {poolAmt}
-                    </span>
-                  )}
-
-                  {/* Large Team Crest + Bold Dark-Brown Multiplier */}
-                  <div className="relative z-10 w-full flex items-center justify-between px-1.5 pt-1">
-                    <img
-                      src={team.logo}
-                      alt={team.shortName}
-                      referrerPolicy="no-referrer"
-                      className="w-[34px] h-[34px] sm:w-[38px] sm:h-[38px] object-contain shrink-0 drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.35)]"
-                    />
-                    <span className="text-[17px] sm:text-[18.5px] font-black text-[#542900] tracking-tight leading-none pr-0.5">
-                      x{team.multiplier}
-                    </span>
-                  </div>
-
+                  <span className="absolute top-0.5 right-1 rounded bg-black/85 px-1 text-[10px] font-bold text-white tabular-nums">
+                    {poolAmt}
+                  </span>
                   {/* Player Own Bet Pill */}
                   {myAmt > 0 && (
                     <span className="absolute bottom-0.5 right-1 z-20 px-1 rounded bg-black/75 text-[9.5px] font-black text-[#7eff5c] tabular-nums leading-tight">
