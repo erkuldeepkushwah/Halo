@@ -1,6 +1,74 @@
 import React from 'react';
+import GAME_BOT_PROFILES from '../../../data/gameBotProfiles.json';
 
 export type DvtOutcome = 'D' | 'T' | 'Tie';
+
+type GameBotProfile = { name: string; avatarIndex: number; vipLevel: number; demoBalance: number; isBot: boolean };
+const BOT_AVATARS = [
+  '/assets/sprites/avatar.png',
+  '/assets/sprites/dvt/seat_1.png',
+  '/assets/sprites/dvt/seat_2.png',
+  '/assets/sprites/dvt/seat_3.png',
+  '/assets/sprites/dvt/seat_4.png',
+  '/assets/sprites/dvt/seat_5.png',
+];
+const BOT_RING_CLASSES = [
+  'from-amber-200 via-amber-400 to-orange-600',
+  'from-fuchsia-200 via-purple-400 to-indigo-700',
+  'from-sky-200 via-cyan-400 to-blue-700',
+  'from-cyan-200 via-indigo-400 to-purple-700',
+  'from-amber-200 via-yellow-400 to-orange-600',
+  'from-yellow-200 via-amber-400 to-red-600',
+];
+const BOT_BADGE_CLASSES = ['bg-amber-600', 'bg-purple-700', 'bg-sky-600', 'bg-indigo-700', 'bg-amber-600', 'bg-red-600'];
+const GAME_BOT_PROFILE_POOL = GAME_BOT_PROFILES as GameBotProfile[];
+
+function shuffledBotProfiles(): GameBotProfile[] {
+  const pool = [...GAME_BOT_PROFILE_POOL];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool;
+}
+
+function availableBotProfiles(activeNames: Set<string>): GameBotProfile[] {
+  const available = GAME_BOT_PROFILE_POOL.filter((profile) => !activeNames.has(profile.name));
+  return available.length ? available : GAME_BOT_PROFILE_POOL;
+}
+
+function pickBotProfile(activeNames = new Set<string>()): GameBotProfile {
+  const pool = availableBotProfiles(activeNames);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function profileAvatar(profile: GameBotProfile): string {
+  return BOT_AVATARS[profile.avatarIndex] ?? BOT_AVATARS[0];
+}
+
+function profileSeatFields(profile: GameBotProfile) {
+  const avatarIndex = Math.min(Math.max(profile.avatarIndex, 0), BOT_RING_CLASSES.length - 1);
+  return {
+    name: profile.name,
+    fullName: profile.name,
+    region: 'India',
+    vip: profile.vipLevel,
+    balance: profile.demoBalance,
+    sprite: profileAvatar(profile),
+    frameSprite: `/assets/sprites/dvt/seat_frame_${Math.max(1, avatarIndex)}.png`,
+    ringClass: BOT_RING_CLASSES[avatarIndex],
+    badgeBg: BOT_BADGE_CLASSES[avatarIndex],
+  };
+}
+
+export function createRandomGameBotProfiles(count: number): Array<{ name: string; vip: number; avatar: string }> {
+  return shuffledBotProfiles().slice(0, Math.max(0, count)).map((profile) => ({
+    name: profile.name,
+    vip: profile.vipLevel,
+    avatar: profileAvatar(profile),
+  }));
+}
+
 
 export interface ChipDef {
   value: number;
@@ -370,9 +438,12 @@ const NEW_PLAYER_POOL: Array<Omit<TableSeat, 'id' | 'side' | 'balance'>> = [
 ];
 
 export function createInitialSeatsFrom(baseSeats: TableSeat[]): TableSeat[] {
-  return baseSeats.map((seat) => ({
+  const profiles = shuffledBotProfiles();
+  return baseSeats.map((seat, index) => ({
     ...seat,
-    balance: randomSeatBalance(),
+    ...profileSeatFields(profiles[index % profiles.length]),
+    id: seat.id,
+    side: seat.side,
   }));
 }
 
@@ -384,14 +455,12 @@ export function createReplacementSeat(
   previousSeat: TableSeat,
   activeNames: Set<string>
 ): TableSeat {
-  const candidates = NEW_PLAYER_POOL.filter((p) => !activeNames.has(p.name));
-  const pool = candidates.length > 0 ? candidates : NEW_PLAYER_POOL;
-  const picked = pool[Math.floor(Math.random() * pool.length)];
+  const profile = pickBotProfile(activeNames);
   return {
-    ...picked,
+    ...previousSeat,
+    ...profileSeatFields(profile),
     id: previousSeat.id,
     side: previousSeat.side,
-    balance: randomSeatBalance(),
   };
 }
 
@@ -546,9 +615,9 @@ const ONLINE_REPLACEMENT_POOL: Array<Omit<OnlinePlayerEntry, 'id' | 'balance' | 
 ];
 
 export function createInitialOnlinePlayers(): OnlinePlayerEntry[] {
-  return ONLINE_PLAYERS.map((p) => ({
-    ...p,
-    balance: randomSeatBalance(),
+  return shuffledBotProfiles().slice(0, 6).map((profile, index) => ({
+    id: `on-${index + 1}`,
+    ...profileSeatFields(profile),
     totalWon: 0,
   }));
 }
@@ -556,13 +625,10 @@ export function createInitialOnlinePlayers(): OnlinePlayerEntry[] {
 export function createReplacementOnlinePlayer(
   activeNames: Set<string>
 ): OnlinePlayerEntry {
-  const candidates = ONLINE_REPLACEMENT_POOL.filter((p) => !activeNames.has(p.name));
-  const pool = candidates.length > 0 ? candidates : ONLINE_REPLACEMENT_POOL;
-  const picked = pool[Math.floor(Math.random() * pool.length)];
+  const profile = pickBotProfile(activeNames);
   return {
-    ...picked,
     id: `on-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    balance: randomSeatBalance(),
+    ...profileSeatFields(profile),
     totalWon: 0,
   };
 }
