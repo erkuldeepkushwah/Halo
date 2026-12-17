@@ -918,12 +918,12 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
           </div>
         </div>
 
-        {/* ================= MAIN 24-SLOT BLUE CAR ROULETTE BOARD + 6 DT-STYLE VIP SEATS ================= */}
-        <div className="relative shrink-0 px-[52px] sm:px-[60px] flex items-center justify-center">
+        {/* ================= MAIN 24-SLOT BLUE CAR ROULETTE BOARD ================= */}
+        <div className="relative shrink-0 px-2 flex items-center justify-center">
           {/* Glowing Electric-Blue Cyber 7x7 Board matching reference */}
           <div
             data-testid="car-roulette-board"
-            className="relative w-full aspect-[943/760] p-[5px] rounded-[14px] bg-gradient-to-b from-[#0b3e8c] via-[#06245c] to-[#04173d] border-2 border-[#3ec6ff] shadow-[0_0_22px_rgba(0,178,255,0.45),inset_0_0_16px_rgba(40,180,255,0.3)]"
+            className="relative w-[min(100%,404px,52dvh)] aspect-[943/731] p-[6px] rounded-[14px] bg-gradient-to-b from-[#0b3e8c] via-[#06245c] to-[#04173d] border-2 border-[#3ec6ff] shadow-[0_0_22px_rgba(0,178,255,0.45),inset_0_0_16px_rgba(40,180,255,0.3)]"
           >
             <div className="w-full h-full rounded-[9px] bg-[#041842] p-[3px] grid grid-cols-7 grid-rows-7 gap-[3px]">
               {/* 24 Perimeter Circular Car Brand Medallions */}
@@ -1013,21 +1013,21 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                 </div>
 
                 {/* Middle 3-Column Showcase Cards (Ferrari | Lamborghini | Maserati) */}
-                <div className="px-1 pb-0.5 grid grid-cols-3 gap-1 items-stretch">
+                <div className="px-1.5 pb-1 grid grid-cols-3 gap-1.5 items-stretch">
                   {(['ferrari', 'lambo', 'maserati'] as const).map((bigId) => {
                     const def = CAR_MAP[bigId];
                     return (
                       <div
                         key={bigId}
-                        className="rounded-lg bg-gradient-to-b from-[#0a4a9c]/85 to-[#052354]/95 border border-[#44cbff]/75 shadow-[0_0_10px_rgba(32,180,255,0.28)] px-0.5 py-0.5 flex flex-col items-center justify-center"
+                        className="rounded-lg bg-gradient-to-b from-[#0a4a9c]/85 to-[#052354]/95 border border-[#44cbff]/75 shadow-[0_0_10px_rgba(32,180,255,0.28)] px-1 py-1 flex flex-col items-center justify-center"
                       >
                         <img
                           src={def.logo}
                           alt={def.name}
                           referrerPolicy="no-referrer"
-                          className="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-contain drop-shadow"
+                          className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-contain drop-shadow"
                         />
-                        <span className="mt-0.5 text-[6.5px] sm:text-[7.5px] font-extrabold text-cyan-100/90 leading-none truncate max-w-full">
+                        <span className="mt-0.5 text-[7.5px] font-extrabold text-cyan-100/90 leading-none truncate max-w-full">
                           {lastBigTimes[bigId]}
                         </span>
                       </div>
@@ -1036,12 +1036,12 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                 </div>
 
                 {/* Bottom 6-Icon Car Road + Purple Trend Button (Single clean pill bar) */}
-                <div className="mx-1 mb-1 rounded-full bg-[#041430]/90 border border-[#3aaeff]/55 px-1.5 py-0.5 flex items-center justify-between gap-0.5 shadow">
-                  <div className="flex items-center justify-between flex-1 min-w-0 gap-0.5">
+                <div className="mx-1.5 mb-1.5 rounded-full bg-[#041430]/90 border border-[#3aaeff]/55 px-2 py-1 flex items-center justify-between gap-1 shadow">
+                  <div className="flex items-center justify-between flex-1 min-w-0 gap-1">
                     {recent6.map((bid, idx) => (
-                      <div key={idx} className="relative w-[17px] h-[17px] sm:w-[19px] sm:h-[19px] flex items-center justify-center">
+                      <div key={idx} className="relative w-[20px] h-[20px] sm:w-[22px] sm:h-[22px] flex items-center justify-center">
                         {idx === recent6.length - 1 && (
-                          <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-1 py-[0.5px] rounded-[3px] bg-[#ea2414] text-[5.5px] font-black text-amber-200 leading-none shadow">
+                          <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-1 py-[0.5px] rounded-[3px] bg-[#ea2414] text-[6px] font-black text-amber-200 leading-none shadow">
                             NEW
                           </span>
                         )}
@@ -1061,9 +1061,9 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                       setSubModal('trend');
                     }}
                     aria-label="Open Car Roulette Trend"
-                    className="w-[24px] h-[18px] rounded-[5px] bg-gradient-to-b from-[#8b8df0] to-[#4f52b8] border border-indigo-200/75 text-white flex items-center justify-center active:scale-90 transition cursor-pointer shrink-0 shadow"
+                    className="w-[28px] h-[20px] rounded-[5px] bg-gradient-to-b from-[#8b8df0] to-[#4f52b8] border border-indigo-200/75 text-white flex items-center justify-center active:scale-90 transition cursor-pointer shrink-0 shadow"
                   >
-                    <TrendingUp className="w-3 h-3 stroke-[2.8]" />
+                    <TrendingUp className="w-3.5 h-3.5 stroke-[2.8]" />
                   </button>
                 </div>
               </div>
@@ -1075,79 +1075,71 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               {drawingNotice}
             </div>
           )}
-          {/* ================= 6 CLICKABLE WINGED VIP PLAYER SEATS (SAME TO SAME DT STYLE) ================= */}
-          {(['left', 'right'] as const).map((side) => (
-            <div
-              key={side}
-              className={`absolute ${
-                side === 'left' ? 'left-[0.5%]' : 'right-[0.5%]'
-              } inset-y-0.5 z-20 flex flex-col justify-between items-center w-[50px] sm:w-[56px]`}
-            >
-              {seats
-                .filter((s) => s.side === side)
-                .map((seat) => {
-                  const hasMagic = magicFx && magicFx.seatId === seat.id;
-                  const seatWin = seatWinFloats[seat.id];
-                  const isJustJoined = justJoinedSeats[seat.id];
-                  return (
-                    <button
-                      key={seat.id}
-                      ref={(el) => {
-                        seatRefs.current[seat.id] = el;
-                      }}
-                      type="button"
-                      onClick={() => {
-                        soundFX.playClick();
-                        setSelectedPlayerInfo({
-                          id: seat.id,
-                          name: seat.fullName,
-                          region: seat.region,
-                          vip: seat.vip,
-                          balance: seat.balance,
-                          sprite: seat.sprite,
-                          ringClass: seat.ringClass,
-                          badgeBg: seat.badgeBg,
-                        });
-                      }}
-                      aria-label={`View ${seat.name} profile`}
-                      data-testid={`car-seat-${seat.id}`}
-                      className={`relative ${seatWin ? 'z-[36]' : 'z-20'} flex flex-col items-center w-[50px] sm:w-[56px] active:scale-92 transition cursor-pointer`}
-                    >
-                      {seatWin && (
-                        <span className="pointer-events-none absolute -top-5 left-1/2 z-40 px-1.5 py-[1px] rounded-full bg-black/75 border border-[#a8ff47]/70 text-[11px] font-black text-[#a8ff47] drop-shadow-[0_2px_3px_rgba(0,0,0,0.95)] tabular-nums whitespace-nowrap animate-win-float">
-                          +₹{seatWin}
-                        </span>
-                      )}
-                      {isJustJoined && !seatWin && (
-                        <span className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[7.5px] font-black text-white shadow animate-bounce">
-                          NEW
-                        </span>
-                      )}
-                      {hasMagic && (
-                        <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-30 text-[30px] animate-bounce drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]">
-                          {magicFx.icon}
-                        </span>
-                      )}
-                      <img
-                        src={seat.frameSprite}
-                        alt={seat.name}
-                        referrerPolicy="no-referrer"
-                        className={`w-[42px] h-[42px] sm:w-[48px] sm:h-[48px] rounded-full object-cover transition ${
-                          seatWin
-                            ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_12px_rgba(168,255,71,0.95)]'
-                            : isJustJoined
-                            ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_10px_rgba(52,211,153,0.9)]'
-                            : 'drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]'
-                        }`}
-                      />
-                      <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[50px] sm:max-w-[56px] shadow">
-                        {seat.name}
-                      </span>
-                    </button>
-                  );
-                })}
-            </div>
-          ))}
+        </div>
+
+        {/* ================= 6 CLICKABLE WINGED VIP PLAYER SEATS (SAME TO SAME DT STYLE) ================= */}
+        <div className="relative shrink-0 grid grid-cols-6 px-2 pt-0.5 z-20">
+          {seats.map((seat) => {
+            const hasMagic = magicFx && magicFx.seatId === seat.id;
+            const seatWin = seatWinFloats[seat.id];
+            const isJustJoined = justJoinedSeats[seat.id];
+            return (
+              <button
+                key={seat.id}
+                ref={(el) => {
+                  seatRefs.current[seat.id] = el;
+                }}
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setSelectedPlayerInfo({
+                    id: seat.id,
+                    name: seat.fullName,
+                    region: seat.region,
+                    vip: seat.vip,
+                    balance: seat.balance,
+                    sprite: seat.sprite,
+                    ringClass: seat.ringClass,
+                    badgeBg: seat.badgeBg,
+                  });
+                }}
+                aria-label={`View ${seat.name} profile`}
+                data-testid={`car-seat-${seat.id}`}
+                className={`relative ${seatWin ? 'z-[36]' : 'z-20'} flex flex-col items-center w-full active:scale-92 transition cursor-pointer`}
+              >
+                {seatWin && (
+                  <span className="pointer-events-none absolute -top-5 left-1/2 z-40 px-1.5 py-[1px] rounded-full bg-black/75 border border-[#a8ff47]/70 text-[11px] font-black text-[#a8ff47] drop-shadow-[0_2px_3px_rgba(0,0,0,0.95)] tabular-nums whitespace-nowrap animate-win-float">
+                    +₹{seatWin}
+                  </span>
+                )}
+                {isJustJoined && !seatWin && (
+                  <span className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 px-1.5 py-[0.5px] rounded-full bg-emerald-600 border border-emerald-200 text-[7.5px] font-black text-white shadow animate-bounce">
+                    NEW
+                  </span>
+                )}
+                {hasMagic && (
+                  <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-30 text-[30px] animate-bounce drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]">
+                    {magicFx.icon}
+                  </span>
+                )}
+                <img
+                  src={seat.frameSprite}
+                  alt={seat.name}
+                  referrerPolicy="no-referrer"
+                  className={`w-[42px] h-[42px] sm:w-[48px] sm:h-[48px] rounded-full object-cover transition ${
+                    seatWin
+                      ? 'ring-2 ring-[#ffe873] drop-shadow-[0_0_12px_rgba(168,255,71,0.95)]'
+                      : isJustJoined
+                      ? 'ring-2 ring-emerald-300 drop-shadow-[0_0_10px_rgba(52,211,153,0.9)]'
+                      : 'drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]'
+                  }`}
+                />
+                <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px] shadow">
+                  {seat.name}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* ================= 4x2 FUTURISTIC HEX-BLUE CAR BETTING CARDS ================= */}
