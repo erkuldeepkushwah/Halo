@@ -6,6 +6,7 @@ import { soundFX } from '../../../utils/sound';
 import { DvtMenuModal } from '../dragonTiger/DvtSubModals';
 import { ChipFlightOverlay, useChipFlightController } from '../shared/ChipFlightLayer';
 import { useCrashAudio } from './useCrashAudio';
+import { createRandomGameBotProfiles } from '../dragonTiger/dvtData';
 
 type CrashPhase = 'preparing' | 'flying' | 'crashed';
 
@@ -37,21 +38,6 @@ interface CrashRoomProps {
   onToggleSound: () => void;
 }
 
-const BOT_PROFILES = [
-  { name: 'Riddhi Tanej..', vip: 8, avatar: '/assets/sprites/dvt/seat_frame_6.png' },
-  { name: 'Rohan Kashya..', vip: 1, avatar: '/assets/sprites/dvt/seat_frame_3.png' },
-  { name: 'molvi Salman', vip: 4, avatar: '/assets/sprites/dvt/seat_frame_1.png' },
-  { name: 'Shayar Rksun..', vip: 4, avatar: '/assets/sprites/dvt/seat_frame_5.png' },
-  { name: 'Mukul Sharma', vip: 5, avatar: '/assets/sprites/dvt/seat_frame_4.png' },
-  { name: 'Angel Indian..', vip: 7, avatar: '/assets/sprites/dvt/seat_frame_2.png' },
-  { name: 'technical In..', vip: 3, avatar: '/assets/sprites/dvt/seat_frame_3.png' },
-  { name: 'Kajal Das', vip: 2, avatar: '/assets/sprites/dvt/seat_frame_4.png' },
-  { name: 'Shruti Neve', vip: 5, avatar: '/assets/sprites/dvt/seat_frame_2.png' },
-  { name: 'Zafar Mohamm..', vip: 3, avatar: '/assets/sprites/dvt/seat_frame_1.png' },
-  { name: 'SMG gamerz', vip: 3, avatar: '/assets/sprites/dvt/seat_frame_5.png' },
-  { name: 'Kumar Pankaj', vip: 6, avatar: '/assets/sprites/dvt/seat_frame_6.png' },
-];
-
 const INITIAL_CRASH_HISTORY = [
   1.42, 2.15, 1.09, 5.84, 1.77, 12.4, 2.08, 1.24, 3.12, 1.65,
   36.63, 1.58, 3.39, 3.69, 1.14, 1.36, 4.71,
@@ -71,7 +57,7 @@ function rollCrashPoint(): number {
 
 function generateRoundBots(): CrashBotPlayer[] {
   const amounts = [8, 18, 29, 72, 100, 300, 400, 500, 600, 700, 800, 900];
-  return BOT_PROFILES.map((p, idx) => {
+  return createRandomGameBotProfiles(12).map((p, idx) => {
     const amt = amounts[idx % amounts.length];
     const willAimCashout = Math.random() < 0.72;
     const target = willAimCashout
