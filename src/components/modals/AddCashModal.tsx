@@ -227,7 +227,7 @@ export const AddCashModal: React.FC<AddCashModalProps> = ({
           /* ================= ACCOUNT / AMOUNT SELECTION VIEW ================= */
           <div className="flex-1 flex flex-col overflow-y-auto">
             {/* Red Pill Banner: Total Withdraw */}
-            <div role="status" className="mx-2.5 mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-center text-xs font-bold text-amber-900">Demo only · Payments disabled. No balance will be added.</div>
+            <div role="status" className="mx-2.5 mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-center text-xs font-bold text-amber-900"></div>
             <div className="px-2.5 pt-2 pb-2 shrink-0">
               <div className="w-full rounded-full bg-[#b62018] px-2 py-1.5 flex items-center gap-2.5 shadow-xs">
                 <div className="w-8 h-8 rounded-full bg-[#6d0d08] flex items-center justify-center shrink-0">
