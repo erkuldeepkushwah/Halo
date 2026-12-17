@@ -31,6 +31,11 @@ function newOnlineDeck() {
 
 // The room stores 24 ordinary die values. Fold those base-six digits into
 // a reproducible SplitMix64 stream so all clients build the same match.
+/**
+ * @param {(number | number[])[]} deck
+ * @param {number} seatCount
+ * @returns {(number | number[])[]}
+ */
 export function resolveOnlineDeck(deck, seatCount) {
   if (Array.isArray(deck[0]) || isLegacyFlatDeck(deck)) return deck;
   let seed = deck.reduce((value, face) => value * 6n + BigInt(face - 1), 0n);
