@@ -9,10 +9,10 @@ export interface LudoContest {
     | '1 WINNER'
     | '2 WINNERS'
     | '3 WINNERS'
-    | 'MAGIC 1V1'
-    | 'MAGIC 2 WINNERS'
-    | 'MAGIC 1 WINNER';
-  tagColor: 'sky' | 'emerald' | 'blue' | 'amber' | 'magic';
+    | 'MAGIC · 3 WINNERS'
+    | 'MAGIC · 2 WINNERS'
+    | 'MAGIC · 1 WINNER';
+  tagColor: 'sky' | 'emerald' | 'blue' | 'amber';
   filterKey: Exclude<ContestFilter, 'all'>;
   isMagic?: boolean;
   playerCount: 2 | 4;
@@ -25,7 +25,8 @@ export interface LudoToken {
   id: number; // 0..3
   color: LudoColor;
   /**
-   * 0 = Starting colored square (all 4 tokens start open on their start tile!)
+   * -1 = Inside corner Yard (Magic Mode: exits to 0 on rolling 6)
+   * 0 = Starting colored square
    * 1..50 = Outer perimeter path steps
    * 51..55 = Colored Home Stretch (5 safe squares)
    * 56 = Reached Center Home (+56 bonus!)
@@ -245,9 +246,9 @@ export function getPerimeterIndex(color: LudoColor, step: number): number | null
   return (START_OFFSET[color] + step) % 52;
 }
 
-/** Get exact 15x15 grid coordinate for a token at step 0..55 (null if step === 56 Home) */
+/** Get exact 15x15 grid coordinate for a token at step 0..55 (null if step < 0 Yard or step === 56 Home) */
 export function getTokenGridCoord(color: LudoColor, step: number): Coord | null {
-  if (step >= HOME_STEP) return null;
+  if (step < 0 || step >= HOME_STEP) return null;
   if (step <= 50) {
     const idx = (START_OFFSET[color] + step) % 52;
     return OUTER_TRACK[idx];
@@ -302,6 +303,7 @@ export function rotateBoardCoord(coord: Coord, perspective: LudoColor): Coord {
 /** Compute exact total score for a player from their 4 tokens */
 export function calculateSeatScore(tokens: LudoToken[]): number {
   return tokens.reduce((sum, t) => {
+    if (t.step <= 0) return sum;
     if (t.step >= HOME_STEP) {
       return sum + HOME_STEP + HOME_BONUS_POINTS; // 56 walked + 56 home bonus = 112
     }
@@ -310,7 +312,14 @@ export function calculateSeatScore(tokens: LudoToken[]): number {
 }
 
 /** Check if a token can legally move by `diceValue` steps */
-export function canTokenMove(token: LudoToken, diceValue: number): boolean {
+export function canTokenMove(
+  token: LudoToken,
+  diceValue: number,
+  requireSixToExitYard = false
+): boolean {
+  if (token.step < 0) {
+    return requireSixToExitYard ? diceValue === 6 : false;
+  }
   return token.step < HOME_STEP && token.step + diceValue <= HOME_STEP;
 }
 
@@ -432,20 +441,24 @@ export const LUDO_CONTESTS: LudoContest[] = [
     ],
   },
   {
-    id: 'c-magic-1v1-1',
-    tag: 'MAGIC 1V1',
-    tagColor: 'magic',
+    id: 'c-magic-3w-5',
+    tag: 'MAGIC · 3 WINNERS',
+    tagColor: 'emerald',
     filterKey: 'magic',
     isMagic: true,
-    playerCount: 2,
-    entry: 1,
-    prizePool: 2,
-    payouts: [{ rank: '1st', amount: 2 }],
+    playerCount: 4,
+    entry: 5,
+    prizePool: 20,
+    payouts: [
+      { rank: '1st', amount: 10 },
+      { rank: '2nd', amount: 6 },
+      { rank: '3rd', amount: 4 },
+    ],
   },
   {
     id: 'c-magic-2w-5',
-    tag: 'MAGIC 2 WINNERS',
-    tagColor: 'magic',
+    tag: 'MAGIC · 2 WINNERS',
+    tagColor: 'blue',
     filterKey: 'magic',
     isMagic: true,
     playerCount: 4,
@@ -457,25 +470,54 @@ export const LUDO_CONTESTS: LudoContest[] = [
     ],
   },
   {
-    id: 'c-magic-1v1-10',
-    tag: 'MAGIC 1V1',
-    tagColor: 'magic',
+    id: 'c-magic-1w-10',
+    tag: 'MAGIC · 1 WINNER',
+    tagColor: 'amber',
     filterKey: 'magic',
     isMagic: true,
-    playerCount: 2,
+    playerCount: 4,
     entry: 10,
-    prizePool: 20,
-    payouts: [{ rank: '1st', amount: 20 }],
+    prizePool: 40,
+    payouts: [{ rank: '1st', amount: 40 }],
   },
   {
-    id: 'c-magic-1w-25',
-    tag: 'MAGIC 1 WINNER',
-    tagColor: 'magic',
+    id: 'c-magic-3w-25',
+    tag: 'MAGIC · 3 WINNERS',
+    tagColor: 'emerald',
     filterKey: 'magic',
     isMagic: true,
     playerCount: 4,
     entry: 25,
     prizePool: 100,
-    payouts: [{ rank: '1st', amount: 100 }],
+    payouts: [
+      { rank: '1st', amount: 50 },
+      { rank: '2nd', amount: 30 },
+      { rank: '3rd', amount: 20 },
+    ],
+  },
+  {
+    id: 'c-magic-2w-25',
+    tag: 'MAGIC · 2 WINNERS',
+    tagColor: 'blue',
+    filterKey: 'magic',
+    isMagic: true,
+    playerCount: 4,
+    entry: 25,
+    prizePool: 100,
+    payouts: [
+      { rank: '1st', amount: 65 },
+      { rank: '2nd', amount: 35 },
+    ],
+  },
+  {
+    id: 'c-magic-1w-50',
+    tag: 'MAGIC · 1 WINNER',
+    tagColor: 'amber',
+    filterKey: 'magic',
+    isMagic: true,
+    playerCount: 4,
+    entry: 50,
+    prizePool: 200,
+    payouts: [{ rank: '1st', amount: 200 }],
   },
 ];

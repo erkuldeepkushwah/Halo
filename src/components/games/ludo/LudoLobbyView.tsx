@@ -7,7 +7,6 @@ import {
   Clock,
   Filter,
   HelpCircle,
-  Sparkles,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -141,7 +140,6 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
               aria-pressed={filter === tab.id}
               onClick={action(() => setFilter(tab.id))}
             >
-              {tab.id === 'magic' && <Sparkles />}
               {tab.label}
             </button>
           ))}
@@ -191,7 +189,7 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
                     <small>{isJoinedThis
                       ? remSec > 5 ? 'Match starts soon...' : 'Finding players...'
                       : contest.isMagic
-                      ? `${contest.playerCount} Players · Dice & Breaker`
+                      ? `${contest.playerCount} Players · +1, Dice & Breaker`
                       : `${contest.playerCount} Players · ${TOTAL_MOVES} ${gameMode === 'snakes' ? 'Moves' : 'Steps'}`}</small>
                   </div>
                   <div>

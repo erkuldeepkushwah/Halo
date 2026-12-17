@@ -1,6 +1,6 @@
 import { LudoColor, SAFE_PERIMETER_INDICES } from './ludoTypes';
 
-export type MagicPickupKind = 'dice' | 'breaker';
+export type MagicPickupKind = 'plus1' | 'dice' | 'breaker';
 
 export interface MagicPickup {
   id: string;
@@ -15,6 +15,7 @@ export interface MagicBarrier {
 }
 
 export interface MagicInventory {
+  plus1: number;
   dice: number;
   breaker: number;
 }
@@ -34,10 +35,10 @@ export const VALID_MAGIC_PERIM_INDICES: number[] = Array.from(
 
 export function createEmptyMagicInventory(): MagicInventoryByColor {
   return {
-    yellow: { dice: 0, breaker: 0 },
-    blue: { dice: 0, breaker: 0 },
-    red: { dice: 0, breaker: 0 },
-    green: { dice: 0, breaker: 0 },
+    yellow: { plus1: 0, dice: 0, breaker: 0 },
+    blue: { plus1: 0, dice: 0, breaker: 0 },
+    red: { plus1: 0, dice: 0, breaker: 0 },
+    green: { plus1: 0, dice: 0, breaker: 0 },
   };
 }
 
@@ -51,12 +52,13 @@ function shuffled<T>(items: readonly T[]): T[] {
 }
 
 /**
- * Spawn randomized Dice & Breaker pickups spread across all 4 quadrants of the board.
+ * Spawn randomized +1, Dice & Breaker pickups spread across all 4 quadrants of the board.
  * Guarantees fresh positions on every match.
  */
 export function generateInitialMagicPickups(
-  diceCount = 4,
-  breakerCount = 4
+  plus1Count = 3,
+  diceCount = 3,
+  breakerCount = 3
 ): MagicPickup[] {
   const quadrants: number[][] = [
     VALID_MAGIC_PERIM_INDICES.filter((i) => i >= 0 && i < 13),
@@ -68,9 +70,8 @@ export function generateInitialMagicPickups(
   const chosenIndices: number[] = [];
   const used = new Set<number>();
 
-  // First pick 2 items per quadrant (1 dice + 1 breaker) when counts are 4 & 4
   const quadPools = quadrants.map((q) => shuffled(q));
-  const totalNeeded = diceCount + breakerCount;
+  const totalNeeded = plus1Count + diceCount + breakerCount;
 
   for (let round = 0; chosenIndices.length < totalNeeded && round < 10; round += 1) {
     for (let q = 0; q < 4 && chosenIndices.length < totalNeeded; q += 1) {
@@ -83,6 +84,7 @@ export function generateInitialMagicPickups(
   }
 
   const kinds: MagicPickupKind[] = shuffled([
+    ...Array.from({ length: plus1Count }, () => 'plus1' as const),
     ...Array.from({ length: diceCount }, () => 'dice' as const),
     ...Array.from({ length: breakerCount }, () => 'breaker' as const),
   ]);

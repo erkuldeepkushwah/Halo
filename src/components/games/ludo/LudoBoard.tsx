@@ -16,7 +16,12 @@ import {
   rotateBoardCoord,
 } from './ludoTypes';
 import { LudoPawnCluster, LudoPawnSvg } from './LudoPieces';
-import { BoardBreakerBarrier, MagicBreakerIcon, MagicDiceIcon } from './MagicIcons';
+import {
+  BoardBreakerBarrier,
+  MagicBreakerIcon,
+  MagicDiceIcon,
+  MagicPlusOneIcon,
+} from './MagicIcons';
 import type { MagicBarrier, MagicPickup } from './magicLudo';
 
 const HOME_TRIANGLE_FILL: Record<LudoColor, string> = {
@@ -503,17 +508,13 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
                   )
                 )}
                 {magicPickup && !magicBarrier && (
-                  <div
-                    className={`pointer-events-none absolute inset-[6%] rounded-[4px] border-[1.3px] shadow-[0_1.5px_4px_rgba(0,0,0,0.35)] flex items-center justify-center ${
-                      magicPickup.kind === 'dice'
-                        ? 'bg-gradient-to-b from-[#fff7cc] to-[#fcd34d] border-[#d97706]'
-                        : 'bg-gradient-to-b from-[#fef08a] to-[#f59e0b] border-[#92400e]'
-                    }`}
-                  >
-                    {magicPickup.kind === 'dice' ? (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.45)]">
+                    {magicPickup.kind === 'plus1' ? (
+                      <MagicPlusOneIcon className="w-[88%] h-[88%]" />
+                    ) : magicPickup.kind === 'dice' ? (
                       <MagicDiceIcon className="w-[88%] h-[88%]" />
                     ) : (
-                      <MagicBreakerIcon className="w-[86%] h-[86%]" />
+                      <MagicBreakerIcon className="w-[88%] h-[88%]" />
                     )}
                   </div>
                 )}
