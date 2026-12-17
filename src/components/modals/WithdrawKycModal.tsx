@@ -124,10 +124,10 @@ export const WithdrawKycModal: React.FC<WithdrawKycModalProps> = ({
           {/* Body Text + Sky-Blue Confirm Button */}
           <div className="px-6 py-7 text-center space-y-6">
             <p className="text-[16px] leading-snug font-medium text-white">
-              Only game winnings are eligible for withdrawal. This is a demo wallet and no bank payment is processed.
+             
             </p>
             <WalletSummary player={player} />
-            <p className="text-xs text-amber-200">Use sample details only. Do not enter real banking information or passwords.</p>
+            <p className="text-xs text-amber-200"></p>
             <button
               type="button"
               onClick={() => {
