@@ -1,12 +1,20 @@
 export type LudoColor = 'yellow' | 'blue' | 'red' | 'green';
 
-export type ContestFilter = 'all' | '1v1' | '1winner' | '2winners' | '3winners';
+export type ContestFilter = 'all' | 'magic' | '1v1' | '1winner' | '2winners' | '3winners';
 
 export interface LudoContest {
   id: string;
-  tag: '1V1 BATTLE' | '1 WINNER' | '2 WINNERS' | '3 WINNERS';
-  tagColor: 'sky' | 'emerald' | 'blue' | 'amber';
+  tag:
+    | '1V1 BATTLE'
+    | '1 WINNER'
+    | '2 WINNERS'
+    | '3 WINNERS'
+    | 'MAGIC 1V1'
+    | 'MAGIC 2 WINNERS'
+    | 'MAGIC 1 WINNER';
+  tagColor: 'sky' | 'emerald' | 'blue' | 'amber' | 'magic';
   filterKey: Exclude<ContestFilter, 'all'>;
+  isMagic?: boolean;
   playerCount: 2 | 4;
   entry: number;
   prizePool: number;
@@ -422,5 +430,52 @@ export const LUDO_CONTESTS: LudoContest[] = [
       { rank: '2nd', amount: 6 },
       { rank: '3rd', amount: 4 },
     ],
+  },
+  {
+    id: 'c-magic-1v1-1',
+    tag: 'MAGIC 1V1',
+    tagColor: 'magic',
+    filterKey: 'magic',
+    isMagic: true,
+    playerCount: 2,
+    entry: 1,
+    prizePool: 2,
+    payouts: [{ rank: '1st', amount: 2 }],
+  },
+  {
+    id: 'c-magic-2w-5',
+    tag: 'MAGIC 2 WINNERS',
+    tagColor: 'magic',
+    filterKey: 'magic',
+    isMagic: true,
+    playerCount: 4,
+    entry: 5,
+    prizePool: 20,
+    payouts: [
+      { rank: '1st', amount: 12 },
+      { rank: '2nd', amount: 8 },
+    ],
+  },
+  {
+    id: 'c-magic-1v1-10',
+    tag: 'MAGIC 1V1',
+    tagColor: 'magic',
+    filterKey: 'magic',
+    isMagic: true,
+    playerCount: 2,
+    entry: 10,
+    prizePool: 20,
+    payouts: [{ rank: '1st', amount: 20 }],
+  },
+  {
+    id: 'c-magic-1w-25',
+    tag: 'MAGIC 1 WINNER',
+    tagColor: 'magic',
+    filterKey: 'magic',
+    isMagic: true,
+    playerCount: 4,
+    entry: 25,
+    prizePool: 100,
+    payouts: [{ rank: '1st', amount: 100 }],
   },
 ];

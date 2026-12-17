@@ -20,7 +20,19 @@ import { soundFX } from '../../../utils/sound';
 import { LudoBoard } from './LudoBoard';
 import { LudoLobbyView } from './LudoLobbyView';
 import { CountdownAvatar, DiceFace, SkipDots } from './LudoPieces';
+import { MagicBreakerIcon, MagicDiceIcon } from './MagicIcons';
 import { MatchResultScreen } from './MatchResultScreen';
+import {
+  MAX_MAGIC_CHARGES,
+  MagicBarrier,
+  MagicInventory,
+  MagicInventoryByColor,
+  MagicPickup,
+  VALID_MAGIC_PERIM_INDICES,
+  createEmptyMagicInventory,
+  generateInitialMagicPickups,
+  relocateMagicPickup,
+} from './magicLudo';
 import {
   BOT_PLAYERS,
   COLOR_THEME,
@@ -322,6 +334,13 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     secondsLeft: number;
     entryId: string;
   } | null>(null);
+  const [magicPickups, setMagicPickups] = useState<MagicPickup[]>([]);
+  const [magicBarriers, setMagicBarriers] = useState<MagicBarrier[]>([]);
+  const [magicInventory, setMagicInventory] = useState<MagicInventoryByColor>(
+    createEmptyMagicInventory
+  );
+  const [magicDicePickerOpen, setMagicDicePickerOpen] = useState<boolean>(false);
+  const [breakerTargetMode, setBreakerTargetMode] = useState<boolean>(false);
 
   // Refs for async safety (prevent stale closures or orphaned timers)
   const duelBot = useRef(createDuelBot());
@@ -333,6 +352,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const isBonusSpinRef = useRef<boolean>(isBonusSpin);
   const activeContestRef = useRef<LudoContest>(activeContest);
   const pendingJoinRef = useRef(pendingJoin);
+  const magicPickupsRef = useRef<MagicPickup[]>(magicPickups);
+  const magicBarriersRef = useRef<MagicBarrier[]>(magicBarriers);
+  const magicInventoryRef = useRef<MagicInventoryByColor>(magicInventory);
   const isVisibleRef = useRef(isVisible);
   isVisibleRef.current = isVisible;
 
@@ -348,6 +370,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   isBonusSpinRef.current = isBonusSpin;
   activeContestRef.current = activeContest;
   pendingJoinRef.current = pendingJoin;
+  magicPickupsRef.current = magicPickups;
+  magicBarriersRef.current = magicBarriers;
+  magicInventoryRef.current = magicInventory;
 
   const flashBanner = useCallback((text: string, durationMs = 1700) => {
     setBannerText(text);
@@ -470,6 +495,8 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         if (grantBonusSpin || currSeat.movesUsed < TOTAL_MOVES) {
           setIsBonusSpin(grantBonusSpin);
           isBonusSpinRef.current = grantBonusSpin;
+          setMagicDicePickerOpen(false);
+          setBreakerTargetMode(false);
           setTimeLeft(TURN_SECONDS);
           setPhase('waiting_roll');
           phaseRef.current = 'waiting_roll';
@@ -487,6 +514,8 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       turnIndexRef.current = nextIdx;
       setIsBonusSpin(false);
       isBonusSpinRef.current = false;
+      setMagicDicePickerOpen(false);
+      setBreakerTargetMode(false);
       setTimeLeft(TURN_SECONDS);
       setPhase('waiting_roll');
       phaseRef.current = 'waiting_roll';
@@ -516,17 +545,21 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       setSeats(baseSeats);
 
       let hopsDone = 0;
+      let blockedByBarrier = false;
 
       const doHop = () => {
         if (matchGenRef.current !== gen) return;
         hopsDone += 1;
         if (isVisibleRef.current) soundFX.playLudo('step');
 
+        let hoppedStep = 0;
         const updated = seatsRef.current.map((s) => {
           if (s.color !== color) return s;
-          const nextTokens = s.tokens.map((t) =>
-            t.id === tokenId ? { ...t, step: Math.min(HOME_STEP, t.step + 1) } : t
-          );
+          const nextTokens = s.tokens.map((t) => {
+            if (t.id !== tokenId) return t;
+            hoppedStep = Math.min(HOME_STEP, t.step + 1);
+            return { ...t, step: hoppedStep };
+          });
           return {
             ...s,
             tokens: nextTokens,
@@ -536,12 +569,31 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         seatsRef.current = updated;
         setSeats(updated);
 
-        if (hopsDone < diceVal) {
+        // Magic Mode: Check if pawn hit an opponent's Breaker barrier on this step
+        if (activeContestRef.current.isMagic) {
+          const hopPerim = getPerimeterIndex(color, hoppedStep);
+          if (hopPerim !== null) {
+            const hitBarrier = magicBarriersRef.current.find(
+              (b) => b.perimIndex === hopPerim && b.ownerColor !== color
+            );
+            if (hitBarrier) {
+              blockedByBarrier = true;
+              const nextBarriers = magicBarriersRef.current.filter((b) => b.id !== hitBarrier.id);
+              magicBarriersRef.current = nextBarriers;
+              setMagicBarriers(nextBarriers);
+              if (isVisibleRef.current) soundFX.playLudo('capture');
+              const ownerLabel = COLOR_THEME[hitBarrier.ownerColor].label.toUpperCase();
+              flashBanner(`BLOCKED BY ${ownerLabel} BREAKER!`, 1800);
+            }
+          }
+        }
+
+        if (hopsDone < diceVal && !blockedByBarrier) {
           setTimeout(doHop, 125);
           return;
         }
 
-        // Landed on final destination! Evaluate Home & Captures
+        // Landed on final destination! Evaluate Home, Magic Pickups & Captures
         const mover = updated.find((s) => s.color === color);
         const movedToken = mover?.tokens.find((t) => t.id === tokenId);
         if (!mover || !movedToken) {
@@ -563,6 +615,40 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
         // Only the final tile counts. The home lane and Home have no perimeter index.
         const destPerim = getPerimeterIndex(color, movedToken.step);
+
+        // Magic Mode: Collect Dice or Breaker pickup & relocate it to a new random tile
+        if (activeContestRef.current.isMagic && destPerim !== null) {
+          const hitPickup = magicPickupsRef.current.find((p) => p.perimIndex === destPerim);
+          if (hitPickup) {
+            const currentInv = magicInventoryRef.current[color];
+            const nextCount = Math.min(MAX_MAGIC_CHARGES, currentInv[hitPickup.kind] + 1);
+            const nextInvMap: MagicInventoryByColor = {
+              ...magicInventoryRef.current,
+              [color]: {
+                ...currentInv,
+                [hitPickup.kind]: nextCount,
+              },
+            };
+            magicInventoryRef.current = nextInvMap;
+            setMagicInventory(nextInvMap);
+
+            const relocated = relocateMagicPickup(
+              magicPickupsRef.current,
+              hitPickup.id,
+              magicBarriersRef.current
+            );
+            magicPickupsRef.current = relocated;
+            setMagicPickups(relocated);
+
+            if (isVisibleRef.current) soundFX.playCoin();
+            const itemName = hitPickup.kind === 'dice' ? 'MAGIC DICE' : 'BREAKER';
+            flashBanner(
+              `${mover.isHuman ? 'YOU GOT' : `${mover.name} GOT`} ${itemName}!`,
+              1700
+            );
+          }
+        }
+
         if (destPerim === null || SAFE_PERIMETER_INDICES.has(destPerim)) {
           if (isVisibleRef.current) soundFX.playLudoLanding();
         } else {
@@ -618,7 +704,12 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           if (matchGenRef.current !== gen) return;
           if (earnedBonusSpin) {
             advanceToNextTurn(finalSeats, true, true);
-          } else if (diceVal === 6 && !wasBonusSpin && mover.movesUsed < TOTAL_MOVES) {
+          } else if (
+            !blockedByBarrier &&
+            diceVal === 6 &&
+            !wasBonusSpin &&
+            mover.movesUsed < TOTAL_MOVES
+          ) {
             flashBanner(`${mover.isHuman ? 'ROLLED 6!' : `${mover.name} ROLLED 6!`} EXTRA TURN!`, 1200);
             advanceToNextTurn(finalSeats, true, false);
           } else {
@@ -632,14 +723,16 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     [advanceToNextTurn, flashBanner]
   );
 
-  /** Roll dice (draws exact next number from active seat’s 24-move deck, or random 1..6 on Bonus Spin) */
-  const triggerRoll = useCallback(() => {
+  /** Roll dice (draws exact next number from active seat’s 24-move deck, random 1..6 on Bonus Spin, or forcedRoll via Magic Dice) */
+  const triggerRoll = useCallback((forcedRoll?: number) => {
     if (phaseRef.current !== 'waiting_roll') return;
     const activeSeat = seatsRef.current[turnIndexRef.current];
     if (!activeSeat || activeSeat.hasLeft) return;
 
     const gen = matchGenRef.current;
     if (isVisibleRef.current) soundFX.playLudo('roll');
+    setMagicDicePickerOpen(false);
+    setBreakerTargetMode(false);
     setPhase('rolling');
     phaseRef.current = 'rolling';
 
@@ -649,7 +742,9 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       ? Math.floor(Math.random() * 6) + 1
       : dieForSeat(matchDeckRef.current, turnIndexRef.current, activeSeat.movesUsed);
     const diceVal =
-      captureRoll !== null && Math.random() < CAPTURE_ASSIST_CHANCE
+      typeof forcedRoll === 'number' && forcedRoll >= 1 && forcedRoll <= 6
+        ? forcedRoll
+        : captureRoll !== null && Math.random() < CAPTURE_ASSIST_CHANCE
         ? captureRoll
         : standardRoll;
 
@@ -784,7 +879,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
   useEffect(() => () => soundFX.stopLudoTurn(), [view, isVisible]);
 
-  // Computer auto-roll trigger
+  // Computer auto-roll trigger (with Magic Mode AI power-ups)
   useEffect(() => {
     if (view !== 'playing' || phase !== 'waiting_roll') return;
     const activeSeat = seats[turnIndex];
@@ -793,13 +888,126 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     const gen = matchGenRef.current;
     const delay = 680 + Math.floor(Math.random() * 320);
     const t = setTimeout(() => {
-      if (matchGenRef.current === gen && phaseRef.current === 'waiting_roll') {
-        triggerRoll();
+      if (matchGenRef.current !== gen || phaseRef.current !== 'waiting_roll') return;
+
+      if (activeContestRef.current.isMagic) {
+        const botInv = magicInventoryRef.current[activeSeat.color];
+        let usedBreaker = false;
+
+        // AI Breaker usage: smash barrier ahead of own token, or block leading opponent
+        if (botInv.breaker > 0) {
+          let targetPerim: number | null = null;
+          let smashingEnemyBarrier: MagicBarrier | undefined;
+
+          for (const token of activeSeat.tokens) {
+            if (token.step > 50) continue;
+            for (let dist = 1; dist <= 6; dist += 1) {
+              const aheadPerim = getPerimeterIndex(activeSeat.color, token.step + dist);
+              if (aheadPerim === null) continue;
+              const enemyB = magicBarriersRef.current.find(
+                (b) => b.perimIndex === aheadPerim && b.ownerColor !== activeSeat.color
+              );
+              if (enemyB) {
+                smashingEnemyBarrier = enemyB;
+                break;
+              }
+            }
+            if (smashingEnemyBarrier) break;
+          }
+
+          if (smashingEnemyBarrier) {
+            const nextBarriers = magicBarriersRef.current.filter(
+              (b) => b.id !== smashingEnemyBarrier!.id
+            );
+            magicBarriersRef.current = nextBarriers;
+            setMagicBarriers(nextBarriers);
+            usedBreaker = true;
+            flashBanner(`${activeSeat.name} SMASHED A BREAKER!`, 1500);
+          } else if (Math.random() < 0.5) {
+            const opponents = seatsRef.current.filter(
+              (s) => s.color !== activeSeat.color && !s.hasLeft
+            );
+            const candidates: number[] = [];
+            for (const opp of opponents) {
+              for (const ot of opp.tokens) {
+                if (ot.step <= 47) {
+                  for (const offset of [2, 3, 4]) {
+                    const p = getPerimeterIndex(opp.color, ot.step + offset);
+                    if (
+                      p !== null &&
+                      VALID_MAGIC_PERIM_INDICES.includes(p) &&
+                      !magicBarriersRef.current.some((b) => b.perimIndex === p)
+                    ) {
+                      candidates.push(p);
+                    }
+                  }
+                }
+              }
+            }
+            if (candidates.length > 0) {
+              targetPerim = candidates[Math.floor(Math.random() * candidates.length)];
+              const newBarrier: MagicBarrier = {
+                id: `mb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                ownerColor: activeSeat.color,
+                perimIndex: targetPerim,
+              };
+              const nextBarriers = [...magicBarriersRef.current, newBarrier];
+              magicBarriersRef.current = nextBarriers;
+              setMagicBarriers(nextBarriers);
+              usedBreaker = true;
+              flashBanner(`${activeSeat.name} PLACED BREAKER!`, 1500);
+            }
+          }
+
+          if (usedBreaker) {
+            const nextInv: MagicInventoryByColor = {
+              ...magicInventoryRef.current,
+              [activeSeat.color]: {
+                ...botInv,
+                breaker: Math.max(0, botInv.breaker - 1),
+              },
+            };
+            magicInventoryRef.current = nextInv;
+            setMagicInventory(nextInv);
+          }
+        }
+
+        // AI Magic Dice usage: pick exact number to cut or reach Home
+        const latestBotInv = magicInventoryRef.current[activeSeat.color];
+        if (latestBotInv.dice > 0 && Math.random() < 0.7) {
+          let chosenFace: number | null = null;
+          for (const token of activeSeat.tokens) {
+            const remToHome = HOME_STEP - token.step;
+            if (remToHome >= 1 && remToHome <= 6) {
+              chosenFace = remToHome;
+              break;
+            }
+          }
+          if (chosenFace === null) {
+            chosenFace = findTargetCaptureRoll(seatsRef.current, activeSeat.color);
+          }
+          if (chosenFace !== null) {
+            const nextInv: MagicInventoryByColor = {
+              ...magicInventoryRef.current,
+              [activeSeat.color]: {
+                ...latestBotInv,
+                dice: Math.max(0, latestBotInv.dice - 1),
+              },
+            };
+            magicInventoryRef.current = nextInv;
+            setMagicInventory(nextInv);
+            flashBanner(`${activeSeat.name} USED MAGIC DICE (${chosenFace})!`, 1500);
+            triggerRoll(chosenFace);
+            return;
+          }
+        }
       }
+
+      triggerRoll();
     }, delay);
 
     return () => clearTimeout(t);
-  }, [view, phase, turnIndex, isBonusSpin, seats, triggerRoll]);
+  }, [view, phase, turnIndex, isBonusSpin, seats, triggerRoll, flashBanner]);
 
   // Initialize seats, 24-move deck, and board state for a contest
   const prepareMatchBoard = useCallback(
@@ -827,6 +1035,26 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       setShowViewAll(false);
       setShowLeaveConfirm(false);
       setInspectedSeatColor(null);
+      setMagicDicePickerOpen(false);
+      setBreakerTargetMode(false);
+      if (contest.isMagic) {
+        const freshPickups = generateInitialMagicPickups(4, 4);
+        const freshInv = createEmptyMagicInventory();
+        magicPickupsRef.current = freshPickups;
+        magicBarriersRef.current = [];
+        magicInventoryRef.current = freshInv;
+        setMagicPickups(freshPickups);
+        setMagicBarriers([]);
+        setMagicInventory(freshInv);
+      } else {
+        magicPickupsRef.current = [];
+        magicBarriersRef.current = [];
+        const emptyInv = createEmptyMagicInventory();
+        magicInventoryRef.current = emptyInv;
+        setMagicPickups([]);
+        setMagicBarriers([]);
+        setMagicInventory(emptyInv);
+      }
       setPhase('waiting_roll');
       phaseRef.current = 'waiting_roll';
     },
@@ -918,6 +1146,85 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
     phase === 'choose_token' &&
     activeSeat.isHuman &&
     !activeSeat.hasLeft;
+
+  const isMagicMatch = Boolean(activeContest.isMagic);
+  const humanMagicInv: MagicInventory = magicInventory[humanSeat.color] || { dice: 0, breaker: 0 };
+
+  const selectableBarrierPerims = useMemo(() => {
+    if (!isMagicMatch || !breakerTargetMode || !canHumanRoll) return null;
+    const set = new Set<number>();
+    const ownBarriers = new Set(
+      magicBarriers.filter((b) => b.ownerColor === humanSeat.color).map((b) => b.perimIndex)
+    );
+    for (const idx of VALID_MAGIC_PERIM_INDICES) {
+      if (!ownBarriers.has(idx)) set.add(idx);
+    }
+    for (const b of magicBarriers) {
+      if (b.ownerColor !== humanSeat.color) set.add(b.perimIndex);
+    }
+    return set;
+  }, [isMagicMatch, breakerTargetMode, canHumanRoll, magicBarriers, humanSeat.color]);
+
+  const handleUseMagicDiceFace = useCallback(
+    (face: number) => {
+      if (!isMagicMatch || !canHumanRoll) return;
+      const currInv = magicInventoryRef.current[humanSeat.color];
+      if (!currInv || currInv.dice <= 0) return;
+
+      const nextInv: MagicInventoryByColor = {
+        ...magicInventoryRef.current,
+        [humanSeat.color]: { ...currInv, dice: currInv.dice - 1 },
+      };
+      magicInventoryRef.current = nextInv;
+      setMagicInventory(nextInv);
+      setMagicDicePickerOpen(false);
+      flashBanner(`MAGIC DICE: ${face}!`, 1400);
+      triggerRoll(face);
+    },
+    [isMagicMatch, canHumanRoll, humanSeat.color, flashBanner, triggerRoll]
+  );
+
+  const handleSelectBarrierCell = useCallback(
+    (perimIndex: number) => {
+      if (!isMagicMatch || !breakerTargetMode || !canHumanRoll) return;
+      const currInv = magicInventoryRef.current[humanSeat.color];
+      if (!currInv || currInv.breaker <= 0) return;
+
+      const enemyBarrier = magicBarriersRef.current.find(
+        (b) => b.perimIndex === perimIndex && b.ownerColor !== humanSeat.color
+      );
+
+      let nextBarriers: MagicBarrier[];
+      if (enemyBarrier) {
+        nextBarriers = magicBarriersRef.current.filter((b) => b.id !== enemyBarrier.id);
+        flashBanner('OPPONENT BREAKER SMASHED!', 1600);
+      } else {
+        if (magicBarriersRef.current.some((b) => b.perimIndex === perimIndex)) return;
+        nextBarriers = [
+          ...magicBarriersRef.current,
+          {
+            id: `mb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            ownerColor: humanSeat.color,
+            perimIndex,
+          },
+        ];
+        flashBanner('BREAKER WALL PLACED!', 1600);
+      }
+
+      magicBarriersRef.current = nextBarriers;
+      setMagicBarriers(nextBarriers);
+
+      const nextInv: MagicInventoryByColor = {
+        ...magicInventoryRef.current,
+        [humanSeat.color]: { ...currInv, breaker: currInv.breaker - 1 },
+      };
+      magicInventoryRef.current = nextInv;
+      setMagicInventory(nextInv);
+      setBreakerTargetMode(false);
+      soundFX.playCoin();
+    },
+    [isMagicMatch, breakerTargetMode, canHumanRoll, humanSeat.color, flashBanner]
+  );
 
   const movableTokenKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -1144,7 +1451,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
         {/* Upper HUD Row: Red (opponent) at top-right in 2P; Blue (top-left) & Red (top-right) in 4P */}
         {(topLeftSeat || topRightSeat) && (
-          <div className="h-[86px] shrink-0 px-3.5 flex items-center justify-between gap-2">
+          <div className="min-h-[86px] shrink-0 px-3.5 flex items-center justify-between gap-2">
             {topLeftSeat ? (
               <div className="flex items-start gap-2.5 shrink-0">
                 <div className="flex flex-col items-center shrink-0">
@@ -1166,16 +1473,21 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                       size={58}
                     />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setInspectedSeatColor(topLeftSeat.color);
-                    }}
-                    className="mt-1 h-[22px] px-4 rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] text-[12px] font-bold text-white max-w-[126px] truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition"
-                  >
-                    {topLeftSeat.name}
-                  </button>
+                  <div className="mt-1 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFX.playClick();
+                        setInspectedSeatColor(topLeftSeat.color);
+                      }}
+                      className="h-[22px] px-3 rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] text-[11px] font-bold text-white max-w-[96px] truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition"
+                    >
+                      {topLeftSeat.name}
+                    </button>
+                    {isMagicMatch && (
+                      <SeatMagicPill inv={magicInventory[topLeftSeat.color]} />
+                    )}
+                  </div>
                 </div>
                 {activeSeat.color === topLeftSeat.color &&
                   !topLeftSeat.hasLeft &&
@@ -1247,16 +1559,21 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                       size={58}
                     />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setInspectedSeatColor(topRightSeat.color);
-                    }}
-                    className="mt-1 h-[22px] px-4 rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] text-[12px] font-bold text-white max-w-[126px] truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition"
-                  >
-                    {topRightSeat.name}
-                  </button>
+                  <div className="mt-1 flex items-center gap-1">
+                    {isMagicMatch && (
+                      <SeatMagicPill inv={magicInventory[topRightSeat.color]} />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFX.playClick();
+                        setInspectedSeatColor(topRightSeat.color);
+                      }}
+                      className="h-[22px] px-3 rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] text-[11px] font-bold text-white max-w-[96px] truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition"
+                    >
+                      {topRightSeat.name}
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -1265,10 +1582,55 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
         {/* Live Action / Bonus Spin Banner & 15x15 Board (container-sized flex-1 middle slot) */}
         <div className="relative px-2 py-1 flex-1 flex items-center justify-center min-h-0 w-full [container-type:size]">
-          {bannerText && (
+          {breakerTargetMode && (
+            <div className="absolute top-1 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-gradient-to-r from-purple-700 via-indigo-700 to-purple-700 border border-amber-300 text-white text-[10.5px] font-extrabold shadow-xl flex items-center gap-2 whitespace-nowrap">
+              <span>Tap track tile to place/break Barrier</span>
+              <button
+                type="button"
+                onClick={() => setBreakerTargetMode(false)}
+                className="px-2 py-0.5 rounded-full bg-black/40 text-amber-300 text-[10px] font-black cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+
+          {!breakerTargetMode && bannerText && (
             <div className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#f59e0b] via-[#fbbf24] to-[#f59e0b] border-2 border-white text-[#451a03] text-[11px] font-black uppercase tracking-wide shadow-[0_6px_20px_rgba(0,0,0,0.6)] whitespace-nowrap flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
               <span>{bannerText}</span>
+            </div>
+          )}
+
+          {/* Magic Dice 1..6 Picker Popover */}
+          {isMagicMatch && magicDicePickerOpen && canHumanRoll && (
+            <div className="absolute bottom-2 left-3 z-40 rounded-2xl bg-[#0b1348]/95 border-2 border-amber-300 px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.8)] flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[10.5px] font-black uppercase tracking-wider text-amber-300">
+                  Pick Magic Dice (1-6)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMagicDicePickerOpen(false)}
+                  aria-label="Close Magic Dice picker"
+                  className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-white cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5, 6].map((face) => (
+                  <button
+                    key={face}
+                    type="button"
+                    onClick={() => handleUseMagicDiceFace(face)}
+                    className="p-0.5 rounded-lg bg-white/10 hover:bg-amber-400/30 border border-white/25 active:scale-90 transition cursor-pointer"
+                    aria-label={`Use Magic Dice ${face}`}
+                  >
+                    <DiceFace value={face} size={30} />
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1285,11 +1647,15 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
             }}
             captureFlash={captureFlash}
             highlightDestCoord={null}
+            magicPickups={isMagicMatch ? magicPickups : undefined}
+            magicBarriers={isMagicMatch ? magicBarriers : undefined}
+            selectableBarrierPerims={selectableBarrierPerims}
+            onSelectBarrierCell={handleSelectBarrierCell}
           />
         </div>
 
         {/* Lower Player Controls Dock: Fixed height so turn transitions never shift board */}
-        <div className="h-[90px] shrink-0 px-3.5 pt-1 pb-0.5 flex flex-col justify-between">
+        <div className={`${isMagicMatch ? 'h-[98px]' : 'h-[90px]'} shrink-0 px-3.5 pt-1 pb-0.5 flex flex-col justify-between`}>
           <div className="h-[58px] flex items-center justify-between gap-2">
             {/* LEFT: Human Player Avatar + Speech-Bubble Dice Callout (ONLY when it is Human's turn) */}
             <div className="flex items-center gap-2.5">
@@ -1318,7 +1684,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   <button
                     type="button"
                     disabled={!canHumanRoll}
-                    onClick={triggerRoll}
+                    onClick={() => triggerRoll()}
                     aria-label="Tap to roll dice"
                     className={`relative h-[54px] min-w-[92px] box-border px-3.5 py-0.5 rounded-[14px] border-[2px] flex flex-col items-center justify-center gap-1 transition-colors ${
                       canHumanRoll
@@ -1412,16 +1778,16 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
             )}
           </div>
 
-          {/* Player Name & (?) Row */}
-          <div className="h-[24px] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+          {/* Player Name, (?) & Magic Power-Ups Row */}
+          <div className={`${isMagicMatch ? 'h-[32px]' : 'h-[24px]'} flex items-center justify-between gap-1.5`}>
+            <div className="flex items-center gap-1.5 min-w-0">
               <button
                 type="button"
                 onClick={() => {
                   soundFX.playClick();
                   setInspectedSeatColor(humanSeat.color);
                 }}
-                className="h-[22px] px-4 rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] text-[12px] font-bold text-white max-w-[128px] truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition"
+                className={`h-[22px] ${isMagicMatch ? 'px-2.5 max-w-[88px] text-[11px]' : 'px-4 max-w-[128px] text-[12px]'} rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] font-bold text-white truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition`}
               >
                 {humanSeat.name}
               </button>
@@ -1432,23 +1798,90 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   setShowRules(true);
                 }}
                 aria-label="Rules"
-                className="w-[22px] h-[22px] rounded-full border-[1.5px] border-[#4e80ff] bg-[#0e1f6b] flex items-center justify-center text-[#93c5fd] text-[11.5px] font-extrabold cursor-pointer active:scale-90 transition"
+                className="w-[22px] h-[22px] shrink-0 rounded-full border-[1.5px] border-[#4e80ff] bg-[#0e1f6b] flex items-center justify-center text-[#93c5fd] text-[11.5px] font-extrabold cursor-pointer active:scale-90 transition"
               >
                 ?
               </button>
+
+              {isMagicMatch && (
+                <div className="flex items-center gap-1.5 rounded-full bg-[#09144a]/90 border border-indigo-400/45 px-1.5 py-0.5 shadow">
+                  <button
+                    type="button"
+                    disabled={!canHumanRoll || humanMagicInv.dice <= 0}
+                    onClick={() => {
+                      soundFX.playClick();
+                      setBreakerTargetMode(false);
+                      setMagicDicePickerOpen((o) => !o);
+                    }}
+                    aria-label={`Use Magic Dice (${humanMagicInv.dice} available)`}
+                    title="Magic Dice: Choose 1-6 on your turn"
+                    className={`relative w-[27px] h-[27px] rounded-full flex items-center justify-center border transition ${
+                      canHumanRoll && humanMagicInv.dice > 0
+                        ? magicDicePickerOpen
+                          ? 'bg-amber-400/35 border-amber-300 ring-2 ring-amber-300 cursor-pointer active:scale-90'
+                          : 'bg-[#1a2b7a] border-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.65)] cursor-pointer active:scale-90'
+                        : 'bg-[#10184a]/80 border-slate-500/40 opacity-50 cursor-default'
+                    }`}
+                  >
+                    <MagicDiceIcon className="w-[18px] h-[18px]" />
+                    <span
+                      className={`absolute -bottom-1 -right-1 min-w-[13px] h-[13px] px-0.5 rounded-full text-[8.5px] font-black flex items-center justify-center leading-none border ${
+                        humanMagicInv.dice > 0
+                          ? 'bg-amber-400 text-amber-950 border-white'
+                          : 'bg-slate-800 text-slate-300 border-slate-500'
+                      }`}
+                    >
+                      {humanMagicInv.dice}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!canHumanRoll || humanMagicInv.breaker <= 0}
+                    onClick={() => {
+                      soundFX.playClick();
+                      setMagicDicePickerOpen(false);
+                      setBreakerTargetMode((b) => !b);
+                    }}
+                    aria-label={`Use Breaker (${humanMagicInv.breaker} available)`}
+                    title="Breaker: Place a wall or break an opponent's wall"
+                    className={`relative w-[27px] h-[27px] rounded-full flex items-center justify-center border transition ${
+                      canHumanRoll && humanMagicInv.breaker > 0
+                        ? breakerTargetMode
+                          ? 'bg-purple-500/45 border-amber-300 ring-2 ring-amber-300 cursor-pointer active:scale-90'
+                          : 'bg-[#1a2b7a] border-purple-300 shadow-[0_0_8px_rgba(192,132,252,0.65)] cursor-pointer active:scale-90'
+                        : 'bg-[#10184a]/80 border-slate-500/40 opacity-50 cursor-default'
+                    }`}
+                  >
+                    <MagicBreakerIcon className="w-[18px] h-[18px]" />
+                    <span
+                      className={`absolute -bottom-1 -right-1 min-w-[13px] h-[13px] px-0.5 rounded-full text-[8.5px] font-black flex items-center justify-center leading-none border ${
+                        humanMagicInv.breaker > 0
+                          ? 'bg-amber-400 text-amber-950 border-white'
+                          : 'bg-slate-800 text-slate-300 border-slate-500'
+                      }`}
+                    >
+                      {humanMagicInv.breaker}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {rightDockSeat && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.playClick();
-                  setInspectedSeatColor(rightDockSeat.color);
-                }}
-                className="h-[22px] px-4 rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] text-[12px] font-bold text-white max-w-[128px] truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition"
-              >
-                {rightDockSeat.name}
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                {isMagicMatch && <SeatMagicPill inv={magicInventory[rightDockSeat.color]} />}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setInspectedSeatColor(rightDockSeat.color);
+                  }}
+                  className={`h-[22px] ${isMagicMatch ? 'px-2.5 max-w-[82px] text-[11px]' : 'px-4 max-w-[128px] text-[12px]'} rounded-full bg-[#1a3aa6] hover:bg-[#2248c7] font-bold text-white truncate shadow-sm flex items-center justify-center cursor-pointer active:scale-95 transition`}
+                >
+                  {rightDockSeat.name}
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -1828,6 +2261,27 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   );
 };
 
+const SeatMagicPill: React.FC<{ inv?: MagicInventory }> = ({ inv = { dice: 0, breaker: 0 } }) => (
+  <div className="flex items-center gap-1 rounded-full bg-[#09144a]/85 border border-indigo-300/35 px-1.5 py-0.5 shadow-sm shrink-0">
+    <div className="relative w-[19px] h-[19px] rounded-full bg-[#152266] border border-white/25 flex items-center justify-center">
+      <MagicDiceIcon className="w-[13px] h-[13px]" />
+      {inv.dice > 0 && (
+        <span className="absolute -bottom-1 -right-1 min-w-[11px] h-[11px] px-0.5 rounded-full bg-amber-400 text-amber-950 text-[7.5px] font-black flex items-center justify-center leading-none">
+          {inv.dice}
+        </span>
+      )}
+    </div>
+    <div className="relative w-[19px] h-[19px] rounded-full bg-[#152266] border border-white/25 flex items-center justify-center">
+      <MagicBreakerIcon className="w-[13px] h-[13px]" />
+      {inv.breaker > 0 && (
+        <span className="absolute -bottom-1 -right-1 min-w-[11px] h-[11px] px-0.5 rounded-full bg-amber-400 text-amber-950 text-[7.5px] font-black flex items-center justify-center leading-none">
+          {inv.breaker}
+        </span>
+      )}
+    </div>
+  </div>
+);
+
 const RulesModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <div
     className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
@@ -1861,6 +2315,10 @@ const RulesModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
           <strong className="text-amber-300">Goti Cut = Bonus Spin:</strong> Landing on an opponent
           token outside Safe ★/Start tiles sends it back to start, deducts its points from their
           score, and awards you a free <strong>Bonus Spin</strong>!
+        </li>
+        <li>
+          <strong className="text-purple-300">Magic Mode (Dice &amp; Breaker):</strong> Land on{' '}
+          <strong>Dice</strong> or <strong>Breaker</strong> map tiles (which shift to new positions every pickup &amp; every match). Use <strong>Dice</strong> to pick any roll 1–6, or <strong>Breaker</strong> to place a barrier or smash an opponent&apos;s barrier!
         </li>
         <li>
           <strong className="text-amber-300">30s Countdown &amp; 3 Skips:</strong> Each turn has a{' '}

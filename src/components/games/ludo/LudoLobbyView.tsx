@@ -7,6 +7,7 @@ import {
   Clock,
   Filter,
   HelpCircle,
+  Sparkles,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -53,6 +54,7 @@ function getJoinedCount(contestId: string, round: number, elapsed: number): numb
 
 const FILTER_TABS: { id: ContestFilter; label: string }[] = [
   { id: 'all', label: 'All' },
+  { id: 'magic', label: 'Magic' },
   { id: '1v1', label: '1v1 Battle' },
   { id: '1winner', label: '1 Winner' },
   { id: '2winners', label: '2 Winners' },
@@ -89,10 +91,15 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
     return () => clearInterval(id);
   }, []);
 
+  const baseContests =
+    gameMode === 'snakes'
+      ? LUDO_CONTESTS.filter((c) => !c.isMagic)
+      : LUDO_CONTESTS;
+
   const visibleContests =
     filter === 'all'
-      ? LUDO_CONTESTS
-      : LUDO_CONTESTS.filter((c) => c.filterKey === filter);
+      ? baseContests
+      : baseContests.filter((c) => c.filterKey === filter);
 
   const action = (callback: () => void) => () => {
     soundFX.playClick();
@@ -127,9 +134,14 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
         </header>
         <nav aria-label="Contest filters">
           <button aria-label="Show all contests" onClick={action(() => setFilter('all'))}><Filter /></button>
-          {FILTER_TABS.map(tab => (
-            <button key={tab.id} aria-pressed={filter === tab.id}
-              onClick={action(() => setFilter(tab.id))}>
+          {FILTER_TABS.filter((tab) => gameMode === 'ludo' || tab.id !== 'magic').map((tab) => (
+            <button
+              key={tab.id}
+              data-filter={tab.id}
+              aria-pressed={filter === tab.id}
+              onClick={action(() => setFilter(tab.id))}
+            >
+              {tab.id === 'magic' && <Sparkles />}
               {tab.label}
             </button>
           ))}
@@ -159,7 +171,12 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
             const canAfford = balance >= contest.entry;
 
             return (
-              <article key={contest.id + '-' + matchRound} data-match-round={matchRound} data-joined={isJoinedThis}>
+              <article
+                key={contest.id + '-' + matchRound}
+                data-match-round={matchRound}
+                data-joined={isJoinedThis}
+                data-magic={Boolean(contest.isMagic)}
+              >
                 <h3 data-tone={contest.tagColor}>{contest.tag}</h3>
                 <div className="ninja-row">
                   <div>
@@ -173,6 +190,8 @@ export const LudoLobbyView: React.FC<LudoLobbyViewProps> = ({
                     <time><Clock />00m {String(remSec).padStart(2, '0')}s</time>
                     <small>{isJoinedThis
                       ? remSec > 5 ? 'Match starts soon...' : 'Finding players...'
+                      : contest.isMagic
+                      ? `${contest.playerCount} Players · Dice & Breaker`
                       : `${contest.playerCount} Players · ${TOTAL_MOVES} ${gameMode === 'snakes' ? 'Moves' : 'Steps'}`}</small>
                   </div>
                   <div>

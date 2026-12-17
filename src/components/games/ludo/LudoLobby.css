@@ -123,6 +123,20 @@
   border-color: white;
   box-shadow: 0 0 2cqw #ffffff38;
 }
+.ninja-lobby nav button[data-filter=magic] {
+  background: linear-gradient(135deg, #2d1b69, #4a1d96);
+  border-color: #a855f7;
+  color: #f3e8ff;
+}
+.ninja-lobby nav button[data-filter=magic] svg {
+  color: #fde047;
+}
+.ninja-lobby nav button[data-filter=magic][aria-pressed=true] {
+  background: linear-gradient(135deg, #7e22ce, #4f46e5);
+  border-color: #fde047;
+  color: #ffffff;
+  box-shadow: 0 0 2.4cqw rgba(192, 132, 252, 0.7);
+}
 .ninja-list {
   flex: 1;
   overflow-y: auto;
@@ -146,11 +160,16 @@
   border: 1px solid #3554ac;
   box-shadow: 0 1.4cqw 3cqw #0005;
 }
+.ninja-list article[data-magic=true] {
+  background: linear-gradient(#2e2278, #141752);
+  border-color: #9333ea;
+}
 .ninja-list h3 {
   width: fit-content;
   margin: auto;
   justify-content: center;
   min-width: 25.2cqw;
+  padding: 0 2.8cqw;
   height: 6cqw;
   border-radius: 0 0 3cqw 3cqw;
   background: linear-gradient(115deg,#96e1ff,#35bbff);
@@ -159,6 +178,10 @@
 }
 .ninja-list h3[data-tone=emerald] { background: #42e2ae; }
 .ninja-list h3[data-tone=amber] { background: #ffce67; }
+.ninja-list h3[data-tone=magic] {
+  background: linear-gradient(115deg, #fde047, #d946ef);
+  color: #2e0249;
+}
 .ninja-row {
   display: grid;
   grid-template-columns: 21cqw 1fr 21cqw;

@@ -16,6 +16,8 @@ import {
   rotateBoardCoord,
 } from './ludoTypes';
 import { LudoPawnCluster, LudoPawnSvg } from './LudoPieces';
+import { BoardBreakerBarrier, MagicBreakerIcon, MagicDiceIcon } from './MagicIcons';
+import type { MagicBarrier, MagicPickup } from './magicLudo';
 
 const HOME_TRIANGLE_FILL: Record<LudoColor, string> = {
   red: '#e02424',
@@ -40,6 +42,10 @@ interface LudoBoardProps {
   captureFlash: { coord: Coord; id: number } | null;
   highlightDestCoord: Coord | null;
   perspectiveColor?: LudoColor;
+  magicPickups?: MagicPickup[];
+  magicBarriers?: MagicBarrier[];
+  selectableBarrierPerims?: Set<number> | null;
+  onSelectBarrierCell?: (perimIndex: number) => void;
 }
 
 /** Determine cell background and decorative marker for any (r, c) in the 15x15 grid */
@@ -213,9 +219,33 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   captureFlash,
   highlightDestCoord,
   perspectiveColor = 'yellow',
+  magicPickups = [],
+  magicBarriers = [],
+  selectableBarrierPerims = null,
+  onSelectBarrierCell,
 }) => {
   const corners = useMemo(() => getBoardCorners(perspectiveColor), [perspectiveColor]);
   const rotSteps = getPerspectiveSteps(perspectiveColor);
+
+  const perimIndexByCoordKey = useMemo(() => {
+    const map = new Map<string, number>();
+    OUTER_TRACK.forEach((coord, idx) => {
+      map.set(`${coord.r},${coord.c}`, idx);
+    });
+    return map;
+  }, []);
+
+  const pickupByPerim = useMemo(() => {
+    const map = new Map<number, MagicPickup>();
+    for (const p of magicPickups) map.set(p.perimIndex, p);
+    return map;
+  }, [magicPickups]);
+
+  const barrierByPerim = useMemo(() => {
+    const map = new Map<number, MagicBarrier>();
+    for (const b of magicBarriers) map.set(b.perimIndex, b);
+    return map;
+  }, [magicBarriers]);
 
   const seatByColor = useMemo(() => {
     const map: Partial<Record<LudoColor, LudoSeat>> = {};
@@ -414,6 +444,11 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
               visualHighlightCoord &&
               visualHighlightCoord.r === visual.r &&
               visualHighlightCoord.c === visual.c;
+            const perimIdx = perimIndexByCoordKey.get(`${r},${c}`);
+            const magicPickup = perimIdx !== undefined ? pickupByPerim.get(perimIdx) : undefined;
+            const magicBarrier = perimIdx !== undefined ? barrierByPerim.get(perimIdx) : undefined;
+            const isSelectableBarrier =
+              perimIdx !== undefined && Boolean(selectableBarrierPerims?.has(perimIdx));
 
             return (
               <div
@@ -467,8 +502,40 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
                     </svg>
                   )
                 )}
+                {magicPickup && !magicBarrier && (
+                  <div
+                    className={`pointer-events-none absolute inset-[6%] rounded-[4px] border-[1.3px] shadow-[0_1.5px_4px_rgba(0,0,0,0.35)] flex items-center justify-center ${
+                      magicPickup.kind === 'dice'
+                        ? 'bg-gradient-to-b from-[#fff7cc] to-[#fcd34d] border-[#d97706]'
+                        : 'bg-gradient-to-b from-[#fef08a] to-[#f59e0b] border-[#92400e]'
+                    }`}
+                  >
+                    {magicPickup.kind === 'dice' ? (
+                      <MagicDiceIcon className="w-[88%] h-[88%]" />
+                    ) : (
+                      <MagicBreakerIcon className="w-[86%] h-[86%]" />
+                    )}
+                  </div>
+                )}
+                {magicBarrier && <BoardBreakerBarrier ownerColor={magicBarrier.ownerColor} />}
                 {isDest && (
                   <span className="absolute inset-0.5 rounded-sm border-2 border-amber-400 bg-amber-300/35 animate-pulse pointer-events-none" />
+                )}
+                {isSelectableBarrier && perimIdx !== undefined && onSelectBarrierCell && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectBarrierCell(perimIdx)}
+                    aria-label={
+                      magicBarrier
+                        ? `Break ${magicBarrier.ownerColor} barrier`
+                        : `Place Breaker barrier on square ${perimIdx + 1}`
+                    }
+                    className={`absolute inset-0 z-30 rounded-[3px] cursor-pointer transition active:scale-90 ${
+                      magicBarrier
+                        ? 'border-2 border-rose-400 bg-rose-500/35 animate-pulse'
+                        : 'border-[1.5px] border-amber-400 bg-amber-300/25 hover:bg-amber-300/45'
+                    }`}
+                  />
                 )}
               </div>
             );

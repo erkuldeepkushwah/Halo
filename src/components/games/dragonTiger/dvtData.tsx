@@ -363,6 +363,8 @@ export function createInitialOnlinePlayers(): OnlinePlayerEntry[] {
   }));
 }
 
+export const ONLINE_PLAYERS: OnlinePlayerEntry[] = createInitialOnlinePlayers();
+
 export function createReplacementOnlinePlayer(
   activeNames: Set<string>
 ): OnlinePlayerEntry {
