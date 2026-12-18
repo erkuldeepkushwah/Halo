@@ -1,5 +1,7 @@
 import { accountKey } from '../../firebase';
 import React, { useEffect, useState } from 'react';
+import { onValue, ref, runTransaction } from 'firebase/database';
+import { auth, db } from '../../firebase';
 import { HelpCircle, Menu, Share2, X } from 'lucide-react';
 import { PlayerState, TigerKingEntry } from '../../types/app';
 import {
@@ -178,6 +180,25 @@ export const EventRankingModal: React.FC<{
   const [secondsLeft, setSecondsLeft] = useState(isTigerKing ? 4 * 3600 + 11 * 60 + 27 : 4 * 3600 + 10 * 60 + 28);
   const [showRules, setShowRules] = useState(false);
   const [showPrevWinners, setShowPrevWinners] = useState(false);
+  const [claimStatus, setClaimStatus] = useState<'checking' | 'available' | 'submitted' | 'signed_out' | 'error'>('checking');
+  const [claimBusy, setClaimBusy] = useState(false);
+  const [claimMessage, setClaimMessage] = useState('');
+
+  useEffect(() => {
+    if (!isTigerKing) return;
+    const uid = auth.currentUser?.uid;
+    if (!uid) {
+      setClaimStatus('signed_out');
+      return;
+    }
+    setClaimStatus('checking');
+    return onValue(
+      ref(db, `tigerKingClaims/${uid}`),
+      (snapshot) => setClaimStatus(snapshot.exists() ? 'submitted' : 'available'),
+      () => setClaimStatus('error')
+    );
+  }, [isTigerKing]);
+
 
   useEffect(() => {
     const iv = setInterval(() => {
@@ -191,11 +212,12 @@ export const EventRankingModal: React.FC<{
     avatar: '/assets/sprites/avatar.png', ringClass: 'from-slate-100 via-slate-300 to-slate-500',
     badgeBg: 'bg-slate-600', isSelf: true,
   };
-  const hasLiveOpponentWins = tigerKingEntries.some((row) => !row.isSelf && row.totalWon > 0);
   const selfFromLive = tigerKingEntries.find((row) => row.isSelf);
-  const baseEntries = hasLiveOpponentWins
+  const baseEntries = tigerKingEntries.length > 0
     ? tigerKingEntries
-    : [...DEFAULT_TIGER_KING_PLAYERS, selfFromLive || selfEntry];
+    : auth.currentUser
+      ? [selfFromLive || selfEntry]
+      : [...DEFAULT_TIGER_KING_PLAYERS, selfFromLive || selfEntry];
   const entries = baseEntries.some((row) => row.isSelf)
     ? baseEntries
     : [...baseEntries, selfEntry];
@@ -206,6 +228,45 @@ export const EventRankingModal: React.FC<{
   const selfWon = sorted[selfIndex]?.totalWon ?? 0;
   const selfRank = selfIndex >= 0 ? selfIndex + 1 : sorted.length + 1;
   const selfRankBonus = getTigerKingRankBonus(selfRank);
+  const handleTigerKingClaim = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      setClaimStatus('signed_out');
+      return;
+    }
+    if (selfRank !== 1 || selfWon <= 0 || selfRankBonus !== 10000) return;
+
+    setClaimBusy(true);
+    setClaimMessage('');
+    try {
+      const result = await runTransaction(
+        ref(db, `tigerKingClaims/${currentUser.uid}`),
+        (current) => {
+          if (current) return;
+          return {
+            name: player.playerName,
+            rank: 1,
+            amount: 10000,
+            status: 'pending_review',
+            createdAt: Date.now(),
+          };
+        },
+        { applyLocally: false }
+      );
+      setClaimStatus('submitted');
+      setClaimMessage(
+        result.committed
+          ? `Claim request for ${player.playerName} is saved and awaiting review.`
+          : 'A claim request has already been submitted for this account.'
+      );
+    } catch {
+      setClaimStatus('error');
+      setClaimMessage('Claim save nahi hua. RTDB rules deploy hone ke baad dobara try karein.');
+    } finally {
+      setClaimBusy(false);
+    }
+  };
+
   const tkMilestonesEarned = Math.floor(Math.max(0, playerTotalBet) / TIGER_KING_BET_MILESTONE);
   const tkBetBonusTotal = tkMilestonesEarned * TIGER_KING_BET_REWARD;
   const tkNextProgress = Math.round(Math.max(0, playerTotalBet) % TIGER_KING_BET_MILESTONE);
@@ -507,6 +568,40 @@ export const EventRankingModal: React.FC<{
               )}
             </div>
           </div>
+
+          {isTigerKing && (
+            <div className="mt-2 rounded-md border border-amber-300/50 bg-[#381207] px-2.5 py-2 text-center">
+              {selfRank === 1 && selfWon > 0 ? (
+                claimStatus === 'submitted' ? (
+                  <div className="text-[11px] font-bold text-lime-200">
+                    {claimMessage || `Claim for ${player.playerName} is saved for review.`}
+                  </div>
+                ) : claimStatus === 'signed_out' ? (
+                  <div className="text-[11px] font-bold text-amber-100">
+                    Claim karne ke liye apne account mein sign in karein.
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={claimBusy || claimStatus === 'checking'}
+                      onClick={() => void handleTigerKingClaim()}
+                      className="btn-gold-pill-3d w-full rounded-full py-2 text-[12px] font-black text-amber-950 disabled:opacity-60"
+                    >
+                      {claimBusy ? 'Saving claim…' : `Claim ₹10,000 as ${player.playerName}`}
+                    </button>
+                    {claimMessage && (
+                      <div className="mt-1 text-[10px] font-bold text-rose-200">{claimMessage}</div>
+                    )}
+                  </>
+                )
+              ) : (
+                <div className="text-[10.5px] font-bold text-amber-100/80">
+                  Rank #1 winner can claim ₹10,000 using their account name.
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
