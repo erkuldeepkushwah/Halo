@@ -114,10 +114,6 @@
           ".validate": "false"
         },
         "players": {
-          ".validate": "newData.hasChildren([\"0\"])",
-          "$other": {
-            ".validate": "false"
-          },
           "0": {
             ".validate": "(newData.hasChildren([\"uid\",\"name\",\"color\",\"team\"]) && ((data.exists() && (newData.child('uid').val() === data.child('uid').val() && newData.child('name').val() === data.child('name').val() && newData.child('color').val() === data.child('color').val() && newData.child('team').val() === data.child('team').val())) || (!data.exists() && (newData.child('uid').val() === auth.uid && newData.child('name').val() === root.child('haloPlayers').child(auth.uid).child('profile/playerName').val() && newData.child('color').val() === 'yellow' && newData.child('team').val() === 0))))",
             "uid": {
@@ -189,6 +185,10 @@
             "$other": {
               ".validate": "false"
             }
+          },
+          ".validate": "newData.hasChildren([\"0\"])",
+          "$other": {
+            ".validate": "false"
           }
         },
         "state": {
@@ -306,10 +306,6 @@
             ".validate": "false"
           },
           "tokens": {
-            ".validate": "(newData.hasChildren([\"0\",\"1\"]) && (newData.parent().parent().child('mode').val() === '1v1' || newData.hasChildren([\"2\",\"3\"])))",
-            "$other": {
-              ".validate": "false"
-            },
             "0": {
               ".validate": "newData.hasChildren([\"0\",\"1\",\"2\",\"3\"])",
               "$id": {
@@ -333,8 +329,74 @@
               "$id": {
                 ".validate": "(($id === '0' || $id === '1' || $id === '2' || $id === '3') && newData.isNumber() && newData.val() % 1 === 0 && ((root.child('haloLudoRooms').child($code).child('variant').val() === 'magic' && newData.val() >= -1 && newData.val() <= 56 && ((!data.exists() && newData.val() === -1) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 3 && ((data.val() === -1 && root.child('haloLudoRooms').child($code).child('state').child('roll').val() === 6 && newData.val() === 0) || (data.val() >= 0 && data.val() < 56 && newData.val() > data.val() && newData.val() <= data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()))) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 1 && data.val() >= 0 && data.val() <= 50 && newData.val() === -1))))))) || (root.child('haloLudoRooms').child($code).child('variant').val() !== 'magic' && newData.val() >= 0 && newData.val() <= 56 && ((!data.exists() && newData.val() === 0) || (data.exists() && (newData.val() === data.val() || (root.child('haloLudoRooms').child($code).child('state').child('phase').val() === 'move' && now < root.child('haloLudoRooms').child($code).child('state').child('deadline').val() && ((root.child('haloLudoRooms').child($code).child('state').child('turn').val() === 3 && data.val() < 56 && newData.val() === data.val() + root.child('haloLudoRooms').child($code).child('state').child('roll').val()) || (root.child('haloLudoRooms').child($code).child('state').child('turn').val() % 2 !== 1 && data.val() >= 0 && data.val() <= 50 && newData.val() === 0)))))))))"
               }
+            },
+            ".validate": "(newData.hasChildren([\"0\",\"1\"]) && (newData.parent().parent().child('mode').val() === '1v1' || newData.hasChildren([\"2\",\"3\"])))",
+            "$other": {
+              ".validate": "false"
             }
           }
+        }
+      }
+    },
+    "tigerKingEntries": {
+      ".indexOn": [
+        "totalWon"
+      ],
+      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password'",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child($uid).child('welcomeBonusClaimed').val() === true && newData.exists()",
+        ".validate": "newData.hasChildren(['name','totalWon','sessionWon','vip','avatar','ringClass','badgeBg','updatedAt']) && newData.child('name').val() === root.child('haloPlayers').child($uid).child('profile').child('playerName').val()",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 18 && newData.val() === root.child('haloPlayers').child($uid).child('profile').child('playerName').val()"
+        },
+        "totalWon": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000"
+        },
+        "sessionWon": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000"
+        },
+        "vip": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+        },
+        "avatar": {
+          ".validate": "newData.isString() && newData.val().beginsWith('/assets/sprites/') && newData.val().length <= 200"
+        },
+        "ringClass": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "badgeBg": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now + 300000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "tigerKingClaims": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child($uid).child('welcomeBonusClaimed').val() === true && root.child('tigerKingEntries').child($uid).child('totalWon').isNumber() && root.child('tigerKingEntries').child($uid).child('totalWon').val() > 0 && !data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['name','rank','amount','status','createdAt']) && newData.child('name').val() === root.child('haloPlayers').child($uid).child('profile').child('playerName').val() && newData.child('rank').val() === 1 && newData.child('amount').val() === 10000 && newData.child('status').val() === 'pending_review'",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 18 && newData.val() === root.child('haloPlayers').child($uid).child('profile').child('playerName').val()"
+        },
+        "rank": {
+          ".validate": "newData.isNumber() && newData.val() === 1"
+        },
+        "amount": {
+          ".validate": "newData.isNumber() && newData.val() === 10000"
+        },
+        "status": {
+          ".validate": "newData.isString() && newData.val() === 'pending_review'"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now + 300000"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }
