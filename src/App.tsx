@@ -1,5 +1,6 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { accountKey, auth } from './firebase';
+import { accountKey, auth, db } from './firebase';
+import { onValue, ref, runTransaction } from 'firebase/database';
 import { GUEST_SESSION, guestActive, selectGuest } from './guest';
 import { usePlayer } from './usePlayer';
 import { useReferrals } from './useReferrals';
@@ -170,6 +171,68 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
   const [authSupportOpen, setAuthSupportOpen] = useState(false);
 
   const [tigerKingEntries, setTigerKingEntries] = useState<TigerKingEntry[]>([]);
+
+  useEffect(() => {
+    if (!user || guest) {
+      setTigerKingEntries([]);
+      return;
+    }
+    const entriesRef = ref(db, 'tigerKingEntries');
+    return onValue(
+      entriesRef,
+      (snapshot) => {
+        const stored = (snapshot.val() ?? {}) as Record<
+          string,
+          Omit<TigerKingEntry, 'id' | 'isSelf'> & { sessionWon?: number; updatedAt?: number }
+        >;
+        const entries: TigerKingEntry[] = Object.entries(stored)
+          .map(([uid, row]) => ({ ...row, id: uid, isSelf: uid === user.uid }))
+          .filter((row) => Number.isFinite(row.totalWon) && row.totalWon > 0);
+        setTigerKingEntries(entries);
+      },
+      () => setTigerKingEntries([])
+    );
+  }, [guest, user?.uid]);
+
+  const saveTigerKingEntry = useCallback((entries: TigerKingEntry[]) => {
+    const mine = entries.find((entry) => entry.isSelf);
+    if (!mine) return;
+    if (!user || guest) {
+      setTigerKingEntries(entries);
+      return;
+    }
+
+    const uid = user.uid;
+    setTigerKingEntries((current) => [
+      ...current.filter((entry) => entry.id !== uid && !entry.isSelf),
+      { ...mine, id: uid, isSelf: true },
+    ]);
+    void runTransaction(
+      ref(db, `tigerKingEntries/${uid}`),
+      (current) => {
+        const previousSessionWon = Math.max(0, Number(current?.sessionWon) || 0);
+        const sessionWon = Math.max(0, Number(mine.totalWon) || 0);
+        const addedWon =
+          sessionWon >= previousSessionWon
+            ? sessionWon - previousSessionWon
+            : sessionWon;
+        return {
+          name: mine.name,
+          totalWon: Math.max(0, Number(current?.totalWon) || 0) + addedWon,
+          sessionWon,
+          vip: mine.vip,
+          avatar: mine.avatar,
+          ringClass: mine.ringClass,
+          badgeBg: mine.badgeBg,
+          updatedAt: Date.now(),
+        };
+      },
+      { applyLocally: false }
+    ).catch(() => {
+      // RTDB rules can reject leaderboard writes until the matching rules are deployed.
+    });
+  }, [guest, user?.uid]);
+
   const [category, setCategory] = useState<LobbyCategory>('multipayer');
   const [categoryDir, setCategoryDir] = useState<number>(1);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
@@ -944,7 +1007,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 onExit={closeCommittedGame}
                 onAdjustBalance={handleAdjustBalance}
                 onOpenLobbyModal={setActiveModal}
-                onTigerKingUpdate={setTigerKingEntries}
+                onTigerKingUpdate={saveTigerKingEntry}
                 onToggleSound={() =>
                   setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
                 }
