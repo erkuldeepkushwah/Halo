@@ -37,6 +37,7 @@ import { LuckySpinPage } from './components/modals/LuckySpinPage';
 import { MyProfilePage } from './components/modals/MyProfilePage';
 import { ReferEarnPage } from './components/modals/ReferEarnPage';
 import { ScratchCardModal } from './components/modals/ScratchCardModal';
+import { StudioModal } from './components/modals/StudioModal';
 import { UtilityModals } from './components/modals/UtilityModals';
 import { VipModal } from './components/modals/VipModal';
 import { WithdrawKycModal } from './components/modals/WithdrawKycModal';
@@ -1393,6 +1394,15 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
               />
             )}
 
+            {activeModal === 'studio' && (
+              <StudioModal
+                unreadMailCount={unreadMailCount}
+                onClose={() => setActiveModal(null)}
+                onOpenMail={() => setActiveModal('mail')}
+                onToast={flashToast}
+              />
+            )}
+
             {![
               'bonus_pot',
               'vip',
@@ -1409,6 +1419,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
               'withdraw',
               'profile',
               'settings',
+              'studio',
             ].includes(activeModal) && (
               <UtilityModals
                 modal={activeModal}

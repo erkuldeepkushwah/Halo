@@ -15,24 +15,23 @@ export const BottomNav: React.FC<BottomNavProps> = ({ unreadMailCount, onOpenMod
 
   return (
     <footer className="relative z-20 shrink-0 h-[62px] min-[375px]:h-[66px] sm:h-[70px] bg-gradient-to-b from-[#0d6042]/95 via-[#07442f] to-[#042c1f] border-t border-emerald-300/30 px-2.5 min-[375px]:px-4 sm:px-6 flex items-center justify-between gap-1 select-none">
-      {/* Left 2 icons: Mail & Records */}
+      {/* Left 2 icons: Studio & Records */}
       <div className="flex items-center gap-2 min-[375px]:gap-3 sm:gap-5 shrink-0">
         <button
           type="button"
-          onClick={() => open('mail')}
-          aria-label="Inbox messages"
+          onClick={() => open('studio')}
+          aria-label="Open Studio"
           className="relative w-[42px] h-[42px] min-[375px]:w-[46px] min-[375px]:h-[46px] sm:w-[50px] sm:h-[50px] aspect-square shrink-0 rounded-full bg-[#053524] border border-emerald-200/30 shadow-[inset_0_2px_6px_rgba(0,0,0,0.45),0_2px_6px_rgba(0,0,0,0.3)] flex items-center justify-center hover:brightness-110 active:scale-92 transition cursor-pointer"
         >
-          <svg viewBox="0 0 28 22" className="w-[22px] h-[18px] min-[375px]:w-[25px] min-[375px]:h-[20px]">
-            <rect x="1" y="1" width="26" height="20" rx="3" fill="#fff49c" />
-            <path
-              d="M2.2 2.5L14 12.2L25.8 2.5"
-              fill="none"
-              stroke="#053524"
-              strokeWidth="2.3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+          <svg viewBox="0 0 28 28" className="w-[23px] h-[23px] min-[375px]:w-[26px] min-[375px]:h-[26px]">
+            {/* TV / Studio frame */}
+            <rect x="2.5" y="6.5" width="18.5" height="15.5" rx="2.8" fill="none" stroke="#fff49c" strokeWidth="2.2" />
+            {/* Side camera/broadcast wing */}
+            <path d="M21 11.2L25.5 8.8V19.6L21 17.2Z" fill="none" stroke="#fff49c" strokeWidth="2" strokeLinejoin="round" />
+            {/* Top broadcast antenna */}
+            <path d="M8.5 3.2L11.8 6.4L15 3.2" fill="none" stroke="#fff49c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            {/* Center play triangle */}
+            <path d="M9.6 10.7L15.4 14.25L9.6 17.8Z" fill="#fff49c" />
           </svg>
           {unreadMailCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 border border-white text-[9px] leading-none font-black text-white flex items-center justify-center tabular-nums">

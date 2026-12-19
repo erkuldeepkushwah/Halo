@@ -17,6 +17,7 @@ export type ModalType =
   | 'withdraw'
   | 'refer'
   | 'mail'
+  | 'studio'
   | 'records'
   | 'support'
   | 'settings'
