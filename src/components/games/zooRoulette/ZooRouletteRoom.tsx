@@ -16,6 +16,7 @@ import {
   OnlinePlayerEntry,
   TableSeat,
   createInitialOnlinePlayers,
+  currentPlayerEntry,
   createInitialSeatsFrom,
   createReplacementOnlinePlayer,
   createReplacementSeat,
@@ -402,7 +403,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
   } | null>(null);
   const [seats, setSeats] = useState<TableSeat[]>(() => createInitialSeatsFrom(ZOO_SEATS));
   const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayerEntry[]>(() =>
-    createInitialOnlinePlayers()
+    createInitialOnlinePlayers(new Set(seats.map(s => s.name)))
   );
   const [seatWinFloats, setSeatWinFloats] = useState<Record<string, number>>({});
   const [otherWinFloat, setOtherWinFloat] = useState<number | null>(null);
@@ -426,6 +427,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
   const seatsRef = useRef<TableSeat[]>(seats);
   const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
   const seatBetsRef = useRef<Record<string, Record<ZooBetId, number>>>({});
+  const selfTotalWonRef = useRef(0);
   const seatTotalWonRef = useRef<Record<string, number>>({});
   const chipFlight = useChipFlightController();
   const onlinePlayersBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -754,6 +756,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
         if (payout > 0) {
           playZoo('result', 0.26);
           playZoo('credit', 0.92);
+          selfTotalWonRef.current += payout;
           onAdjustRef.current(payout, `Zoo Roulette (${winDef.name})`, 0);
           setWinFloatAmt(payout);
           window.setTimeout(() => {
@@ -1315,7 +1318,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                     badgeBg: seat.badgeBg,
                   });
                 }}
-                aria-label={`View ${seat.name} profile`}
+                aria-label={`View ${seat.name} · Bot profile`}
                 className={`relative ${seatWin ? 'z-[36]' : 'z-20'} flex flex-col items-center w-full active:scale-92 transition cursor-pointer`}
               >
                 {seatWin && (
@@ -1346,7 +1349,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
                   }`}
                 />
                 <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px] shadow">
-                  {seat.name}
+                  Bot · {seat.name}
                 </span>
               </button>
             );
@@ -1703,8 +1706,9 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
       )}
       {subModal === 'players' && (
         <PlayersListModal
-          onlinePlayers={onlinePlayers}
+          onlinePlayers={[currentPlayerEntry(player, selfTotalWonRef.current), ...onlinePlayers]}
           winnerPlayers={[
+            ...(selfTotalWonRef.current > 0 ? [currentPlayerEntry(player, selfTotalWonRef.current)] : []),
             ...onlinePlayers,
             ...seats.map((s) => ({
               id: s.id,
@@ -1714,6 +1718,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
               balance: s.balance,
               totalWon: seatTotalWonRef.current[s.id] ?? 0,
               sprite: s.sprite,
+              isBot: s.isBot,
               ringClass: s.ringClass,
               badgeBg: s.badgeBg,
               crown: s.vip >= 7,
@@ -1729,6 +1734,7 @@ export const ZooRouletteRoom: React.FC<ZooRouletteRoomProps> = ({
       {selectedPlayerInfo && (
         <PlayerInfoModal
           target={
+            (selectedPlayerInfo.id === 'self' ? currentPlayerEntry(player, selfTotalWonRef.current) : undefined) ??
             seats.find((s) => s.id === selectedPlayerInfo.id) ??
             onlinePlayers.find((p) => p.id === selectedPlayerInfo.id) ??
             selectedPlayerInfo

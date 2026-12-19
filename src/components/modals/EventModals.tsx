@@ -2,10 +2,11 @@ import { accountKey } from '../../firebase';
 import React, { useEffect, useState } from 'react';
 import { onValue, ref, runTransaction, serverTimestamp } from 'firebase/database';
 import { auth, db } from '../../firebase';
-import { HelpCircle, Menu, Share2, X } from 'lucide-react';
+import { HelpCircle, Share2, X } from 'lucide-react';
 import { PlayerState } from '../../types/app';
 import { tigerKingPrize, useTigerKingEvent, type useTigerKing } from '../../tigerKing';
 import { soundFX } from '../../utils/sound';
+import { createInitialOnlinePlayers } from '../games/dragonTiger/dvtData';
 
 const KYC_STORAGE_KEY = 'royal_ludo_kyc_v1';
 
@@ -20,113 +21,15 @@ interface RankingEntry {
   badgeBg: string;
   crown?: boolean;
   isSelf?: boolean;
+  isBot?: boolean;
 }
 
-const RANKING_5000_LIST: RankingEntry[] = [
-  {
-    rank: 1,
-    name: 'akq',
-    totalBet: '₹95,410',
-    bonus: '₹ 5,000',
-    vip: 6,
-    avatar: '/assets/sprites/dvt/seat_1.png',
-    ringClass: 'from-amber-200 via-yellow-400 to-orange-500',
-    badgeBg: 'bg-orange-600',
-    crown: true,
-  },
-  {
-    rank: 2,
-    name: 'Mgvasan',
-    totalBet: '₹58,532',
-    bonus: '₹ 3,000',
-    vip: 8,
-    avatar: '/assets/sprites/avatar.png',
-    ringClass: 'from-yellow-200 via-amber-400 to-red-500',
-    badgeBg: 'bg-red-600',
-    crown: true,
-  },
-  {
-    rank: 3,
-    name: 'Sikkandar',
-    totalBet: '₹36,235',
-    bonus: '₹ 1,000',
-    vip: 6,
-    avatar: '/assets/sprites/dvt/seat_5.png',
-    ringClass: 'from-amber-200 via-yellow-400 to-orange-500',
-    badgeBg: 'bg-orange-600',
-    crown: true,
-  },
-  {
-    rank: 4,
-    name: 'Phone_4627959',
-    totalBet: '₹11,718.5',
-    bonus: '₹ 30',
-    vip: 2,
-    avatar: '/assets/sprites/dvt/seat_2.png',
-    ringClass: 'from-yellow-200 via-amber-400 to-yellow-600',
-    badgeBg: 'bg-amber-600',
-  },
-  {
-    rank: 5,
-    name: 'Phone_4594938',
-    totalBet: '₹8,129',
-    bonus: '₹ 30',
-    vip: 3,
-    avatar: '/assets/sprites/dvt/seat_3.png',
-    ringClass: 'from-sky-200 via-blue-400 to-indigo-600',
-    badgeBg: 'bg-blue-600',
-  },
-  {
-    rank: 6,
-    name: 'Rajesh_9082',
-    totalBet: '₹6,450',
-    bonus: '₹ 30',
-    vip: 4,
-    avatar: '/assets/sprites/dvt/seat_4.png',
-    ringClass: 'from-purple-300 via-fuchsia-400 to-purple-700',
-    badgeBg: 'bg-purple-600',
-  },
-  {
-    rank: 7,
-    name: 'Vikram_771',
-    totalBet: '₹4,920',
-    bonus: '₹ 30',
-    vip: 2,
-    avatar: '/assets/sprites/dvt/seat_6.png',
-    ringClass: 'from-amber-200 via-amber-400 to-amber-600',
-    badgeBg: 'bg-amber-600',
-  },
-  {
-    rank: 8,
-    name: 'Deepak_5512',
-    totalBet: '₹3,210',
-    bonus: '₹ 30',
-    vip: 1,
-    avatar: '/assets/sprites/dvt/seat_1.png',
-    ringClass: 'from-sky-200 via-sky-400 to-blue-600',
-    badgeBg: 'bg-sky-600',
-  },
-  {
-    rank: 9,
-    name: 'Neha_Queen',
-    totalBet: '₹2,640',
-    bonus: '₹ 30',
-    vip: 3,
-    avatar: '/assets/sprites/dvt/seat_2.png',
-    ringClass: 'from-sky-200 via-blue-400 to-indigo-600',
-    badgeBg: 'bg-blue-600',
-  },
-  {
-    rank: 10,
-    name: 'Arjun_990',
-    totalBet: '₹1,890',
-    bonus: '₹ 30',
-    vip: 1,
-    avatar: '/assets/sprites/dvt/seat_3.png',
-    ringClass: 'from-slate-200 via-slate-400 to-slate-600',
-    badgeBg: 'bg-slate-600',
-  },
-];
+// This legacy ranking is a local preview, not verified cash-prize results.
+const RANKING_5000_LIST: RankingEntry[] = createInitialOnlinePlayers(new Set(), 10).map((p, i) => ({
+  rank: i + 1, name: p.name, vip: p.vip, avatar: p.sprite,
+  ringClass: p.ringClass, badgeBg: p.badgeBg, totalBet: '—', bonus: '—',
+  isBot: true, crown: false,
+}));
 
 function rankSquareColor(rank: number): string {
   if (rank === 1) return 'bg-[#db3b5d]';
@@ -162,7 +65,6 @@ export const EventRankingModal: React.FC<{
   const uid = auth.currentUser?.uid;
   const [secondsLeft, setSecondsLeft] = useState(4 * 3600 + 10 * 60 + 28);
   const [showRules, setShowRules] = useState(false);
-  const [showPrevWinners, setShowPrevWinners] = useState(false);
   const [selectedRound, setSelectedRound] = useState('current');
   const [serverNow, setServerNow] = useState(0);
   useEffect(() => {
@@ -396,11 +298,7 @@ export const EventRankingModal: React.FC<{
                   <p>3. The next ranking starts automatically when the five-hour countdown ends.</p>
                 </>
               ) : <>
-              <p>
-                1. Place bets in {isTigerKing ? 'Dragon VS Tiger' : 'any Multiplayer or Slot game'} to climb the Top 10 Bet List.
-              </p>
-              <p>2. Rewards are automatically settled to your wallet when the countdown ends.</p>
-              <p>3. Reach ₹1,000 total bet in a cycle to unlock the guaranteed ₹30 participation bonus!</p>
+              <p>Local demo profiles only. This preview is not a verified prize ranking.</p>
               </>}
             </div>
           )}
@@ -408,19 +306,9 @@ export const EventRankingModal: React.FC<{
           {/* Centered Title + Right Menu Icon */}
           <div className="relative flex items-center justify-center mb-2">
             <div className="px-4 pb-1 border-b border-[#c48d6c]/70 text-[15px] font-bold text-[#f5d5bb]">
-              {isTigerKing ? 'DT Players Ranking' : showPrevWinners ? 'Yesterday Top 10' : 'Top 10 Bet List'}
+              {isTigerKing ? 'DT Players Ranking' : 'Demo Ranking Preview'}
             </div>
-            {!isTigerKing && <button
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                setShowPrevWinners((v) => !v);
-              }}
-              aria-label="Toggle Previous List"
-              className="absolute right-1 w-7 h-7 rounded-full border border-[#d69f7e] text-[#f5d5bb] flex items-center justify-center active:scale-90 transition cursor-pointer"
-            >
-              <Menu className="w-4 h-4" />
-            </button> }
+
           </div>
 
           {/* Table Column Header Strip */}
@@ -453,7 +341,7 @@ export const EventRankingModal: React.FC<{
                     className={`w-10 h-10 rounded-full p-[2px] bg-gradient-to-b ${row.ringClass} shadow`}
                   >
                     <img
-                      src={row.avatar}
+                      src={row.isSelf ? (player.avatarUrl || '/assets/sprites/avatar.png') : row.avatar}
                       alt={row.name}
                       referrerPolicy="no-referrer"
                       className="w-full h-full rounded-full object-cover"
@@ -474,7 +362,7 @@ export const EventRankingModal: React.FC<{
                 {/* Name + Total Bet */}
                 <div className="flex-1 min-w-0 leading-tight">
                   <div className="text-[12.5px] font-bold text-[#e3a384] truncate">
-                    {row.isSelf ? `${row.name} (You)` : showPrevWinners ? `${row.name}_prev` : row.name}
+                    {row.isSelf ? `${row.name} (You)` : row.isBot ? `${row.name} · Bot` : row.name}
                   </div>
                   <div className="text-[12.5px] font-extrabold text-[#d49679] tabular-nums mt-0.5">
                     {row.totalBet}
@@ -495,7 +383,7 @@ export const EventRankingModal: React.FC<{
           {/* Sticky Bottom Current Player Row */}
           <div className="mt-1 rounded-md bg-gradient-to-r from-[#b85f41] via-[#c6694a] to-[#b85f41] border border-[#e39b7e]/50 px-2.5 py-2 flex items-center gap-2 shadow-lg">
             <div className="w-[34px] text-center text-[15px] font-black text-white shrink-0">
-              {isTigerKing ? (selfRank ? `#${selfRank}` : '—') : playerTotalBet >= 1240 ? '10' : '20+'}
+              {isTigerKing ? (selfRank ? `#${selfRank}` : '—') : '—'}
             </div>
 
             <div className="relative w-10 h-10 shrink-0">
@@ -514,7 +402,7 @@ export const EventRankingModal: React.FC<{
 
             <div className="flex-1 min-w-0 leading-tight">
               <div className="text-[12px] font-bold text-[#ffe6d5] truncate">
-                {isTigerKing ? `${player.playerName} (You)` : `Player_${player.playerId.slice(0, 7)}`}
+                {`${player.playerName} (You)`}
               </div>
               <div className="text-[11px] font-extrabold text-[#ffe6d5] tabular-nums">
                 {isTigerKing
@@ -537,8 +425,7 @@ export const EventRankingModal: React.FC<{
                 </>
               ) : (
                 <>
-                  <div className="text-[11px] font-bold text-[#ffe6d5]">Bet ₹1000 can get</div>
-                  <div className="text-[16px] font-black text-[#ffe438] tabular-nums">₹30</div>
+                  <div className="text-[11px] font-bold text-[#ffe6d5]">Preview only</div>
                 </>
               )}
             </div>

@@ -16,6 +16,7 @@ import {
   OnlinePlayerEntry,
   TableSeat,
   createInitialOnlinePlayers,
+  currentPlayerEntry,
   createInitialSeatsFrom,
   createReplacementOnlinePlayer,
   createReplacementSeat,
@@ -210,7 +211,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
   } | null>(null);
   const [seats, setSeats] = useState<TableSeat[]>(() => createInitialSeatsFrom(CAR_SEATS));
   const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayerEntry[]>(() =>
-    createInitialOnlinePlayers()
+    createInitialOnlinePlayers(new Set(seats.map(s => s.name)))
   );
   const [seatWinFloats, setSeatWinFloats] = useState<Record<string, number>>({});
   const [otherWinFloat, setOtherWinFloat] = useState<number | null>(null);
@@ -234,6 +235,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
   const seatsRef = useRef<TableSeat[]>(seats);
   const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
   const seatBetsRef = useRef<Record<string, Record<CarBrandId, number>>>({});
+  const selfTotalWonRef = useRef(0);
   const seatTotalWonRef = useRef<Record<string, number>>({});
   const chipFlight = useChipFlightController();
   const onlinePlayersBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -549,6 +551,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
           }, 600);
         }
         if (playerPayout > 0) {
+          selfTotalWonRef.current += playerPayout;
           soundFX.playHaloEffect('winner');
           onAdjustRef.current(
             playerPayout,
@@ -1107,7 +1110,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                     badgeBg: seat.badgeBg,
                   });
                 }}
-                aria-label={`View ${seat.name} profile`}
+                aria-label={`View ${seat.name} · Bot profile`}
                 data-testid={`car-seat-${seat.id}`}
                 className={`relative ${seatWin ? 'z-[36]' : 'z-20'} flex flex-col items-center w-full active:scale-92 transition cursor-pointer`}
               >
@@ -1139,7 +1142,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                   }`}
                 />
                 <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px] shadow">
-                  {seat.name}
+                  Bot · {seat.name}
                 </span>
               </button>
             );
@@ -1486,8 +1489,9 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
       )}
       {subModal === 'players' && (
         <PlayersListModal
-          onlinePlayers={onlinePlayers}
+          onlinePlayers={[currentPlayerEntry(player, selfTotalWonRef.current), ...onlinePlayers]}
           winnerPlayers={[
+            ...(selfTotalWonRef.current > 0 ? [currentPlayerEntry(player, selfTotalWonRef.current)] : []),
             ...onlinePlayers,
             ...seats.map((s) => ({
               id: s.id,
@@ -1497,6 +1501,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
               balance: s.balance,
               totalWon: seatTotalWonRef.current[s.id] ?? 0,
               sprite: s.sprite,
+              isBot: s.isBot,
               ringClass: s.ringClass,
               badgeBg: s.badgeBg,
               crown: s.vip >= 7,
@@ -1512,6 +1517,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
       {selectedPlayerInfo && (
         <PlayerInfoModal
           target={
+            (selectedPlayerInfo.id === 'self' ? currentPlayerEntry(player, selfTotalWonRef.current) : undefined) ??
             seats.find((s) => s.id === selectedPlayerInfo.id) ??
             onlinePlayers.find((p) => p.id === selectedPlayerInfo.id) ??
             selectedPlayerInfo

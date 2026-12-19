@@ -12,7 +12,7 @@ import {
 import { ModalType, PlayerState } from '../../../types/app';
 import { formatGullakAmount } from '../../../utils/rewardsLogic';
 import { soundFX } from '../../../utils/sound';
-import { TICKER_MESSAGES } from '../dragonTiger/dvtData';
+import { TICKER_MESSAGES, createRandomGameBotProfiles } from '../dragonTiger/dvtData';
 import { Lucky3PattiModal, PlayerInfoModal } from '../dragonTiger/DvtSubModals';
 import {
   ChipFlightOverlay,
@@ -266,6 +266,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
   const botShowTimerRef = useRef<number | null>(null);
 
   // Persistent bot session bankrolls so bots smartly preserve stacks across hands
+  const [botProfiles] = useState(() => createRandomGameBotProfiles(3));
   const botBankrollsRef = useRef<Record<number, number>>({});
   const botBootScaleRef = useRef<number | null>(null);
 
@@ -358,22 +359,22 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
       }> = [
         {
           id: 0,
-          name: 'Arjun',
-          avatar: '/assets/sprites/dvt/seat_frame_3.png',
+          name: botProfiles[0].name,
+          avatar: botProfiles[0].avatar,
           personality: 'cautious',
           cards: deck.slice(0, 3),
         },
         {
           id: 1,
-          name: 'Meera',
-          avatar: '/assets/sprites/dvt/seat_frame_2.png',
+          name: botProfiles[1].name,
+          avatar: botProfiles[1].avatar,
           personality: 'balanced',
           cards: deck.slice(3, 6),
         },
         {
           id: 3,
-          name: 'Rohan',
-          avatar: '/assets/sprites/dvt/seat_frame_4.png',
+          name: botProfiles[2].name,
+          avatar: botProfiles[2].avatar,
           personality: 'bold',
           cards: deck.slice(6, 9),
         },
@@ -447,7 +448,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         {
           id: 4,
           name: player.playerName,
-          avatar: '/assets/sprites/avatar.png',
+          avatar: player.avatarUrl || '/assets/sprites/avatar.png',
           chips: Number(Math.max(0, currentHumanBal - bootVal).toFixed(2)),
           startingHandChips: currentHumanBal,
           handInvested: bootVal,
@@ -492,7 +493,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
         setTurnTimer(10);
       }, 1450);
     },
-    [clearHandTimers, onAdjustBalance, player.playerName, throwPotCoins, variant]
+    [clearHandTimers, onAdjustBalance, player.playerName, player.avatarUrl, throwPotCoins, variant, botProfiles]
   );
 
   const joinTable = (boot: number, entry: number, practiceMode: boolean) => {
@@ -1267,7 +1268,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                     )}
                   </div>
                   <span className="mt-0.5 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[8.5px] font-bold text-white/95 leading-tight">
-                    {seat.name}
+                    {seat.name} · Bot
                   </span>
                   {isWinner && (
                     <span className="absolute -top-5 text-[15px] font-black text-amber-300 drop-shadow-[0_2px_2px_#000] whitespace-nowrap">
@@ -1374,7 +1375,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
               }`}
             >
               <img
-                src="/assets/sprites/avatar.png"
+                src={player.avatarUrl || '/assets/sprites/avatar.png'}
                 alt={player.playerName}
                 className="w-full h-full rounded-full object-cover"
               />
@@ -1700,8 +1701,9 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
               target={{
                 id: String(targetSeat.id),
                 name: targetSeat.name,
-                region: profileMeta.region,
-                vip: profileMeta.vip,
+                isBot: true,
+                region: 'Simulated player',
+                vip: botProfiles[targetSeat.id === 3 ? 2 : targetSeat.id]?.vip ?? profileMeta.vip,
                 balance: targetSeat.chips,
                 balanceDisplay: isPractice
                   ? `🪙 ${Math.round(targetSeat.chips).toLocaleString('en-IN')}`

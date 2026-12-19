@@ -24,6 +24,7 @@ import {
   TABLE_SEATS,
   TableSeat,
   createInitialOnlinePlayers,
+  currentPlayerEntry,
   createInitialTableSeats,
   createReplacementOnlinePlayer,
   createReplacementSeat,
@@ -310,7 +311,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   const chipFlight = useChipFlightController();
   const [seats, setSeats] = useState<TableSeat[]>(() => createInitialTableSeats());
   const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayerEntry[]>(() =>
-    createInitialOnlinePlayers()
+    createInitialOnlinePlayers(new Set(seats.map(s => s.name)))
   );
   const [justJoinedSeats, setJustJoinedSeats] = useState<Record<string, boolean>>({});
   const [seatWinFloats, setSeatWinFloats] = useState<Record<string, number>>({});
@@ -370,6 +371,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   const myBetsRef = useRef(myBets);
   myBetsRef.current = myBets;
   const seatsRef = useRef<TableSeat[]>(seats);
+  const selfTotalWonRef = useRef(0);
   const seatTotalWonRef = useRef<Record<string, number>>({});
   const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
   const onTigerKingRoundRef = useRef(onTigerKingRound);
@@ -851,6 +853,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           if (winner === 'Tie' && bets.Tie > 0) grossPayout += bets.Tie * 9;
 
           if (totalStaked > 0) {
+            selfTotalWonRef.current += grossPayout;
             onTigerKingRoundRef.current(totalStaked, grossPayout);
             const netDelta = Number((grossPayout - totalStaked).toFixed(2));
             const winnerLabel =
@@ -1746,7 +1749,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                   badgeBg: seat.badgeBg,
                 });
               }}
-              aria-label={`View ${seat.name} profile`}
+              aria-label={`View ${seat.name} · Bot profile`}
               className={`absolute ${seatWin ? 'z-[36]' : 'z-20'} ${
                 isLeft ? 'left-[0.5%]' : 'right-[0.5%]'
               } ${topPos} flex flex-col items-center w-[56px] active:scale-92 transition cursor-pointer`}
@@ -1779,7 +1782,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 }`}
               />
               <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px] shadow">
-                {seat.name}
+                Bot · {seat.name}
               </span>
             </button>
           );
@@ -1931,7 +1934,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               title={player.playerName}
             >
               <img
-                src="/assets/sprites/avatar.png"
+                src={player.avatarUrl || '/assets/sprites/avatar.png'}
                 alt={player.playerName}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
@@ -2104,8 +2107,9 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       )}
       {subModal === 'players' && (
         <PlayersListModal
-          onlinePlayers={onlinePlayers}
+          onlinePlayers={[currentPlayerEntry(player, selfTotalWonRef.current), ...onlinePlayers]}
           winnerPlayers={[
+            ...(selfTotalWonRef.current > 0 ? [currentPlayerEntry(player, selfTotalWonRef.current)] : []),
             ...onlinePlayers,
             ...seats.map((s) => ({
               id: s.id,
@@ -2115,6 +2119,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               balance: s.balance,
               totalWon: seatTotalWonRef.current[s.id] ?? 0,
               sprite: s.sprite,
+              isBot: s.isBot,
               ringClass: s.ringClass,
               badgeBg: s.badgeBg,
               crown: s.vip >= 7,
@@ -2130,6 +2135,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
       {selectedPlayerInfo && (
         <PlayerInfoModal
           target={
+            (selectedPlayerInfo.id === 'self' ? currentPlayerEntry(player, selfTotalWonRef.current) : undefined) ??
             seats.find((s) => s.id === selectedPlayerInfo.id) ??
             onlinePlayers.find((p) => p.id === selectedPlayerInfo.id) ??
             selectedPlayerInfo

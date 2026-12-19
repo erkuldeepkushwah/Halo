@@ -11,6 +11,7 @@ import {
   TICKER_MESSAGES,
   TableSeat,
   createInitialOnlinePlayers,
+  currentPlayerEntry,
   createInitialSeatsFrom,
   createReplacementOnlinePlayer,
   createReplacementSeat,
@@ -210,7 +211,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
   const [jackpotOpen, setJackpotOpen] = useState(false);
   const [seats, setSeats] = useState<TableSeat[]>(() => createInitialSeatsFrom(SEATS_RVB));
   const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayerEntry[]>(() =>
-    createInitialOnlinePlayers()
+    createInitialOnlinePlayers(new Set(seats.map(s => s.name)))
   );
   const [seatWinFloats, setSeatWinFloats] = useState<Record<string, number>>({});
   const [otherWinFloat, setOtherWinFloat] = useState<number | null>(null);
@@ -241,6 +242,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
   const seatsRef = useRef<TableSeat[]>(seats);
   const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
   const seatBetsRef = useRef<Record<string, Record<RvbZone, number>>>({});
+  const selfTotalWonRef = useRef(0);
   const seatTotalWonRef = useRef<Record<string, number>>({});
   const mountedRef = useRef(true);
 
@@ -399,6 +401,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                 if (payout > 0) {
                   playerWon = true;
                   setWinAmt(payout);
+                  selfTotalWonRef.current += payout;
                   onAdjustBalance(payout, `Red VS Black Win (${winSide.toUpperCase()})`, 0);
                   chipFlight.throwBurst(
                     payout,
@@ -983,7 +986,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                     badgeBg: seat.badgeBg,
                   });
                 }}
-                aria-label={`View ${seat.name}`}
+                aria-label={`View ${seat.name} · Bot`}
                 className="absolute z-20 flex flex-col items-center w-[54px] cursor-pointer active:scale-95 transition"
                 style={{
                   top: topPct,
@@ -1018,7 +1021,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                   }`}
                 />
                 <span className="mt-[-4px] px-1.5 py-0.5 rounded bg-black/80 text-[8.5px] font-bold text-white truncate max-w-[58px]">
-                  {seat.name}
+                  Bot · {seat.name}
                 </span>
               </button>
             );
@@ -1055,7 +1058,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
           <div ref={playerAvatarRef} className="flex flex-col items-center -mt-3">
             <div className="relative w-14 h-14 rounded-full p-[2px] bg-gradient-to-b from-slate-200 to-slate-500 shadow-lg">
               <img
-                src="/assets/sprites/avatar.png"
+                src={player.avatarUrl || '/assets/sprites/avatar.png'}
                 alt={player.playerName}
                 className="w-full h-full rounded-full object-cover"
               />
@@ -1264,8 +1267,9 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
         {/* Online Players & Player Profile Modals */}
         {playersOpen && (
           <PlayersListModal
-            onlinePlayers={onlinePlayers}
+            onlinePlayers={[currentPlayerEntry(player, selfTotalWonRef.current), ...onlinePlayers]}
             winnerPlayers={[
+            ...(selfTotalWonRef.current > 0 ? [currentPlayerEntry(player, selfTotalWonRef.current)] : []),
               ...onlinePlayers,
               ...seats.map((s) => ({
                 id: s.id,
@@ -1275,6 +1279,7 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
                 balance: s.balance,
                 totalWon: seatTotalWonRef.current[s.id] ?? 0,
                 sprite: s.sprite,
+              isBot: s.isBot,
                 ringClass: s.ringClass,
                 badgeBg: s.badgeBg,
                 crown: s.vip >= 7,
@@ -1290,7 +1295,8 @@ export const RedVsBlackRoom: React.FC<RedVsBlackRoomProps> = ({
         {selectedPlayerInfo && (
           <PlayerInfoModal
             target={
-              seats.find((s) => s.id === selectedPlayerInfo.id) ??
+              (selectedPlayerInfo.id === 'self' ? currentPlayerEntry(player, selfTotalWonRef.current) : undefined) ??
+            seats.find((s) => s.id === selectedPlayerInfo.id) ??
               onlinePlayers.find((p) => p.id === selectedPlayerInfo.id) ??
               selectedPlayerInfo
             }

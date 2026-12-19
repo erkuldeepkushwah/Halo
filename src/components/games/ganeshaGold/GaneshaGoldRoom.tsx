@@ -3,6 +3,7 @@ import { List, RefreshCw, Volume2, VolumeX, Wallet, X } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
 import { PlayerInfoModal } from '../dragonTiger/DvtSubModals';
+import { createInitialOnlinePlayers } from '../dragonTiger/dvtData';
 
 interface GaneshaGoldRoomProps {
   player: PlayerState;
@@ -144,7 +145,8 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
   const [autoSpin, setAutoSpin] = useState(false);
   const [turbo, setTurbo] = useState(false);
   const [bannerMode, setBannerMode] = useState<'ways' | 'scatter' | 'win'>('ways');
-  const [sideBalances, setSideBalances] = useState([0.82, 1530.62, 537.95, 1523.74, 1177.61]);
+  const [sideProfiles] = useState(() => createInitialOnlinePlayers(new Set(), 5));
+  const [sideBalances, setSideBalances] = useState(() => sideProfiles.map(p => p.balance));
   const [sideWinFloat, setSideWinFloat] = useState<number | null>(5.3);
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -339,9 +341,9 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
           {/* Left 3 Live VIP Seats (bottom-left is YOU) */}
           <div className="absolute left-1.5 bottom-3 z-20 flex flex-col gap-2">
             {[
-              { botIdx: 0, sprite: '/assets/sprites/dvt/seat_frame_1.png', name: 'Vikram', isMe: false },
-              { botIdx: 1, sprite: '/assets/sprites/dvt/seat_frame_5.png', name: 'Ananya', isMe: false },
-              { botIdx: -1, sprite: '/assets/sprites/avatar.png', name: 'You', isMe: true },
+              { botIdx: 0, sprite: sideProfiles[0].sprite, name: sideProfiles[0].name, isMe: false },
+              { botIdx: 1, sprite: sideProfiles[1].sprite, name: sideProfiles[1].name, isMe: false },
+              { botIdx: -1, sprite: player.avatarUrl || '/assets/sprites/avatar.png', name: 'You', isMe: true },
             ].map((s, idx) =>
               s.isMe ? (
                 <div key={idx} className="flex flex-col items-center">
@@ -375,9 +377,9 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
                       {magicFx.icon}
                     </span>
                   )}
-                  <img src={s.sprite} alt={s.name} className="w-12 h-12 object-contain drop-shadow" />
+                  <img src={s.sprite} alt={s.name} className="w-12 h-12 rounded-full object-cover drop-shadow" />
                   <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[7.5px] font-bold text-[#ffdc9c]">
-                    {s.name}
+                    {s.name} · Bot
                   </span>
                 </button>
               )
@@ -387,9 +389,9 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
           {/* Right 3 Live VIP Seats */}
           <div className="absolute right-1.5 bottom-3 z-20 flex flex-col gap-2">
             {[
-              { botIdx: 2, sprite: '/assets/sprites/dvt/seat_frame_4.png', name: 'Kabir', float: false },
-              { botIdx: 3, sprite: '/assets/sprites/dvt/seat_frame_3.png', name: 'Neha', float: true },
-              { botIdx: 4, sprite: '/assets/sprites/dvt/seat_frame_2.png', name: 'Siddharth', float: false },
+              { botIdx: 2, sprite: sideProfiles[2].sprite, name: sideProfiles[2].name, float: false },
+              { botIdx: 3, sprite: sideProfiles[3].sprite, name: sideProfiles[3].name, float: true },
+              { botIdx: 4, sprite: sideProfiles[4].sprite, name: sideProfiles[4].name, float: false },
             ].map((s, idx) => (
               <button
                 key={idx}
@@ -406,14 +408,14 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
                     {magicFx.icon}
                   </span>
                 )}
-                <img src={s.sprite} alt={s.name} className="w-12 h-12 object-contain drop-shadow" />
+                <img src={s.sprite} alt={s.name} className="w-12 h-12 rounded-full object-cover drop-shadow" />
                 {s.float && sideWinFloat !== null && (
                   <span className="pointer-events-none absolute -top-1 text-[15px] font-black text-amber-300 drop-shadow-[0_2px_2px_#7c2d12] animate-bounce">
                     +{sideWinFloat}
                   </span>
                 )}
                 <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[7.5px] font-bold text-[#ffdc9c]">
-                  {s.name}
+                  {s.name} · Bot
                 </span>
               </button>
             ))}
@@ -752,54 +754,7 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
         )}
         {/* Side VIP Bot Live Profile Popup */}
         {selectedSideBotIdx !== null && (() => {
-          const profiles = [
-            {
-              id: 'gg-0',
-              name: 'Vikram S.',
-              region: 'Maharashtra',
-              vip: 5,
-              sprite: '/assets/sprites/dvt/seat_frame_1.png',
-              ringClass: 'from-amber-200 via-yellow-400 to-amber-600',
-              badgeBg: 'bg-amber-600',
-            },
-            {
-              id: 'gg-1',
-              name: 'Ananya R.',
-              region: 'Karnataka',
-              vip: 7,
-              sprite: '/assets/sprites/dvt/seat_frame_5.png',
-              ringClass: 'from-emerald-300 via-teal-400 to-emerald-700',
-              badgeBg: 'bg-emerald-600',
-            },
-            {
-              id: 'gg-2',
-              name: 'Kabir M.',
-              region: 'Gujarat',
-              vip: 6,
-              sprite: '/assets/sprites/dvt/seat_frame_4.png',
-              ringClass: 'from-rose-300 via-red-400 to-rose-700',
-              badgeBg: 'bg-rose-600',
-            },
-            {
-              id: 'gg-3',
-              name: 'Neha K.',
-              region: 'Delhi',
-              vip: 8,
-              sprite: '/assets/sprites/dvt/seat_frame_3.png',
-              ringClass: 'from-sky-300 via-blue-400 to-indigo-600',
-              badgeBg: 'bg-sky-600',
-            },
-            {
-              id: 'gg-4',
-              name: 'Siddharth P.',
-              region: 'Punjab',
-              vip: 4,
-              sprite: '/assets/sprites/dvt/seat_frame_2.png',
-              ringClass: 'from-purple-300 via-violet-400 to-purple-700',
-              badgeBg: 'bg-purple-600',
-            },
-          ];
-          const prof = profiles[selectedSideBotIdx];
+          const prof = sideProfiles[selectedSideBotIdx];
           if (!prof) return null;
           const liveBal = sideBalances[selectedSideBotIdx] ?? 0;
           return (

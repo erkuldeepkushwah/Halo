@@ -1,17 +1,13 @@
 import React from 'react';
+import type { PlayerState } from '../../../types/app';
 import GAME_BOT_PROFILES from '../../../data/gameBotProfiles.json';
 
 export type DvtOutcome = 'D' | 'T' | 'Tie';
 
-type GameBotProfile = { name: string; avatarIndex: number; vipLevel: number; demoBalance: number; isBot: boolean };
-const BOT_AVATARS = [
-  '/assets/sprites/avatar.png',
-  '/assets/sprites/dvt/seat_1.png',
-  '/assets/sprites/dvt/seat_2.png',
-  '/assets/sprites/dvt/seat_3.png',
-  '/assets/sprites/dvt/seat_4.png',
-  '/assets/sprites/dvt/seat_5.png',
-];
+type GameBotProfile = {
+  name: string; avatarIndex: number; vipLevel: number; demoBalance: number;
+  isBot: boolean; gender: 'male' | 'female'; avatarUrl: string;
+};
 const BOT_RING_CLASSES = [
   'from-amber-200 via-amber-400 to-orange-600',
   'from-fuchsia-200 via-purple-400 to-indigo-700',
@@ -23,13 +19,22 @@ const BOT_RING_CLASSES = [
 const BOT_BADGE_CLASSES = ['bg-amber-600', 'bg-purple-700', 'bg-sky-600', 'bg-indigo-700', 'bg-amber-600', 'bg-red-600'];
 const GAME_BOT_PROFILE_POOL = GAME_BOT_PROFILES as GameBotProfile[];
 
-function shuffledBotProfiles(): GameBotProfile[] {
-  const pool = [...GAME_BOT_PROFILE_POOL];
+function shuffledBotProfiles(activeNames = new Set<string>()): GameBotProfile[] {
+  const pool = GAME_BOT_PROFILE_POOL.filter(p => !activeNames.has(p.name));
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return pool;
+  const male = pool.filter(p => p.gender === 'male');
+  const female = pool.filter(p => p.gender === 'female');
+  const first = Math.random() < 0.5 ? male : female;
+  const second = first === male ? female : male;
+  const balanced: GameBotProfile[] = [];
+  for (let i = 0; i < Math.max(first.length, second.length); i++) {
+    if (first[i]) balanced.push(first[i]);
+    if (second[i]) balanced.push(second[i]);
+  }
+  return balanced;
 }
 
 function availableBotProfiles(activeNames: Set<string>): GameBotProfile[] {
@@ -43,7 +48,7 @@ function pickBotProfile(activeNames = new Set<string>()): GameBotProfile {
 }
 
 function profileAvatar(profile: GameBotProfile): string {
-  return BOT_AVATARS[profile.avatarIndex] ?? BOT_AVATARS[0];
+  return profile.avatarUrl;
 }
 
 function profileSeatFields(profile: GameBotProfile) {
@@ -51,21 +56,25 @@ function profileSeatFields(profile: GameBotProfile) {
   return {
     name: profile.name,
     fullName: profile.name,
-    region: 'India',
+    region: 'Simulated player',
+    isBot: true,
+    gender: profile.gender,
     vip: profile.vipLevel,
     balance: profile.demoBalance,
     sprite: profileAvatar(profile),
-    frameSprite: `/assets/sprites/dvt/seat_frame_${avatarIndex + 1}.png`,
+    frameSprite: profileAvatar(profile),
     ringClass: BOT_RING_CLASSES[avatarIndex],
     badgeBg: BOT_BADGE_CLASSES[avatarIndex],
   };
 }
 
-export function createRandomGameBotProfiles(count: number): Array<{ name: string; vip: number; avatar: string }> {
+export function createRandomGameBotProfiles(count: number): Array<{ name: string; vip: number; avatar: string; balance: number; isBot: boolean }> {
   return shuffledBotProfiles().slice(0, Math.max(0, count)).map((profile) => ({
     name: profile.name,
     vip: profile.vipLevel,
     avatar: profileAvatar(profile),
+    balance: profile.demoBalance,
+    isBot: true,
   }));
 }
 
@@ -189,6 +198,8 @@ export const ResultOctagon: React.FC<{
 };
 
 export interface TableSeat {
+  isBot?: boolean;
+  gender?: 'male' | 'female';
   id: string;
   name: string;
   fullName: string;
@@ -342,6 +353,8 @@ export function createReplacementSeat(
 }
 
 export interface OnlinePlayerEntry {
+  isBot?: boolean;
+  gender?: 'male' | 'female';
   id: string;
   name: string;
   region: string;
@@ -355,8 +368,8 @@ export interface OnlinePlayerEntry {
   crown?: boolean;
 }
 
-export function createInitialOnlinePlayers(): OnlinePlayerEntry[] {
-  return shuffledBotProfiles().slice(0, 6).map((profile, index) => ({
+export function createInitialOnlinePlayers(activeNames = new Set<string>(), count = 6): OnlinePlayerEntry[] {
+  return shuffledBotProfiles(activeNames).slice(0, count).map((profile, index) => ({
     id: `on-${index + 1}`,
     ...profileSeatFields(profile),
     totalWon: 0,
@@ -376,71 +389,18 @@ export function createReplacementOnlinePlayer(
   };
 }
 
-export const TOP_WINNERS: OnlinePlayerEntry[] = [
-  {
-    id: 'win-1',
-    name: '17 6A Re..',
-    region: 'India Mumbai',
-    vip: 7,
-    balance: 148250.0,
-    sprite: '/assets/sprites/dvt/seat_1.png',
-    ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700',
-    badgeBg: 'bg-purple-700',
-    crown: true,
-  },
-  {
-    id: 'win-2',
-    name: 'dog love..',
-    region: 'India Rajasthan',
-    vip: 8,
-    balance: 92410.5,
-    sprite: '/assets/sprites/dvt/seat_2.png',
-    ringClass: 'from-yellow-200 via-amber-400 to-red-600',
-    badgeBg: 'bg-red-600',
-    crown: true,
-  },
-  {
-    id: 'win-3',
-    name: 'Vruttu S..',
-    region: 'India Gujarat',
-    vip: 6,
-    balance: 68900.0,
-    sprite: '/assets/sprites/dvt/seat_4.png',
-    ringClass: 'from-amber-200 via-orange-400 to-red-600',
-    badgeBg: 'bg-red-600',
-  },
-  {
-    id: 'win-4',
-    name: 'vibha',
-    region: 'India Meghalaya',
-    vip: 10,
-    balance: 54320.25,
-    sprite: '/assets/sprites/dvt/seat_2.png',
-    ringClass: 'from-rose-200 via-amber-300 to-red-600',
-    badgeBg: 'bg-red-600',
-    crown: true,
-  },
-  {
-    id: 'win-5',
-    name: 'Ardeep K..',
-    region: 'India Punjab',
-    vip: 7,
-    balance: 39180.0,
-    sprite: '/assets/sprites/dvt/seat_2.png',
-    ringClass: 'from-fuchsia-200 via-purple-400 to-indigo-700',
-    badgeBg: 'bg-purple-700',
-  },
-  {
-    id: 'win-6',
-    name: 'Main Pagal H..',
-    region: 'India Meghalaya',
-    vip: 5,
-    balance: 25557.0,
-    sprite: '/assets/sprites/dvt/seat_4.png',
-    ringClass: 'from-cyan-200 via-indigo-400 to-purple-700',
-    badgeBg: 'bg-indigo-700',
-  },
-];
+// No fabricated fallback winners. The rooms pass their settled session results.
+export const TOP_WINNERS: OnlinePlayerEntry[] = [];
+
+export function currentPlayerEntry(player: PlayerState, totalWon = 0): OnlinePlayerEntry {
+  return {
+    id: 'self', name: player.playerName, region: 'Your profile',
+    vip: player.vipLevel, balance: player.balance, totalWon,
+    sprite: player.avatarUrl || '/assets/sprites/avatar.png',
+    ringClass: BOT_RING_CLASSES[0], badgeBg: BOT_BADGE_CLASSES[0],
+    isBot: false,
+  };
+}
 
 export const MAGIC_GIFTS = [
   { id: 'beer', icon: '🍺', label: 'Beer Cheers' },

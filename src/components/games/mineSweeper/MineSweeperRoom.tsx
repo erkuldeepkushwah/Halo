@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronRight, List, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
+import { createRandomGameBotProfiles } from '../dragonTiger/dvtData';
 
 interface MineSweeperRoomProps {
   player: PlayerState;
@@ -18,29 +19,11 @@ interface MineRecord {
   avatar: string;
   pass: number;
   bonus: number;
+  isBot?: boolean;
 }
 
-const INITIAL_RECORDS: MineRecord[] = [
-  { id: 'r1', time: '09/12 22:51:03', user: 'varun Tagore', avatar: '/assets/sprites/dvt/seat_frame_1.png', pass: 6, bonus: 71.96 },
-  { id: 'r2', time: '09/12 22:51:03', user: 'Manisha Talu..', avatar: '/assets/sprites/dvt/seat_frame_2.png', pass: 7, bonus: 54.13 },
-  { id: 'r3', time: '09/12 22:51:03', user: 'Sudhir Kumar..', avatar: '/assets/sprites/dvt/seat_frame_3.png', pass: 2, bonus: 33.38 },
-  { id: 'r4', time: '09/12 22:50:48', user: 'sharda Bhaga..', avatar: '/assets/sprites/dvt/seat_frame_4.png', pass: 2, bonus: 30.12 },
-  { id: 'r5', time: '09/12 22:50:48', user: 'molvi Salman', avatar: '/assets/sprites/dvt/seat_frame_5.png', pass: 3, bonus: 3.92 },
-  { id: 'r6', time: '09/12 22:50:48', user: 'Lucky binta ..', avatar: '/assets/sprites/dvt/seat_frame_6.png', pass: 4, bonus: 53.94 },
-  { id: 'r7', time: '09/12 22:50:41', user: 'gabin dias', avatar: '/assets/sprites/dvt/seat_frame_3.png', pass: 3, bonus: 38.25 },
-  { id: 'r8', time: '09/12 22:50:41', user: 'Sunday Arts', avatar: '/assets/sprites/dvt/seat_frame_1.png', pass: 3, bonus: 37.57 },
-  { id: 'r9', time: '09/12 22:50:36', user: 'aaru Mahto', avatar: '/assets/sprites/dvt/seat_frame_2.png', pass: 2, bonus: 19.6 },
-];
-
-const RANDOM_NAMES = [
-  'Ravi Sharma',
-  'Kajal Das',
-  'Mukul Verma',
-  'Aniket Singh',
-  'Priya Patel',
-  'Deepak Yadav',
-  'Suman Joshi',
-];
+// Only explicitly labeled simulated records are included in the local feed.
+const INITIAL_RECORDS: MineRecord[] = [];
 
 const BET_OPTIONS = [1, 2, 5, 10, 20] as const;
 
@@ -221,18 +204,18 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
   // Live background records feed
   useEffect(() => {
     const t = window.setInterval(() => {
-      const name = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
+      const bot = createRandomGameBotProfiles(1)[0];
       const bet = BET_OPTIONS[Math.floor(Math.random() * BET_OPTIONS.length)];
       const maxOpen = 16 - (BOMB_COUNT_BY_BET[bet] ?? 1);
       const pass = 1 + Math.floor(Math.random() * Math.min(7, maxOpen));
       const bonus = Number((bet * multiplierForPass(bet, pass)).toFixed(2));
-      const frame = `/assets/sprites/dvt/seat_frame_${1 + Math.floor(Math.random() * 6)}.png`;
       setRecords((prev) => [
         {
           id: `mr-${Date.now()}`,
           time: nowStamp(),
-          user: name,
-          avatar: frame,
+          user: bot.name,
+          avatar: bot.avatar,
+          isBot: true,
           pass,
           bonus,
         },
@@ -294,7 +277,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
         id: `me-${Date.now()}`,
         time: nowStamp(),
         user: player.playerName,
-        avatar: '/assets/sprites/avatar.png',
+        avatar: player.avatarUrl || '/assets/sprites/avatar.png',
         pass: p,
         bonus: winVal,
       },
@@ -724,7 +707,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                         alt=""
                         className="w-7 h-7 rounded-full object-contain shrink-0"
                       />
-                      <span className="truncate font-semibold text-slate-800">{rec.user}</span>
+                      <span className="truncate font-semibold text-slate-800">{rec.user}{rec.isBot ? ' · Bot' : ' · You'}</span>
                     </div>
                     <span className="text-center font-bold text-slate-800 tabular-nums">{rec.pass}</span>
                     <span className="text-right font-bold text-slate-900 tabular-nums">
@@ -820,7 +803,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                     className="flex items-center justify-between py-2 text-xs text-slate-800"
                   >
                     <span className="text-slate-500 tabular-nums">{rec.time}</span>
-                    <span className="font-bold">{rec.user}</span>
+                    <span className="font-bold">{rec.user}{rec.isBot ? ' · Bot' : ' · You'}</span>
                     <span className="font-black text-emerald-700 tabular-nums">
                       {rec.pass} Open · ₹{rec.bonus.toFixed(2)}
                     </span>

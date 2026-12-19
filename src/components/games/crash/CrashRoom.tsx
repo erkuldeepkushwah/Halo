@@ -110,7 +110,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
   // Table feed & curve cashout pins
   const [bots, setBots] = useState<CrashBotPlayer[]>([]);
   const [pins, setPins] = useState<CurvePin[]>([]);
-  const [totalOnline, setTotalOnline] = useState<number>(84);
+  const [totalOnline, setTotalOnline] = useState<number>(0);
   const [showTrend, setShowTrend] = useState<boolean>(false);
   const [showMenu, setShowMenu] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -198,14 +198,14 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
         ...prev.slice(-10),
         {
           id: `pin-user-${Date.now()}`,
-          avatar: '/assets/sprites/dvt/seat_frame_1.png',
+          avatar: player.avatarUrl || '/assets/sprites/avatar.png',
           mult: atMult,
           profit,
           t: Math.min(0.95, Math.max(0.08, (atMult - 1) / 3.2)),
         },
       ]);
     },
-    [flashToast, chipFlight, playCashout]
+    [flashToast, chipFlight, playCashout, player.avatarUrl]
   );
 
   // Preparing phase countdown (4.5s -> launches flight)
@@ -266,7 +266,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
                   id: 'user-row',
                   name: player.playerName,
                   vip: player.vipLevel,
-                  avatar: '/assets/sprites/dvt/seat_frame_1.png',
+                  avatar: player.avatarUrl || '/assets/sprites/avatar.png',
                   amount: userBetRef.current,
                   targetCashout: 0,
                   cashedOutAt: null,
@@ -276,7 +276,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
               ]
             : [];
         setBots([...userEntry, ...roundBots]);
-        setTotalOnline(76 + Math.floor(Math.random() * 24));
+        setTotalOnline(userEntry.length + roundBots.length);
         setPhase('flying');
         return;
       }
@@ -285,7 +285,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
 
     rafId = requestAnimationFrame(tickPrep);
     return () => cancelAnimationFrame(rafId);
-  }, [phase, player.playerName, player.vipLevel, chipFlight]);
+  }, [phase, player.playerName, player.vipLevel, player.avatarUrl, chipFlight]);
 
   // Flying phase 60fps curve & multiplier loop
   useEffect(() => {
@@ -947,7 +947,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
                         row.isUser ? 'text-amber-300 font-bold' : 'text-slate-400'
                       }`}
                     >
-                      {row.name}
+                      {row.isUser ? 'You · ' : 'Bot · '}{row.name}
                     </span>
                   </div>
 

@@ -927,6 +927,7 @@ export const PlayersListModal: React.FC<{
     sprite: string;
     ringClass: string;
     badgeBg: string;
+    isBot?: boolean;
   }) => void;
   onClose: () => void;
 }> = ({ onlinePlayers, winnerPlayers, onSelectPlayer, onClose }) => {
@@ -934,7 +935,7 @@ export const PlayersListModal: React.FC<{
   const rows: OnlinePlayerEntry[] =
     tab === 'online'
       ? onlinePlayers ?? ONLINE_PLAYERS
-      : winnerPlayers ?? TOP_WINNERS;
+      : (winnerPlayers ?? TOP_WINNERS).filter(p => (p.totalWon ?? 0) > 0);
 
   return (
     <div
@@ -994,6 +995,7 @@ export const PlayersListModal: React.FC<{
 
         {/* Mahogany Inner List Panel */}
         <div className="rounded-lg bg-[#4d1c0e]/90 border border-[#7d3b22] p-2 space-y-2 max-h-[430px] overflow-y-auto modal-scroll">
+          {rows.length === 0 && <p className="text-center text-amber-100 text-xs py-4">No session winners yet.</p>}
           {rows.map((p) => (
             <button
               key={p.id}
@@ -1030,13 +1032,13 @@ export const PlayersListModal: React.FC<{
 
               {/* Name */}
               <div className="flex-1 min-w-0 text-center text-[15px] font-bold text-[#f7d8b5] truncate">
-                {p.name}
+                {p.isBot ? 'Bot · ' : p.id === 'self' ? 'You · ' : ''}{p.name}
               </div>
 
               {/* Gold Balance + Last Win */}
               <div className="flex flex-col items-end pr-1">
                 <div className="text-[15px] font-black text-[#ffe459] tabular-nums whitespace-nowrap leading-tight">
-                  ₹ {p.balance.toFixed(2)}
+                  ₹ {(tab === 'winner' ? (p.totalWon ?? 0) : p.balance).toFixed(2)}
                 </div>
                 {p.lastWin !== undefined && p.lastWin > 0 && (
                   <div className="text-[10.5px] font-black text-[#9dff57] tabular-nums whitespace-nowrap leading-tight">
@@ -1066,6 +1068,7 @@ export const PlayerInfoModal: React.FC<{
     ringClass: string;
     badgeBg: string;
     balanceDisplay?: string;
+    isBot?: boolean;
   };
   onSendMagic: (icon: string, label: string, targetName: string, targetId: string) => void;
   onClose: () => void;
@@ -1117,7 +1120,7 @@ export const PlayerInfoModal: React.FC<{
             </div>
 
             <div className="min-w-0">
-              <div className="text-[15px] font-extrabold text-white truncate">{target.name}</div>
+              <div className="text-[15px] font-extrabold text-white truncate">{target.name}{target.isBot ? ' · Bot' : target.id === 'self' ? ' · You' : ''}</div>
               <div className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-slate-400">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span className="truncate">{target.region}</span>
@@ -1131,7 +1134,7 @@ export const PlayerInfoModal: React.FC<{
         </div>
 
         {/* Send Magic Grid (5x2 Free Throwables) */}
-        <div className="pt-4">
+        {target.id !== 'self' && <div className="pt-4">
           <div className="text-center text-[16px] font-bold text-slate-300 mb-3.5">
             Send Magic
           </div>
@@ -1155,7 +1158,7 @@ export const PlayerInfoModal: React.FC<{
               </button>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   </div>
