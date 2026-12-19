@@ -45,6 +45,12 @@ const AVATAR_PRESETS = [
   '/assets/sprites/dvt/seat_3.png',
   '/assets/sprites/dvt/seat_4.png',
   '/assets/sprites/dvt/seat_5.png',
+  ...Array.from({ length: 9 }, (_, index) =>
+    `/assets/sprites/game-bots/male-${String(index + 1).padStart(2, '0')}.webp`
+  ),
+  ...Array.from({ length: 11 }, (_, index) =>
+    `/assets/sprites/game-bots/female-${String(index + 1).padStart(2, '0')}.webp`
+  ),
 ];
 
 export const MyProfilePage: React.FC<MyProfilePageProps> = ({
@@ -437,7 +443,7 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
             onClick={() => setShowAvatarPicker(false)}
           >
             <div
-              className="w-full max-w-[320px] rounded-xl bg-white shadow-2xl overflow-hidden"
+              className="w-full max-w-[340px] max-h-[88dvh] rounded-xl bg-white shadow-2xl overflow-hidden flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="bg-[#1e1d2b] px-4 py-3 flex items-center justify-between text-white">
@@ -450,53 +456,60 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <label className="relative block mx-4 mt-4 p-3 cursor-pointer rounded-lg text-center text-sm font-semibold bg-blue-600 text-white focus-within:ring-2">
-                {processing ? 'Preparing photo…' : 'Upload photo or logo'}
-                <input
-                  type="file" accept="image/jpeg,image/png,image/webp"
-                  disabled={processing}
-                  className="absolute inset-0 opacity-0 cursor-pointer w-full"
-                  onChange={async event => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = '';
-                    if (!file) return;
-                    setProcessing(true);
-                    try {
-                      const image = await profileImage(file);
-                      onChangeAvatar(image);
-                      setShowAvatarPicker(false);
-                    } catch (error) {
-                      onToast((error as Error).message);
-                    } finally { setProcessing(false); }
-                  }}
-                />
-              </label>
-              <p className="text-xs mt-2 text-center text-slate-600">JPG, PNG or WebP · Up to 3 MB</p>
-              <div className="p-4 grid grid-cols-3 gap-3">
-                {AVATAR_PRESETS.map((src) => {
-                  const selected = avatarUrl === src;
-                  return (
-                    <button
-                      key={src} disabled={processing}
-                      type="button"
-                      onClick={() => {
-                        soundFX.playClick();
-                        onChangeAvatar(src);
+              <div className="overflow-y-auto overscroll-contain">
+                <label className="relative block mx-4 mt-4 p-3 cursor-pointer rounded-lg text-center text-sm font-semibold bg-blue-600 text-white focus-within:ring-2">
+                  {processing ? 'Preparing photo…' : 'Upload photo or logo'}
+                  <input
+                    type="file" accept="image/jpeg,image/png,image/webp"
+                    disabled={processing}
+                    className="absolute inset-0 opacity-0 cursor-pointer w-full"
+                    onChange={async event => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = '';
+                      if (!file) return;
+                      setProcessing(true);
+                      try {
+                        const image = await profileImage(file);
+                        onChangeAvatar(image);
                         setShowAvatarPicker(false);
-                      }}
-                      className={`relative aspect-square rounded-full overflow-hidden border-[3px] transition active:scale-95 cursor-pointer ${
-                        selected ? 'border-[#2e86f7] shadow-md' : 'border-slate-200'
-                      }`}
-                    >
-                      <img
-                        src={src}
-                        alt="Avatar option"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-                  );
-                })}
+                      } catch (error) {
+                        onToast((error as Error).message);
+                      } finally { setProcessing(false); }
+                    }}
+                  />
+                </label>
+                <p className="text-xs mt-2 text-center text-slate-600">JPG, PNG or WebP · Up to 3 MB</p>
+                <div className="p-4 grid grid-cols-4 gap-3">
+                  {AVATAR_PRESETS.map((src) => {
+                    const selected = avatarUrl === src;
+                    return (
+                      <button
+                        key={src} disabled={processing}
+                        type="button"
+                        onClick={() => {
+                          soundFX.playClick();
+                          onChangeAvatar(src);
+                          setShowAvatarPicker(false);
+                        }}
+                        className={`relative aspect-square rounded-full overflow-hidden border-[3px] transition active:scale-95 cursor-pointer ${
+                          selected ? 'border-[#2e86f7] shadow-md' : 'border-slate-200'
+                        }`}
+                      >
+                        <img
+                          src={src}
+                          alt="Avatar option"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                        {selected && (
+                          <span className="absolute inset-0 flex items-center justify-center bg-blue-600/20">
+                            <Check className="w-6 h-6 text-white drop-shadow" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
