@@ -2,7 +2,7 @@ import { useTableAudio } from './useTableAudio';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle, TrendingUp, Users, Volume2 } from 'lucide-react';
 import { TICKER_ANNOUNCEMENTS } from '../../../data/lobbyData';
-import { ModalType, PlayerState, TigerKingEntry } from '../../../types/app';
+import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
 import {
   BetChipsModal,
@@ -51,7 +51,7 @@ interface DragonVsTigerRoomProps {
   onAdjustBalance: (delta: number, label: string, wagered: number) => void;
   onOpenLobbyModal: (modal: ModalType) => void;
   onToggleSound: () => void;
-  onTigerKingUpdate: (entries: TigerKingEntry[]) => void;
+  onTigerKingRound: (totalBet: number, totalWon: number) => void;
 }
 
 const CROWD_CHIP_VALUES = [1, 5, 10, 20, 50, 100, 500, 2000] as const;
@@ -283,7 +283,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   onAdjustBalance,
   onOpenLobbyModal,
   onToggleSound,
-  onTigerKingUpdate,
+  onTigerKingRound,
 }) => {
   const { playEffect, playChipThrow } = useTableAudio(isVisible && player.soundEnabled, player.musicEnabled);
   const [phase, setPhase] = useState<RoundPhase>('betting');
@@ -371,28 +371,9 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
   myBetsRef.current = myBets;
   const seatsRef = useRef<TableSeat[]>(seats);
   const seatTotalWonRef = useRef<Record<string, number>>({});
-  const mySessionWonRef = useRef(0);
   const onlinePlayersRef = useRef<OnlinePlayerEntry[]>(onlinePlayers);
-  const publishTigerKing = () => {
-    onTigerKingUpdate([
-      ...seatsRef.current.map((s) => ({
-        id: s.id, name: s.name, totalWon: seatTotalWonRef.current[s.id] ?? 0,
-        vip: s.vip, avatar: s.sprite, ringClass: s.ringClass, badgeBg: s.badgeBg,
-      })),
-      ...onlinePlayersRef.current.map((p) => ({
-        id: p.id, name: p.name, totalWon: p.totalWon ?? 0,
-        vip: p.vip, avatar: p.sprite, ringClass: p.ringClass, badgeBg: p.badgeBg,
-      })),
-      {
-        id: 'me', name: player.playerName, totalWon: mySessionWonRef.current,
-        vip: player.vipLevel, avatar: '/assets/sprites/avatar.png',
-        ringClass: 'from-slate-100 via-slate-300 to-slate-500', badgeBg: 'bg-slate-600', isSelf: true,
-      },
-    ]);
-  };
-  const publishTigerKingRef = useRef(publishTigerKing);
-  publishTigerKingRef.current = publishTigerKing;
-  useEffect(() => { publishTigerKingRef.current(); }, []);
+  const onTigerKingRoundRef = useRef(onTigerKingRound);
+  onTigerKingRoundRef.current = onTigerKingRound;
   const seatBetsRef = useRef<Record<string, Record<BetZone, number>>>(createEmptySeatBets());
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -869,10 +850,8 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
           if (winner === 'T' && bets.T > 0) grossPayout += bets.T * 2;
           if (winner === 'Tie' && bets.Tie > 0) grossPayout += bets.Tie * 9;
 
-          mySessionWonRef.current = Number((mySessionWonRef.current + grossPayout).toFixed(2));
-          publishTigerKingRef.current();
-
           if (totalStaked > 0) {
+            onTigerKingRoundRef.current(totalStaked, grossPayout);
             const netDelta = Number((grossPayout - totalStaked).toFixed(2));
             const winnerLabel =
               winner === 'D' ? 'Dragon' : winner === 'T' ? 'Tiger' : 'Tie';
@@ -1004,7 +983,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
               );
             }
           }
-          if (joinedPlayers.length > 0 || joinedOnlinePlayers.length > 0) publishTigerKingRef.current();
         }, 750);
         return;
       }
@@ -1345,7 +1323,6 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
             type="button"
             onClick={() => {
               soundFX.playClick();
-              publishTigerKingRef.current();
               onOpenLobbyModal('tiger_king');
             }}
             aria-label="Tiger King Get 10000"

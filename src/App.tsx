@@ -1,9 +1,9 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { accountKey, auth, db } from './firebase';
-import { onValue, ref, runTransaction } from 'firebase/database';
+import { accountKey, auth } from './firebase';
 import { GUEST_SESSION, guestActive, selectGuest } from './guest';
 import { usePlayer } from './usePlayer';
 import { useReferrals } from './useReferrals';
+import { useTigerKing } from './tigerKing';
 import { creditWallet, spendWallet, withdrawWallet, refundEntryWallet, validAmount, type GameBalanceAdjuster } from './wallet';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
@@ -56,7 +56,6 @@ import {
   ModalType,
   PlayerState,
   TransactionRecord,
-  TigerKingEntry,
 } from './types/app';
 import {
   accumulateGullakBalance,
@@ -171,72 +170,11 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
   const EVENT_STORAGE_KEY = accountKey('royal_ludo_events_v1');
   const [authSupportOpen, setAuthSupportOpen] = useState(false);
 
-  const [tigerKingEntries, setTigerKingEntries] = useState<TigerKingEntry[]>([]);
-
-  useEffect(() => {
-    if (!user || guest) {
-      setTigerKingEntries([]);
-      return;
-    }
-    const entriesRef = ref(db, 'tigerKingEntries');
-    return onValue(
-      entriesRef,
-      (snapshot) => {
-        const stored = (snapshot.val() ?? {}) as Record<
-          string,
-          Omit<TigerKingEntry, 'id' | 'isSelf'> & { sessionWon?: number; updatedAt?: number }
-        >;
-        const entries: TigerKingEntry[] = Object.entries(stored)
-          .map(([uid, row]) => ({ ...row, id: uid, isSelf: uid === user.uid }))
-          .filter((row) => Number.isFinite(row.totalWon) && row.totalWon > 0);
-        setTigerKingEntries(entries);
-      },
-      () => setTigerKingEntries([])
-    );
-  }, [guest, user?.uid]);
-
-  const saveTigerKingEntry = useCallback((entries: TigerKingEntry[]) => {
-    const mine = entries.find((entry) => entry.isSelf);
-    if (!mine) return;
-    if (!user || guest) {
-      setTigerKingEntries(entries);
-      return;
-    }
-
-    const uid = user.uid;
-    setTigerKingEntries((current) => [
-      ...current.filter((entry) => entry.id !== uid && !entry.isSelf),
-      { ...mine, id: uid, isSelf: true },
-    ]);
-    void runTransaction(
-      ref(db, `tigerKingEntries/${uid}`),
-      (current) => {
-        const previousSessionWon = Math.max(0, Number(current?.sessionWon) || 0);
-        const sessionWon = Math.max(0, Number(mine.totalWon) || 0);
-        const addedWon =
-          sessionWon >= previousSessionWon
-            ? sessionWon - previousSessionWon
-            : sessionWon;
-        return {
-          name: mine.name,
-          totalWon: Math.max(0, Number(current?.totalWon) || 0) + addedWon,
-          sessionWon,
-          vip: mine.vip,
-          avatar: mine.avatar,
-          ringClass: mine.ringClass,
-          badgeBg: mine.badgeBg,
-          updatedAt: Date.now(),
-        };
-      },
-      { applyLocally: false }
-    ).catch(() => {
-      // RTDB rules can reject leaderboard writes until the matching rules are deployed.
-    });
-  }, [guest, user?.uid]);
+  const tigerKing = useTigerKing(user?.uid, player, ready);
 
   const [category, setCategory] = useState<LobbyCategory>('multipayer');
   const [categoryDir, setCategoryDir] = useState<number>(1);
-  const [activeModal, setActiveModal] = useState<ModalType>(null);
+  const [activeModal, setActiveModal] = useState<ModalType>('tiger_king');
   const [activeGame, setActiveGame] = useState<GameItem | null>(null);
   const [gameMinimized, setGameMinimized] = useState(false);
   const [gameRoundActive, setGameRoundActive] = useState(false);
@@ -1018,7 +956,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 onExit={closeCommittedGame}
                 onAdjustBalance={handleAdjustBalance}
                 onOpenLobbyModal={setActiveModal}
-                onTigerKingUpdate={saveTigerKingEntry}
+                onTigerKingRound={(totalBet, totalWon) => void tigerKing.recordRound(totalBet, totalWon)}
                 onToggleSound={() =>
                   setPlayer((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
                 }
@@ -1309,7 +1247,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
                 variant={activeModal}
                 player={player}
                 playerTotalBet={player.luckySpinWagerTotal || 0}
-                tigerKingEntries={tigerKingEntries}
+                tigerKing={tigerKing}
                 onClose={() => setActiveModal(null)}
               />
             )}

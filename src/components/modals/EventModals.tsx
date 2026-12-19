@@ -1,15 +1,10 @@
 import { accountKey } from '../../firebase';
 import React, { useEffect, useState } from 'react';
-import { onValue, ref, runTransaction } from 'firebase/database';
+import { onValue, ref, runTransaction, serverTimestamp } from 'firebase/database';
 import { auth, db } from '../../firebase';
 import { HelpCircle, Menu, Share2, X } from 'lucide-react';
-import { PlayerState, TigerKingEntry } from '../../types/app';
-import {
-  formatTigerKingRowBonus,
-  getTigerKingRankBonus,
-  TIGER_KING_BET_MILESTONE,
-  TIGER_KING_BET_REWARD,
-} from '../../utils/rewardsLogic';
+import { PlayerState } from '../../types/app';
+import { tigerKingPrize, useTigerKingEvent, type useTigerKing } from '../../tigerKing';
 import { soundFX } from '../../utils/sound';
 
 const KYC_STORAGE_KEY = 'royal_ludo_kyc_v1';
@@ -156,145 +151,123 @@ function formatCountdown(secs: number): string {
    1. RANKING (₹5000) & TIGER KING (₹10,000) EXACT MODAL
    Matches Screenshots 19-49-33 & 19-48-34
    ========================================================= */
-const DEFAULT_TIGER_KING_PLAYERS: TigerKingEntry[] = [
-  { id: 'tk-1', name: 'vibha', totalWon: 7380, vip: 10, avatar: '/assets/sprites/dvt/seat_1.png', ringClass: 'from-amber-200 via-yellow-400 to-orange-500', badgeBg: 'bg-red-600' },
-  { id: 'tk-2', name: '17 6A Re..', totalWon: 5620, vip: 7, avatar: '/assets/sprites/dvt/seat_2.png', ringClass: 'from-yellow-200 via-amber-400 to-red-500', badgeBg: 'bg-purple-600' },
-  { id: 'tk-3', name: 'Drshan D..', totalWon: 5160, vip: 3, avatar: '/assets/sprites/dvt/seat_3.png', ringClass: 'from-sky-200 via-blue-400 to-indigo-600', badgeBg: 'bg-blue-600' },
-  { id: 'tk-4', name: 'Main Pag..', totalWon: 3720, vip: 5, avatar: '/assets/sprites/dvt/seat_4.png', ringClass: 'from-purple-300 via-fuchsia-400 to-purple-700', badgeBg: 'bg-indigo-600' },
-  { id: 'tk-5', name: 'Ardeep K..', totalWon: 3100, vip: 7, avatar: '/assets/sprites/dvt/seat_5.png', ringClass: 'from-amber-200 via-yellow-400 to-orange-500', badgeBg: 'bg-purple-600' },
-  { id: 'tk-6', name: 'Rohit_881', totalWon: 2640, vip: 4, avatar: '/assets/sprites/dvt/seat_6.png', ringClass: 'from-emerald-200 via-emerald-400 to-teal-600', badgeBg: 'bg-emerald-600' },
-  { id: 'tk-7', name: 'Priya_VIP', totalWon: 2180, vip: 6, avatar: '/assets/sprites/dvt/seat_1.png', ringClass: 'from-amber-200 via-amber-400 to-amber-600', badgeBg: 'bg-amber-600' },
-  { id: 'tk-8', name: 'Karan_99', totalWon: 1840, vip: 3, avatar: '/assets/sprites/dvt/seat_2.png', ringClass: 'from-sky-200 via-sky-400 to-blue-600', badgeBg: 'bg-sky-600' },
-  { id: 'tk-9', name: 'Aakash_DT', totalWon: 1490, vip: 2, avatar: '/assets/sprites/dvt/seat_3.png', ringClass: 'from-slate-200 via-slate-400 to-slate-600', badgeBg: 'bg-slate-600' },
-  { id: 'tk-10', name: 'Sonia_77', totalWon: 1120, vip: 4, avatar: '/assets/sprites/dvt/seat_4.png', ringClass: 'from-rose-200 via-rose-400 to-pink-600', badgeBg: 'bg-rose-600' },
-];
-
 export const EventRankingModal: React.FC<{
   variant: 'ranking' | 'tiger_king';
   player: PlayerState;
   playerTotalBet: number;
-  tigerKingEntries?: TigerKingEntry[];
+  tigerKing: ReturnType<typeof useTigerKing>;
   onClose: () => void;
-}> = ({ variant, player, playerTotalBet, tigerKingEntries = [], onClose }) => {
+}> = ({ variant, player, playerTotalBet, tigerKing, onClose }) => {
   const isTigerKing = variant === 'tiger_king';
-  const [secondsLeft, setSecondsLeft] = useState(isTigerKing ? 4 * 3600 + 11 * 60 + 27 : 4 * 3600 + 10 * 60 + 28);
+  const uid = auth.currentUser?.uid;
+  const [secondsLeft, setSecondsLeft] = useState(4 * 3600 + 10 * 60 + 28);
   const [showRules, setShowRules] = useState(false);
   const [showPrevWinners, setShowPrevWinners] = useState(false);
+  const [selectedRound, setSelectedRound] = useState('current');
+  const [serverNow, setServerNow] = useState(0);
+  useEffect(() => {
+    if (!isTigerKing || tigerKing.serverOffset === null) return;
+    const tick = () => setServerNow(Date.now() + tigerKing.serverOffset!);
+    tick();
+    const interval = window.setInterval(tick, 1000);
+    return () => window.clearInterval(interval);
+  }, [isTigerKing, tigerKing.serverOffset]);
+  const roundId = selectedRound === 'current' ? tigerKing.roundId : selectedRound;
+  const { event, loaded: eventLoaded, error: rankingError } = useTigerKingEvent(uid, isTigerKing ? roundId : null);
   const [claimStatus, setClaimStatus] = useState<'checking' | 'available' | 'submitted' | 'signed_out' | 'error'>('checking');
   const [claimBusy, setClaimBusy] = useState(false);
   const [claimMessage, setClaimMessage] = useState('');
 
   useEffect(() => {
     if (!isTigerKing) return;
-    const uid = auth.currentUser?.uid;
+    setClaimMessage('');
+    setClaimStatus('checking');
     if (!uid) {
       setClaimStatus('signed_out');
       return;
     }
-    setClaimStatus('checking');
+    if (!roundId) return;
     return onValue(
-      ref(db, `tigerKingClaims/${uid}`),
-      (snapshot) => setClaimStatus(snapshot.exists() ? 'submitted' : 'available'),
+      ref(db, `tigerKingEventClaims/${roundId}/${uid}`),
+      snapshot => setClaimStatus(snapshot.exists() ? 'submitted' : 'available'),
       () => setClaimStatus('error')
     );
-  }, [isTigerKing]);
-
+  }, [isTigerKing, roundId, uid]);
 
   useEffect(() => {
+    if (isTigerKing) return;
     const iv = setInterval(() => {
-      setSecondsLeft((s) => (s > 1 ? s - 1 : 4 * 3600 + 59 * 60));
+      setSecondsLeft(s => s > 1 ? s - 1 : 4 * 3600 + 59 * 60);
     }, 1000);
     return () => clearInterval(iv);
-  }, []);
+  }, [isTigerKing]);
 
-  const selfEntry: TigerKingEntry = {
-    id: 'me', name: player.playerName, totalWon: 0, vip: player.vipLevel,
-    avatar: '/assets/sprites/avatar.png', ringClass: 'from-slate-100 via-slate-300 to-slate-500',
-    badgeBg: 'bg-slate-600', isSelf: true,
-  };
-  const selfFromLive = tigerKingEntries.find((row) => row.isSelf);
-  const baseEntries = tigerKingEntries.length > 0
-    ? tigerKingEntries
-    : auth.currentUser
-      ? [selfFromLive || selfEntry]
-      : [...DEFAULT_TIGER_KING_PLAYERS, selfFromLive || selfEntry];
-  const entries = baseEntries.some((row) => row.isSelf)
-    ? baseEntries
-    : [...baseEntries, selfEntry];
-  const sorted = [...entries].sort(
-    (a, b) => b.totalWon - a.totalWon || Number(!!a.isSelf) - Number(!!b.isSelf) || a.id.localeCompare(b.id)
-  );
-  const selfIndex = sorted.findIndex((row) => row.isSelf);
-  const selfWon = sorted[selfIndex]?.totalWon ?? 0;
-  const selfRank = selfIndex >= 0 ? selfIndex + 1 : sorted.length + 1;
-  const selfRankBonus = getTigerKingRankBonus(selfRank);
+  const sorted = event?.entries ?? [];
+  const selfIndex = sorted.findIndex(row => row.isSelf);
+  const self = selfIndex >= 0 ? sorted[selfIndex] : undefined;
+  const selfRank = selfIndex >= 0 ? selfIndex + 1 : 0;
+  const selfWon = self?.totalWon ?? 0;
+  const selfRankBonus = tigerKingPrize(selfRank, self);
+  const roundEnded = !!event && serverNow >= event.timer.endAt;
+  const remaining = event && serverNow > 0 ? Math.max(0, Math.ceil((event.timer.endAt - serverNow) / 1000)) : 0;
+  const pastRounds = [...new Set([
+    ...(tigerKing.previousRoundId ? [tigerKing.previousRoundId] : []),
+    ...tigerKing.history,
+  ])].filter(id => !!tigerKing.roundId && Number(id) < Number(tigerKing.roundId))
+    .sort((a, b) => Number(b) - Number(a));
   const handleTigerKingClaim = async () => {
-    const currentUser = auth.currentUser;
-    if (!currentUser) {
-      setClaimStatus('signed_out');
-      return;
-    }
-    if (selfRank !== 1 || selfWon <= 0 || selfRankBonus !== 10000) return;
-
+    if (!uid || !event || !roundEnded || !self || selfRankBonus <= 0 || claimBusy) return;
     setClaimBusy(true);
     setClaimMessage('');
     try {
       const result = await runTransaction(
-        ref(db, `tigerKingClaims/${currentUser.uid}`),
-        (current) => {
-          if (current) return;
-          return {
-            name: player.playerName,
-            rank: 1,
-            amount: 10000,
-            status: 'pending_review',
-            createdAt: Date.now(),
-          };
+        ref(db, `tigerKingEventClaims/${event.id}/${uid}`),
+        current => current ? undefined : {
+          name: player.playerName,
+          rank: selfRank,
+          amount: selfRankBonus,
+          totalWon: self.totalWon,
+          totalBet: self.totalBet,
+          status: 'pending_review',
+          createdAt: serverTimestamp(),
         },
         { applyLocally: false }
       );
       setClaimStatus('submitted');
-      setClaimMessage(
-        result.committed
-          ? `Claim request for ${player.playerName} is saved and awaiting review.`
-          : 'A claim request has already been submitted for this account.'
-      );
+      setClaimMessage(result.committed
+        ? `₹${selfRankBonus.toLocaleString('en-IN')} claim saved for review.`
+        : 'A claim has already been submitted for this event.');
     } catch {
       setClaimStatus('error');
-      setClaimMessage('Claim save nahi hua. RTDB rules deploy hone ke baad dobara try karein.');
+      setClaimMessage('Claim could not be saved. Please try again.');
     } finally {
       setClaimBusy(false);
     }
   };
 
-  const tkMilestonesEarned = Math.floor(Math.max(0, playerTotalBet) / TIGER_KING_BET_MILESTONE);
-  const tkBetBonusTotal = tkMilestonesEarned * TIGER_KING_BET_REWARD;
-  const tkNextProgress = Math.round(Math.max(0, playerTotalBet) % TIGER_KING_BET_MILESTONE);
   const formatWon = (amount: number) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
   const list: RankingEntry[] = isTigerKing
     ? sorted.map((row, idx) => {
-        const rank = idx + 1;
-        const qualifiesBetBonus = row.isSelf
-          ? playerTotalBet >= TIGER_KING_BET_MILESTONE
-          : row.totalWon >= TIGER_KING_BET_MILESTONE;
-        return {
-          ...row,
-          rank,
-          totalBet: formatWon(row.totalWon),
-          bonus: formatTigerKingRowBonus(rank, qualifiesBetBonus),
-          crown: rank <= 3,
-        };
-      })
+      const rank = idx + 1;
+      const bonus = tigerKingPrize(rank, row);
+      return {
+        ...row,
+        rank,
+        totalBet: formatWon(row.totalWon),
+        bonus: bonus ? `₹ ${bonus.toLocaleString('en-IN')}` : '—',
+        crown: rank === 1,
+      };
+    })
     : RANKING_5000_LIST;
   const topPrize = isTigerKing ? '₹ 10,000' : '₹5000';
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 p-3 select-none"
+      className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-black/80 p-3 select-none"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[366px] pt-6"
+        className="relative my-auto w-full max-w-[366px] pt-6"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top-Right Floating X Button Outside Card */}
@@ -366,17 +339,23 @@ export const EventRankingModal: React.FC<{
               <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[10.5px] font-extrabold text-[#ffe4b8] tabular-nums">
                 <span>#1 ₹10,000</span>
                 <span>·</span>
-                <span>#2 ₹5,000</span>
-                <span>·</span>
-                <span>#3 ₹1,000</span>
-                <span>·</span>
-                <span>#4-10 ₹100</span>
+                <span>#2 & below ₹30</span>
               </div>
               <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#3a1206] border border-amber-400/55 text-[10.5px] font-extrabold text-[#ffe65c] tabular-nums">
-                <span>Bet ₹1,000 → ₹20 Bonus for ALL</span>
-                <span className="text-[#f5ccb0]/70">|</span>
-                <span className="text-[#ffdcc2]">{formatCountdown(secondsLeft)}</span>
+                <span className="text-[#ffdcc2]">{!uid ? 'Sign in to participate' : !event || !serverNow ? (eventLoaded && selectedRound !== 'current' ? 'No event data' : 'Syncing event…') : roundEnded ? 'Event ended' : formatCountdown(remaining)}</span>
               </div>
+              {uid && <select
+                aria-label="Tiger King event results"
+                value={selectedRound}
+                disabled={claimBusy}
+                onChange={e => setSelectedRound(e.target.value)}
+                className="mt-2 w-full rounded border border-amber-400/55 bg-[#3a1206] px-2 py-1 text-[11px] font-bold text-amber-100"
+              >
+                <option value="current">Current ranking</option>
+                {pastRounds.map(id => <option key={id} value={id}>
+                  Result · {new Date(Number(id)).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}
+                </option>)}
+              </select>}
             </div>
           ) : (
             <div className="relative rounded-lg overflow-hidden border border-[#b06d49]/70 mb-2.5 w-full aspect-[842/188] bg-[#3b0b1d]">
@@ -408,12 +387,13 @@ export const EventRankingModal: React.FC<{
           {showRules && (
             <div className="mb-2.5 rounded-lg bg-[#381207] border border-amber-400/50 p-2.5 text-[11px] text-amber-100/90 leading-relaxed">
               <div className="font-black text-amber-300 mb-1">
-                {isTigerKing ? 'Tiger King Daily Event Rules' : 'Daily Betting Ranking Rules'}
+                {isTigerKing ? 'Tiger King Event Rules' : 'Daily Betting Ranking Rules'}
               </div>
               {isTigerKing ? (
                 <>
-                  <p>1. Top 1 wins <strong>₹10,000</strong>, Top 2 wins <strong>₹5,000</strong>, Top 3 wins <strong>₹1,000</strong>, and Top 4–10 each win <strong>₹100</strong>.</p>
-                  <p>2. Every <strong>₹1,000 total bet</strong> automatically awards <strong>₹20 cash bonus</strong> to ALL players regardless of rank!</p>
+                  <p>1. The top winner can claim <strong>₹10,000</strong>. Rank #2 and below can claim <strong>₹30</strong> if they completed a Dragon VS Tiger round.</p>
+                  <p>2. Claims open only after the event ends. Each event allows one claim per player.</p>
+                  <p>3. The next ranking starts automatically when the five-hour countdown ends.</p>
                 </>
               ) : <>
               <p>
@@ -451,8 +431,8 @@ export const EventRankingModal: React.FC<{
           </div>
 
           {/* Scrollable Top 10 Rows */}
-          <div className="max-h-[305px] overflow-y-auto modal-scroll bg-[#5c2512] py-1.5 space-y-1.5">
-            {list.length === 0 && isTigerKing && <div className="text-center text-amber-100/80 text-xs py-4">No DT players in this session yet</div>}
+          <div className="max-h-[min(305px,32dvh)] overflow-y-auto modal-scroll bg-[#5c2512] py-1.5 space-y-1.5">
+            {list.length === 0 && isTigerKing && <div className="text-center text-amber-100/80 text-xs py-4">{!uid ? 'Sign in to view the live ranking.' : rankingError || tigerKing.error || (!event ? (eventLoaded && selectedRound !== 'current' ? 'No results available for this event.' : 'Loading ranking…') : 'No DT players in this event yet')}</div>}
             {list.map((row, index) => (
               <div
                 key={`${row.name}-${index}`}
@@ -515,7 +495,7 @@ export const EventRankingModal: React.FC<{
           {/* Sticky Bottom Current Player Row */}
           <div className="mt-1 rounded-md bg-gradient-to-r from-[#b85f41] via-[#c6694a] to-[#b85f41] border border-[#e39b7e]/50 px-2.5 py-2 flex items-center gap-2 shadow-lg">
             <div className="w-[34px] text-center text-[15px] font-black text-white shrink-0">
-              {isTigerKing ? `#${selfRank}` : playerTotalBet >= 1240 ? '10' : '20+'}
+              {isTigerKing ? (selfRank ? `#${selfRank}` : '—') : playerTotalBet >= 1240 ? '10' : '20+'}
             </div>
 
             <div className="relative w-10 h-10 shrink-0">
@@ -538,7 +518,7 @@ export const EventRankingModal: React.FC<{
               </div>
               <div className="text-[11px] font-extrabold text-[#ffe6d5] tabular-nums">
                 {isTigerKing
-                  ? `Won ${formatWon(selfWon)} · Bet ₹${Math.round(playerTotalBet)}`
+                  ? `Won ${formatWon(selfWon)} · Bet ${formatWon(self?.totalBet ?? 0)}`
                   : `₹${Math.round(playerTotalBet)}`}
               </div>
             </div>
@@ -549,15 +529,10 @@ export const EventRankingModal: React.FC<{
                   <div className="text-[10px] font-bold text-[#ffe6d5]">
                     {selfRankBonus > 0
                       ? `Rank #${selfRank} · ₹${selfRankBonus.toLocaleString('en-IN')}`
-                      : `Bet ₹1000 → ₹20`}
+                      : 'Play DT to qualify'}
                   </div>
-                  <div
-                    data-testid="tk-self-bet-bonus"
-                    className="text-[12.5px] font-black text-[#ffe438] tabular-nums"
-                  >
-                    {tkBetBonusTotal > 0
-                      ? `Earned ₹${tkBetBonusTotal}`
-                      : `₹${tkNextProgress}/₹1000`}
+                  <div className="text-[12.5px] font-black text-[#ffe438] tabular-nums">
+                    {roundEnded ? 'Result' : 'Live rank'}
                   </div>
                 </>
               ) : (
@@ -571,33 +546,31 @@ export const EventRankingModal: React.FC<{
 
           {isTigerKing && (
             <div className="mt-2 rounded-md border border-amber-300/50 bg-[#381207] px-2.5 py-2 text-center">
-              {selfRank === 1 && selfWon > 0 ? (
-                claimStatus === 'submitted' ? (
-                  <div className="text-[11px] font-bold text-lime-200">
-                    {claimMessage || `Claim for ${player.playerName} is saved for review.`}
-                  </div>
-                ) : claimStatus === 'signed_out' ? (
-                  <div className="text-[11px] font-bold text-amber-100">
-                    Claim karne ke liye apne account mein sign in karein.
-                  </div>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      disabled={claimBusy || claimStatus === 'checking'}
-                      onClick={() => void handleTigerKingClaim()}
-                      className="btn-gold-pill-3d w-full rounded-full py-2 text-[12px] font-black text-amber-950 disabled:opacity-60"
-                    >
-                      {claimBusy ? 'Saving claim…' : `Claim ₹10,000 as ${player.playerName}`}
-                    </button>
-                    {claimMessage && (
-                      <div className="mt-1 text-[10px] font-bold text-rose-200">{claimMessage}</div>
-                    )}
-                  </>
-                )
+              {!uid ? (
+                <div className="text-[11px] font-bold text-amber-100">Sign in to participate and claim.</div>
+              ) : !roundEnded ? (
+                <div className="text-[11px] font-bold text-amber-100">
+                  {event ? 'Claim unlocks after the countdown ends. Select a completed event to claim its reward.' : 'Waiting for the event timer.'}
+                </div>
+              ) : claimStatus === 'submitted' ? (
+                <div className="text-[11px] font-bold text-lime-200">
+                  {claimMessage || 'Claim saved for review.'}
+                </div>
+              ) : selfRankBonus > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={claimBusy || claimStatus === 'checking'}
+                    onClick={() => void handleTigerKingClaim()}
+                    className="btn-gold-pill-3d w-full rounded-full py-2 text-[12px] font-black text-amber-950 disabled:opacity-60"
+                  >
+                    {claimBusy ? 'Saving claim…' : `Claim ₹${selfRankBonus.toLocaleString('en-IN')}`}
+                  </button>
+                  {claimMessage && <div className="mt-1 text-[10px] font-bold text-rose-200">{claimMessage}</div>}
+                </>
               ) : (
                 <div className="text-[10.5px] font-bold text-amber-100/80">
-                  Rank #1 winner can claim ₹10,000 using their account name.
+                  No eligible reward for this event.
                 </div>
               )}
             </div>

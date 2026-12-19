@@ -32,3 +32,16 @@ The online wallet stores `haloPlayers/{uid}/playerState/balance` (total playable
 Existing records without a winnings field are initialized with zero withdrawable balance, preserving the full old playable total as normal balance. Historical transaction lists are capped and cannot reliably distinguish old promotional and game payouts. Guest wallets keep the split only on-device.
 
 The previous deployed Halo rules already allow owner-written extra playerState fields, so saving the two balances does not require a schema migration in the console. Merge the updated `playerState` validation and new `withdrawableBalance` validation from database.rules.json into the deployed Halo rules for additional range checks; preserve other branches, including referrals and legacy apps. The rules ensure the subset stays nonnegative and does not exceed the total, but the demo's own-wallet writes and game outcomes remain client-controlled. A production withdrawal system needs trusted server-side game results, immutable ledger entries and payout authorization. No bank transfers are performed by this app.
+
+## Tiger King ranking
+
+The lobby opens the Tiger King ranking once on entry. Close it with the X or tap outside; reopen it from Get ₹10,000. Each event lasts five hours and uses a shared, immutable server-time window. The current ranking automatically changes to the next event when its timer expires. Completed results stay available in the event selector.
+
+Merge the updated `tigerKingEntries` and `tigerKingClaims` branches (legacy read-only), plus the new `tigerKingEvents`, `tigerKingPlayerEvents` and `tigerKingEventClaims` branches in `database.rules.json` with your existing deployed rules. Do not erase other apps' rules or existing legacy results.
+
+- `tigerKingEvents/{eventId}/timer`: immutable event start and end timestamps.
+- `tigerKingEvents/{eventId}/entries/{uid}`: completed Dragon VS Tiger round totals, including stake, winnings and profile fields. Entries stop accepting writes once the timer expires.
+- `tigerKingPlayerEvents/{uid}/{eventId}`: player's event history for selecting completed results.
+- `tigerKingEventClaims/{eventId}/{uid}`: one claim per eligible signed-in account after the server-side event deadline, including rank, prize, totals, name and claim status.
+
+The ranking sorts stored total winnings descending and uses the UID for ties. Rank 1 with positive winnings can request ₹10,000; participating players ranked 2 or lower can request ₹30. A claim is recorded as pending review, not a wallet credit. The demo client reports its game results; RTDB can enforce the event deadline and a single claim but cannot establish the true rank of client-reported results. Review the stored ranking before approving a claim. A trusted server must settle and verify results for real payouts.

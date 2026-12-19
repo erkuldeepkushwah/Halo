@@ -349,7 +349,7 @@
       ],
       ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password'",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child($uid).child('welcomeBonusClaimed').val() === true && newData.exists()",
+        ".write": false,
         ".validate": "newData.hasChildren(['name','totalWon','sessionWon','vip','avatar','ringClass','badgeBg','updatedAt']) && newData.child('name').val() === root.child('haloPlayers').child($uid).child('profile').child('playerName').val()",
         "name": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 18 && newData.val() === root.child('haloPlayers').child($uid).child('profile').child('playerName').val()"
@@ -383,7 +383,7 @@
     "tigerKingClaims": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
-        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child($uid).child('welcomeBonusClaimed').val() === true && root.child('tigerKingEntries').child($uid).child('totalWon').isNumber() && root.child('tigerKingEntries').child($uid).child('totalWon').val() > 0 && !data.exists() && newData.exists()",
+        ".write": false,
         ".validate": "newData.hasChildren(['name','rank','amount','status','createdAt']) && newData.child('name').val() === root.child('haloPlayers').child($uid).child('profile').child('playerName').val() && newData.child('rank').val() === 1 && newData.child('amount').val() === 10000 && newData.child('status').val() === 'pending_review'",
         "name": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 18 && newData.val() === root.child('haloPlayers').child($uid).child('profile').child('playerName').val()"
@@ -402,6 +402,105 @@
         },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "tigerKingEvents": {
+      "$event": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password'",
+        "timer": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child(auth.uid).child('welcomeBonusClaimed').val() === true && $event.matches(/^[0-9]{13}$/) && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['startAt','endAt']) && newData.child('startAt').isNumber() && newData.child('startAt').val() % 18000000 === 0 && newData.child('startAt').val() <= now && newData.child('endAt').isNumber() && newData.child('endAt').val() === newData.child('startAt').val() + 18000000 && now < newData.child('endAt').val()",
+          "startAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "endAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "entries": {
+          ".indexOn": [
+            "totalWon"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child($uid).child('welcomeBonusClaimed').val() === true && newData.exists() && root.child('tigerKingEvents').child($event).child('timer').child('startAt').val() <= now && now < root.child('tigerKingEvents').child($event).child('timer').child('endAt').val()",
+            ".validate": "newData.hasChildren(['name','totalWon','totalBet','vip','avatar','ringClass','badgeBg','updatedAt'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val() === root.child('haloPlayers').child($uid).child('profile').child('playerName').val() && newData.val().length >= 1 && newData.val().length <= 18"
+            },
+            "totalWon": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && (!data.exists() || newData.val() >= data.val())"
+            },
+            "totalBet": {
+              ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 100000000 && (!data.exists() || newData.val() > data.val())"
+            },
+            "vip": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "avatar": {
+              ".validate": "newData.isString() && newData.val().beginsWith('/assets/sprites/') && newData.val().length <= 200"
+            },
+            "ringClass": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "badgeBg": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber() && newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "tigerKingPlayerEvents": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+        "$event": {
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child($uid).child('welcomeBonusClaimed').val() === true && root.child('tigerKingEvents').child($event).child('entries').child($uid).exists() && newData.val() === true",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "tigerKingEventClaims": {
+      "$event": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child($uid).child('welcomeBonusClaimed').val() === true && root.child('tigerKingEvents').child($event).child('timer').child('endAt').isNumber() && now >= root.child('tigerKingEvents').child($event).child('timer').child('endAt').val() && root.child('tigerKingEvents').child($event).child('entries').child($uid).child('totalBet').val() > 0 && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['name','rank','amount','totalWon','totalBet','status','createdAt']) && newData.child('name').val() === root.child('haloPlayers').child($uid).child('profile').child('playerName').val() && newData.child('totalWon').val() === root.child('tigerKingEvents').child($event).child('entries').child($uid).child('totalWon').val() && newData.child('totalBet').val() === root.child('tigerKingEvents').child($event).child('entries').child($uid).child('totalBet').val() && ((newData.child('rank').val() === 1 && newData.child('amount').val() === 10000 && newData.child('totalWon').val() > 0) || (newData.child('rank').val() >= 2 && newData.child('amount').val() === 30))",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 18"
+          },
+          "rank": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() % 1 === 0"
+          },
+          "amount": {
+            ".validate": "newData.val() === 10000 || newData.val() === 30"
+          },
+          "totalWon": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "totalBet": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "status": {
+            ".validate": "newData.val() === 'pending_review'"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },
