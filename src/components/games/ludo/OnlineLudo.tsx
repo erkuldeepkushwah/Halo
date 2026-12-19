@@ -1800,47 +1800,45 @@ export function OnlineLudo({
                               );
                             })}
                           </div>
-                          {selectedVariant === 'magic' && (
-                            <div className="mt-2 grid grid-cols-3 gap-1.5">
-                              {(
-                                [
-                                  { id: '4p-1w', title: '4P · 1 Win', sub: '1st: 4×' },
-                                  { id: '4p-2w', title: '4P · 2 Win', sub: '65% · 35%' },
-                                  { id: '4p-3w', title: '4P · 3 Win', sub: '50·30·20%' },
-                                ] as const
-                              ).map((opt) => {
-                                const selected = selectedMode === opt.id;
-                                return (
-                                  <button
-                                    key={opt.id}
-                                    type="button"
-                                    aria-pressed={selected}
-                                    onClick={() => {
-                                      soundFX.playClick();
-                                      setError('');
-                                      setNeedCashError(false);
-                                      setSelectedMode(opt.id);
-                                    }}
-                                    className={`min-h-[48px] rounded-[12px] px-1.5 py-1.5 flex items-center justify-center gap-1.5 text-left transition-all cursor-pointer active:scale-[0.98] ${
-                                      selected
-                                        ? 'border-[1.5px] border-[#6ae5ff] bg-gradient-to-b from-[#123978] via-[#0d285c] to-[#0a214f] shadow-[0_0_14px_rgba(68,218,255,0.4),inset_0_1px_1px_rgba(190,245,255,0.28)]'
-                                        : 'border border-[#4c65a6]/85 bg-[#0c1a4d]/85 hover:border-[#6e8ad4]'
-                                    }`}
-                                  >
-                                    <RadioIndicator selected={selected} compact />
-                                    <span className="flex flex-col leading-tight min-w-0">
-                                      <span className="font-bold text-white text-[11.5px] sm:text-[12px] whitespace-nowrap">
-                                        {opt.title}
-                                      </span>
-                                      <span className="font-semibold text-amber-300/95 text-[9.5px] tabular-nums whitespace-nowrap">
-                                        {opt.sub}
-                                      </span>
+                          <div className="mt-2 grid grid-cols-3 gap-1.5">
+                            {(
+                              [
+                                { id: '4p-1w', title: '4P · 1 Win', sub: '1st: 4×' },
+                                { id: '4p-2w', title: '4P · 2 Win', sub: '65% · 35%' },
+                                { id: '4p-3w', title: '4P · 3 Win', sub: '50·30·20%' },
+                              ] as const
+                            ).map((opt) => {
+                              const selected = selectedMode === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  aria-pressed={selected}
+                                  onClick={() => {
+                                    soundFX.playClick();
+                                    setError('');
+                                    setNeedCashError(false);
+                                    setSelectedMode(opt.id);
+                                  }}
+                                  className={`min-h-[48px] rounded-[12px] px-1.5 py-1.5 flex items-center justify-center gap-1.5 text-left transition-all cursor-pointer active:scale-[0.98] ${
+                                    selected
+                                      ? 'border-[1.5px] border-[#6ae5ff] bg-gradient-to-b from-[#123978] via-[#0d285c] to-[#0a214f] shadow-[0_0_14px_rgba(68,218,255,0.4),inset_0_1px_1px_rgba(190,245,255,0.28)]'
+                                      : 'border border-[#4c65a6]/85 bg-[#0c1a4d]/85 hover:border-[#6e8ad4]'
+                                  }`}
+                                >
+                                  <RadioIndicator selected={selected} compact />
+                                  <span className="flex flex-col leading-tight min-w-0">
+                                    <span className="font-bold text-white text-[11.5px] sm:text-[12px] whitespace-nowrap">
+                                      {opt.title}
                                     </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
+                                    <span className="font-semibold text-amber-300/95 text-[9.5px] tabular-nums whitespace-nowrap">
+                                      {opt.sub}
+                                    </span>
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
 
                         <div className="mt-4">
@@ -1863,9 +1861,6 @@ export function OnlineLudo({
                                     setError('');
                                     setNeedCashError(false);
                                     setSelectedVariant(opt.id);
-                                    if (opt.id === 'classic' && isFourPlayerFfaMode(selectedMode)) {
-                                      setSelectedMode('2v2');
-                                    }
                                   }}
                                   className={`min-h-[44px] rounded-[12px] px-2.5 py-2 flex items-center gap-2 text-left whitespace-nowrap transition-all cursor-pointer active:scale-[0.98] ${
                                     selected
@@ -2602,11 +2597,12 @@ export function OnlineLudo({
                   <strong>Free Bonus Dice Roll</strong>!
                 </li>
                 <li>
-                  <strong className="text-sky-300">Magic 4P Winner Modes:</strong> Play individual
-                  <strong> 4P 1 Winner</strong> (1st takes 4×), <strong>4P 2 Winners</strong>{' '}
-                  (65% / 35%), or <strong>4P 3 Winners</strong> (50% / 30% / 20%). Every player can
-                  cut or block any opponent, finished players are skipped with no extra rolls, and
-                  the match ends once all winner spots are filled.
+                  <strong className="text-sky-300">4P Winner Modes (Classic &amp; Magic):</strong> Play
+                  individual <strong>4P 1 Winner</strong> (1st takes 4×),{' '}
+                  <strong>4P 2 Winners</strong> (65% / 35%), or <strong>4P 3 Winners</strong>{' '}
+                  (50% / 30% / 20%). Every player can cut any opponent, finished players are skipped
+                  with no extra rolls, and rankings use finish order (then score in Classic 24-move
+                  matches).
                 </li>
                 <li>
                   <strong className="text-amber-300">60s Turn Timer &amp; 3-Skip Forfeit:</strong>{' '}

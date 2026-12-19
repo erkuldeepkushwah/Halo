@@ -76,8 +76,7 @@ export async function callRoom(data: Record<string, unknown>): Promise<{
     const validModes: Mode[] = ['1v1', '2v2', '4p-1w', '4p-2w', '4p-3w'];
     if (!validModes.includes(mode as Mode)) throw Error('Invalid mode.');
     const safeMode = mode as Mode;
-    const isFfa = safeMode === '4p-1w' || safeMode === '4p-2w' || safeMode === '4p-3w';
-    const safeVariant: Variant = isFfa ? 'magic' : (variant === 'magic' ? 'magic' : 'classic');
+    const safeVariant: Variant = variant === 'magic' ? 'magic' : 'classic';
     const safeEntry = [0, 10, 20, 50, 100].includes(Number(entryAmount)) ? Number(entryAmount) : 0;
     const createdAt = now();
     for (let i = 0; i < 15; i++) {

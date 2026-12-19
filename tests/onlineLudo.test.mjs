@@ -31,7 +31,7 @@ function room(mode = '2v2', deck) {
     entryAmount: 50,
     status: 'playing',
     players: Array.from({ length: n }, (_, i) => playerAt('u' + i, 'Player ' + i, mode, i)),
-    state: initialState(n, 1000, deck),
+    state: initialState(n, 1000, deck, false, mode),
   };
 }
 
@@ -488,4 +488,72 @@ test('4p-3w magic mode: finishes early when skips leave at most 1 active unfinis
   assert.equal(r.status, 'finished');
   assert.equal(r.state.winner, 0);
   assert.deepEqual(rankFfaSeats(r.players, r.state).slice(0, 2), [0, 1]);
+});
+
+test('classic 4p-1w mode: individual teams, seat 0 captures seat 2 to step 0, ends on 1st finisher', () => {
+  let r = room('4p-1w', makeDeck([1, 1]));
+  assert.deepEqual(r.players.map(p => p.team), [0, 1, 2, 3]);
+  assert.deepEqual(r.state.tokens[0], [0, 0, 0, 0]);
+  assert.deepEqual(r.state.finishOrder, []);
+
+  // Seat 0 (yellow) captures seat 2 (red) on global 5 -> resets seat 2 back to 0 and grants bonus roll
+  r.state.tokens[0] = [4, 0, 0, 0];
+  r.state.tokens[2] = [31, 0, 0, 0];
+  r = updateGame(r, 'roll', 'u0', 0, null, 1, 1100);
+  r = updateGame(r, 'move', 'u0', 1, 0, 0, 1200);
+  assert.equal(r.state.tokens[2][0], 0);
+  assert.equal(r.state.turn, 0);
+  assert.equal(r.state.bonus, true);
+
+  // Seat 2 brings all 4 tokens home -> classic 4p-1w ends immediately with winner = 2
+  r.state.tokens[2] = [56, 56, 56, 55];
+  r.state.turn = 2;
+  r.state.bonus = false;
+  r.state.movesUsed = [1, 0, 0, 0];
+  r = updateGame(r, 'roll', 'u2', 2, null, 1, 1300);
+  r = updateGame(r, 'move', 'u2', 3, 3, 0, 1400);
+  assert.equal(r.status, 'finished');
+  assert.equal(r.state.winner, 2);
+  assert.deepEqual(r.state.finishOrder, [2]);
+});
+
+test('classic 4p-2w and 4p-3w: skip finished seats, track finish order, and rank remaining players after 24 moves', () => {
+  // 4p-2w: finishes once 2 players bring all 4 home
+  let r2 = room('4p-2w', makeDeck([1, 2, 1]));
+  r2.state.tokens[0] = [56, 56, 56, 55];
+  r2.state.tokens[1] = [10, 0, 0, 0];
+  r2.state.tokens[2] = [56, 56, 56, 55];
+  r2.state.tokens[3] = [5, 0, 0, 0];
+
+  r2 = updateGame(r2, 'roll', 'u0', 0, null, 1, 1100);
+  r2 = updateGame(r2, 'move', 'u0', 1, 3, 0, 1200);
+  assert.equal(r2.status, 'playing');
+  assert.deepEqual(r2.state.finishOrder, [0]);
+  assert.equal(r2.state.turn, 1);
+
+  r2 = updateGame(r2, 'roll', 'u1', 2, null, 2, 1300);
+  r2 = updateGame(r2, 'move', 'u1', 3, 0, 0, 1400);
+  assert.equal(r2.state.turn, 2);
+
+  r2 = updateGame(r2, 'roll', 'u2', 4, null, 1, 1500);
+  r2 = updateGame(r2, 'move', 'u2', 5, 3, 0, 1600);
+  assert.equal(r2.status, 'finished');
+  assert.deepEqual(r2.state.finishOrder, [0, 2]);
+  assert.deepEqual(rankFfaSeats(r2.players, r2.state).slice(0, 2), [0, 2]);
+
+  // 4p-3w: finishes by score when all 24 moves are used before 3 players reach home
+  let r3 = room('4p-3w', makeDeck([], [2]));
+  r3.state.tokens[0] = [56, 56, 56, 56]; // finished 1st
+  r3.state.finishOrder = [0];
+  r3.state.tokens[1] = [15, 0, 0, 0]; // 15 pts
+  r3.state.tokens[2] = [40, 0, 0, 0]; // 40 pts
+  r3.state.tokens[3] = [28, 0, 0, 0]; // 28 + 2 = 30 pts
+  r3.state.movesUsed = [10, TOTAL_MOVES, TOTAL_MOVES, TOTAL_MOVES - 1];
+  r3.state.turn = 3;
+
+  r3 = updateGame(r3, 'roll', 'u3', 0, null, 2, 1100);
+  r3 = updateGame(r3, 'move', 'u3', 1, 0, 0, 1200);
+  assert.equal(r3.status, 'finished');
+  assert.equal(r3.state.winner, 0);
+  assert.deepEqual(rankFfaSeats(r3.players, r3.state), [0, 2, 3, 1]);
 });
