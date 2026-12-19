@@ -38,7 +38,7 @@ export function LudoStatsPanel({ uid }: { uid?: string }) {
         <div className="h-2 rounded-full bg-indigo-950 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-lime-300" style={{ width: winRate + '%' }} /></div>
         <div className="mt-2 space-y-1 text-[10px] text-indigo-200">
           <div>Online: {stats.online.total} played · {stats.online.win} W · {stats.online.lose} L</div>
-          <div>Bot: {stats.practice.total} played · {stats.practice.win} W · {stats.practice.lose} L</div>
+
         </div>
       </div>
     </>
