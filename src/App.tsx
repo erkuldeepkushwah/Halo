@@ -66,6 +66,7 @@ import {
 } from './utils/rewardsLogic';
 import { startAppImagePreloader } from './utils/imagePreloader';
 import { soundFX } from './utils/sound';
+import { useHaloMusic } from './utils/useHaloAudio';
 
 interface EventProgressState {
   redeemedCodes: string[];
@@ -286,6 +287,15 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
   useEffect(() => {
     soundFX.enabled = player.soundEnabled;
   }, [player.soundEnabled]);
+
+  // Only one background track can be active; other game rooms retain their own audio.
+  const haloTrack = !(guest || (user && ready && !error)) || gameMinimized
+    ? null
+    : !activeGame ? 'lobby.mp3'
+    : activeGame.id === 'car-roulette' ? 'car-race.mp3'
+    : activeGame.id === 'cricket-battle' ? 'cricket.mp3'
+    : null;
+  useHaloMusic(haloTrack, player.soundEnabled);
 
   useEffect(() => {
     if (!user && !guest) return;

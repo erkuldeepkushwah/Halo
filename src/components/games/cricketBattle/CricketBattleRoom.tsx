@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { List, MessageCircle, TrendingUp, Users, X } from 'lucide-react';
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
+import { useHaloEffects } from '../../../utils/useHaloAudio';
 import {
   BetChipsModal,
   DvtMenuModal,
@@ -163,6 +164,12 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
 }) => {
   const [phase, setPhase] = useState<CricketPhase>('betting');
   const [timer, setTimer] = useState<number>(12);
+  const playHaloEffect = useHaloEffects(player.soundEnabled);
+  useEffect(() => {
+    if (phase === 'betting' && timer >= 1 && timer <= 3) {
+      playHaloEffect('countdown', () => soundFX.playWheelTick());
+    }
+  }, [phase, timer, playHaloEffect]);
   const [period, setPeriod] = useState<number>(202612092359);
   const [history, setHistory] = useState<CricketTeamId[]>(INITIAL_CRICKET_HISTORY);
 
@@ -551,7 +558,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           }, 600);
         }
         if (playerPayout > 0) {
-          soundFX.playWin();
+          playHaloEffect('winner', () => soundFX.playWin());
           onAdjustRef.current(
             playerPayout,
             `Cricket Battle (${winTeam.shortName} x${winTeam.multiplier})`,
@@ -733,7 +740,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
       return;
     }
 
-    soundFX.playClick();
+    playHaloEffect('chip', () => soundFX.playChip());
     const team = CRICKET_TEAM_MAP[teamId];
     onAdjustBalance(-selectedChip, `Cricket Battle (${team.shortName})`, selectedChip);
 
@@ -771,7 +778,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
       return;
     }
 
-    soundFX.playCoin();
+    playHaloEffect('chip', () => soundFX.playCoin());
     onAdjustBalance(-needed, 'Cricket Battle Rebet', needed);
     setMyBets((prev) => {
       const next = { ...prev };

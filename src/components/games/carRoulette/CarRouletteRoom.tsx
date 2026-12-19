@@ -3,6 +3,7 @@ import { List, MessageCircle, TrendingUp, Users, Volume2, X } from 'lucide-react
 import { TICKER_ANNOUNCEMENTS } from '../../../data/lobbyData';
 import { ModalType, PlayerState } from '../../../types/app';
 import { soundFX } from '../../../utils/sound';
+import { useHaloEffects } from '../../../utils/useHaloAudio';
 import {
   BetChipsModal,
   DvtMenuModal,
@@ -173,6 +174,12 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
 }) => {
   const [phase, setPhase] = useState<'betting' | 'spinning' | 'result'>('betting');
   const [timer, setTimer] = useState<number>(11);
+  const playHaloEffect = useHaloEffects(player.soundEnabled);
+  useEffect(() => {
+    if (phase === 'betting' && timer >= 1 && timer <= 3) {
+      playHaloEffect('countdown', () => soundFX.playWheelTick());
+    }
+  }, [phase, timer, playHaloEffect]);
   const [period, setPeriod] = useState<number>(202612092405);
   const [history, setHistory] = useState<CarBrandId[]>(INITIAL_CAR_HISTORY);
   const [lastBigTimes, setLastBigTimes] = useState({
@@ -549,7 +556,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
           }, 600);
         }
         if (playerPayout > 0) {
-          soundFX.playWin();
+          playHaloEffect('winner', () => soundFX.playWin());
           onAdjustRef.current(
             playerPayout,
             `Car Roulette (${winDef.name} x${winDef.multiplier})`,
@@ -729,7 +736,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
       onOpenLobbyModal('add_cash');
       return;
     }
-    soundFX.playClick();
+    playHaloEffect('chip', () => soundFX.playChip());
     onAdjustBalance(-selectedChip, `Car Roulette (${CAR_MAP[brandId].name})`, selectedChip);
     setMyBets((prev) => ({ ...prev, [brandId]: prev[brandId] + selectedChip }));
     setTablePools((prev) => ({ ...prev, [brandId]: prev[brandId] + selectedChip }));
@@ -764,7 +771,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
       onOpenLobbyModal('add_cash');
       return;
     }
-    soundFX.playCoin();
+    playHaloEffect('chip', () => soundFX.playCoin());
     onAdjustBalance(-needed, 'Car Roulette Repeat', needed);
     setMyBets((prev) => {
       const next = { ...prev };
