@@ -409,8 +409,8 @@ export interface StudioRow {
 
 export const STUDIO_ROWS: StudioRow[] = [
   {
-    id: 'only-on-netflix',
-    heading: 'Only on Netflix',
+    id: 'only-on-studio',
+    heading: 'Only on Studio',
     items: ['o-saathi-re', 'jonbenet-ramsey', 'unaccustomed-earth', 'akka', 'proxies'],
   },
   {
@@ -419,13 +419,13 @@ export const STUDIO_ROWS: StudioRow[] = [
     items: ['prahaar', 'chor-nikal-2', 'drishyam', 'udte-teer', 'o-saathi-re'],
   },
   {
-    id: 'new-on-netflix',
-    heading: 'New on Netflix',
+    id: 'new-on-studio',
+    heading: 'New on Studio',
     items: ['chor-nikal-2', 'prahaar', 'proxies', 'kapil-show', 'akka'],
   },
   {
     id: 'top-10',
-    heading: 'Top 10 Series in Netflix Today',
+    heading: 'Top 10 Series Today',
     ranked: true,
     items: ['o-saathi-re', 'akka', 'kapil-show', 'jonbenet-ramsey', 'prahaar', 'drishyam'],
   },

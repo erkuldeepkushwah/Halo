@@ -5,7 +5,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Mail,
   Pause,
   Play,
   RotateCcw,
@@ -20,26 +19,16 @@ import { soundFX } from '../../utils/sound';
 import { STUDIO_ROWS, STUDIO_TITLES, StudioTitle } from './studioData';
 
 interface StudioModalProps {
-  unreadMailCount: number;
   onClose: () => void;
-  onOpenMail: () => void;
   onToast?: (msg: string) => void;
 }
 
 const MY_LIST_KEY = 'halo_studio_mylist_v1';
 
-const NetflixMark: React.FC<{ className?: string }> = ({ className = 'w-4 h-6' }) => (
-  <svg viewBox="0 0 24 40" className={className} aria-hidden="true">
-    <path d="M2 0h6.2v40H2z" fill="#b1060f" />
-    <path d="M15.8 0H22v40h-6.2z" fill="#b1060f" />
-    <path d="M2 0h6.2L22 40h-6.2z" fill="#e50914" />
-  </svg>
-);
-
 const Top10Corner: React.FC = () => (
-  <div className="absolute top-0 right-0 z-20 flex flex-col items-center justify-center bg-[#e50914] px-1.5 py-1 rounded-bl-md shadow-md">
-    <span className="text-[7px] font-black leading-none tracking-wider text-white">TOP</span>
-    <span className="text-[11px] font-black leading-none text-white tabular-nums">10</span>
+  <div className="absolute top-0 right-0 z-20 flex flex-col items-center justify-center bg-gradient-to-b from-[#ffe26a] via-[#ffc700] to-[#d97706] px-1.5 py-1 rounded-bl-md shadow-md">
+    <span className="text-[7px] font-black leading-none tracking-wider text-[#4a1e00]">TOP</span>
+    <span className="text-[11px] font-black leading-none text-[#4a1e00] tabular-nums">10</span>
   </div>
 );
 
@@ -58,7 +47,7 @@ const StylizedTitleLockup: React.FC<{ item: StudioTitle; compact?: boolean }> = 
           <span className="italic font-normal mr-0.5">O</span>SAATHI
         </span>
         <span
-          className={`block italic font-script-gold text-white/95 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
+          className={`block italic font-script-gold text-[#fff49c] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
             compact ? 'text-[16px] -mt-1.5 ml-8' : 'text-[26px] sm:text-[34px] -mt-2 ml-16'
           }`}
         >
@@ -81,7 +70,7 @@ const StylizedTitleLockup: React.FC<{ item: StudioTitle; compact?: boolean }> = 
             </span>
           </div>
           <span
-            className={`font-black italic text-[#e50914] leading-none ${
+            className={`font-black italic text-[#ffc700] leading-none ${
               compact ? 'text-[22px] -mt-0.5' : 'text-[42px] -mt-1'
             }`}
           >
@@ -177,13 +166,13 @@ const StylizedTitleLockup: React.FC<{ item: StudioTitle; compact?: boolean }> = 
   if (item.id === 'kapil-show') {
     return (
       <div className="text-center leading-[0.95] select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
-        <span className={`block italic font-script-gold text-[#111827] ${compact ? 'text-[10px]' : 'text-[16px]'}`}>
+        <span className={`block italic font-script-gold text-[#fff49c] ${compact ? 'text-[10px]' : 'text-[16px]'}`}>
           The
         </span>
-        <span className={`block font-black tracking-tight text-[#d91b5c] ${compact ? 'text-[13px]' : 'text-[22px]'}`}>
+        <span className={`block font-black tracking-tight text-[#ffd541] ${compact ? 'text-[13px]' : 'text-[22px]'}`}>
           GREAT INDIAN
         </span>
-        <span className={`block font-black tracking-tight text-[#ffde00] ${compact ? 'text-[11px]' : 'text-[18px]'}`}>
+        <span className={`block font-black tracking-tight text-white ${compact ? 'text-[11px]' : 'text-[18px]'}`}>
           KAPIL SHOW
         </span>
       </div>
@@ -214,7 +203,7 @@ const StylizedTitleLockup: React.FC<{ item: StudioTitle; compact?: boolean }> = 
         {item.title}
       </span>
       {item.id === 'prahaar' && (
-        <span className={`block tracking-[0.08em] text-[#e53935] font-bold mt-0.5 ${compact ? 'text-[6.5px]' : 'text-[9.5px]'}`}>
+        <span className={`block tracking-[0.08em] text-[#ffd541] font-bold mt-0.5 ${compact ? 'text-[6.5px]' : 'text-[9.5px]'}`}>
           THE UNTOLD STORY OF JUSTICE
         </span>
       )}
@@ -327,7 +316,7 @@ const PosterCard: React.FC<{
       soundFX.playClick();
       onSelect(item);
     }}
-    className={`group relative shrink-0 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e50914] rounded-md ${
+    className={`group relative shrink-0 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd541] rounded-lg ${
       rank ? 'flex items-end pl-[34px] sm:pl-[44px]' : ''
     }`}
   >
@@ -336,9 +325,9 @@ const PosterCard: React.FC<{
         aria-hidden="true"
         className="pointer-events-none select-none absolute left-0 bottom-[-6px] z-10 font-black leading-[0.82] tabular-nums text-[92px] sm:text-[116px] tracking-tighter"
         style={{
-          color: '#000000',
-          WebkitTextStroke: '2.5px #6b7280',
-          textShadow: '0 2px 10px rgba(0,0,0,0.85)',
+          color: '#042c1f',
+          WebkitTextStroke: '2.5px #ffd541',
+          textShadow: '0 3px 10px rgba(0,0,0,0.75)',
         }}
       >
         {rank}
@@ -346,14 +335,16 @@ const PosterCard: React.FC<{
     )}
 
     <div
-      className={`relative w-[112px] h-[160px] sm:w-[144px] sm:h-[208px] rounded-md overflow-hidden bg-[#141414] shadow-[0_8px_22px_rgba(0,0,0,0.65)] transition-transform duration-200 ${
-        active ? 'ring-2 ring-[#e50914] scale-[1.02]' : 'ring-1 ring-white/10 group-hover:scale-[1.03]'
+      className={`relative w-[112px] h-[160px] sm:w-[144px] sm:h-[208px] rounded-lg overflow-hidden bg-[#053524] shadow-[0_8px_22px_rgba(0,0,0,0.55)] transition-transform duration-200 ${
+        active
+          ? 'ring-2 ring-[#ffc700] scale-[1.02]'
+          : 'ring-1 ring-emerald-300/30 group-hover:scale-[1.03]'
       }`}
     >
       <PosterArtBackdrop item={item} />
 
       {/* Readability scrim */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-black/25" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#042419]/92 via-[#042419]/15 to-[#042419]/25" />
 
       {item.top10 && !rank && <Top10Corner />}
 
@@ -366,19 +357,19 @@ const PosterCard: React.FC<{
         <StylizedTitleLockup item={item} compact />
       </div>
 
-      {/* Bottom Netflix-style red / split badges */}
+      {/* Bottom app-themed gold / emerald badges */}
       {item.newEpisode ? (
         <div className="pointer-events-none absolute bottom-0 inset-x-0 z-20 flex flex-col items-center">
-          <span className="px-2 py-[2px] rounded-t-sm bg-[#e50914] text-[8.5px] font-extrabold text-white leading-tight whitespace-nowrap">
+          <span className="px-2 py-[2px] rounded-t-sm bg-gradient-to-b from-[#52d914] to-[#2c9607] text-[8.5px] font-extrabold text-white leading-tight whitespace-nowrap">
             New Episode
           </span>
-          <span className="w-full py-[2.5px] bg-white text-[8.5px] font-extrabold text-black text-center leading-tight whitespace-nowrap">
+          <span className="w-full py-[2.5px] bg-[#fff49c] text-[8.5px] font-extrabold text-[#053524] text-center leading-tight whitespace-nowrap">
             Watch Now
           </span>
         </div>
       ) : item.recentlyAdded ? (
         <div className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20">
-          <span className="block px-2 py-[2.5px] rounded-t-sm bg-[#e50914] text-[8.5px] sm:text-[9px] font-extrabold text-white leading-tight whitespace-nowrap shadow">
+          <span className="block px-2 py-[2.5px] rounded-t-sm bg-gradient-to-b from-[#ffe26a] to-[#e59200] text-[8.5px] sm:text-[9px] font-extrabold text-[#4a1e00] leading-tight whitespace-nowrap shadow">
             Recently added
           </span>
         </div>
@@ -388,9 +379,7 @@ const PosterCard: React.FC<{
 );
 
 export const StudioModal: React.FC<StudioModalProps> = ({
-  unreadMailCount,
   onClose,
-  onOpenMail,
   onToast,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -507,9 +496,9 @@ export const StudioModal: React.FC<StudioModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[85] bg-black text-white flex flex-col select-none">
-      {/* Top Bar */}
-      <header className="shrink-0 h-14 px-3 sm:px-6 bg-black/95 border-b border-white/10 flex items-center justify-between gap-3 z-30">
+    <div className="fixed inset-0 z-[85] lobby-felt-bg text-white flex flex-col select-none">
+      {/* Top Bar — App emerald & gold style, no N logo, no mailbox */}
+      <header className="shrink-0 h-14 px-3 sm:px-6 bg-gradient-to-b from-[#0d6042]/95 via-[#07442f] to-[#042c1f] border-b border-emerald-300/30 flex items-center justify-between gap-3 z-30 shadow-md">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -518,67 +507,50 @@ export const StudioModal: React.FC<StudioModalProps> = ({
               onClose();
             }}
             aria-label="Back to lobby"
-            className="w-10 h-10 -ml-1 rounded-full flex items-center justify-center text-white hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0"
+            className="w-10 h-10 -ml-1 rounded-full flex items-center justify-center text-[#fff49c] hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
-            <NetflixMark className="w-3.5 h-5" />
-            <span className="text-[15px] font-black tracking-[0.16em] text-white">STUDIO</span>
-          </div>
+          <span className="font-arcade text-[21px] tracking-[0.06em] text-[#ffe87a] drop-shadow-[0_2px_0_#05261a] whitespace-nowrap shrink-0">
+            STUDIO
+          </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              soundFX.playClick();
-              setSearchOpen((prev) => !prev);
-            }}
-            aria-label="Search titles"
-            className={`w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${
-              searchOpen ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10'
-            }`}
-          >
-            <Search className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              soundFX.playClick();
-              onOpenMail();
-            }}
-            aria-label="Open inbox rewards"
-            className="relative w-10 h-10 rounded-full flex items-center justify-center text-white/85 hover:bg-white/10 transition cursor-pointer"
-          >
-            <Mail className="w-5 h-5" />
-            {unreadMailCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#e50914] text-[9px] font-black text-white flex items-center justify-center tabular-nums">
-                {unreadMailCount}
-              </span>
-            )}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            soundFX.playClick();
+            setSearchOpen((prev) => !prev);
+          }}
+          aria-label="Search titles"
+          className={`w-10 h-10 rounded-full border border-emerald-200/30 flex items-center justify-center transition cursor-pointer shrink-0 ${
+            searchOpen
+              ? 'bg-[#ffc700] text-[#4a1e00]'
+              : 'bg-[#053524] text-[#fff49c] hover:brightness-110'
+          }`}
+        >
+          <Search className="w-5 h-5" />
+        </button>
       </header>
 
       {/* Optional Search Bar */}
       {searchOpen && (
-        <div className="shrink-0 bg-[#0d0d0d] border-b border-white/10 px-3 sm:px-6 py-2.5">
+        <div className="shrink-0 bg-[#053524]/95 border-b border-emerald-300/25 px-3 sm:px-6 py-2.5">
           <div className="max-w-7xl mx-auto flex items-center gap-2">
-            <Search className="w-4 h-4 text-neutral-400 shrink-0" />
+            <Search className="w-4 h-4 text-[#ffe87a] shrink-0" />
             <input
               type="text"
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search shows, movies, Hindi, thriller..."
-              className="flex-1 bg-transparent text-sm text-white placeholder:text-neutral-500 focus:outline-none"
+              className="flex-1 bg-transparent text-sm text-white placeholder:text-emerald-200/55 focus:outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="text-neutral-400 hover:text-white p-1 cursor-pointer"
+                className="text-emerald-200/75 hover:text-white p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -587,7 +559,7 @@ export const StudioModal: React.FC<StudioModalProps> = ({
           {searchQuery.trim().length > 0 && (
             <div className="max-w-7xl mx-auto mt-3 flex gap-3 overflow-x-auto pb-1 no-scrollbar">
               {filteredResults.length === 0 ? (
-                <p className="text-xs text-neutral-400 py-2">No titles found for “{searchQuery}”.</p>
+                <p className="text-xs text-emerald-100/75 py-2">No titles found for “{searchQuery}”.</p>
               ) : (
                 filteredResults.map((item) => (
                   <PosterCard
@@ -613,9 +585,9 @@ export const StudioModal: React.FC<StudioModalProps> = ({
         className="flex-1 overflow-y-auto overflow-x-hidden modal-scroll pb-10"
       >
         <div className="max-w-7xl mx-auto">
-          {/* Featured Hero Preview Section (Screenshot 1 layout) */}
-          <section className="relative bg-black">
-            <div className="relative w-full aspect-[16/10] sm:aspect-[16/7.2] bg-[#0e0e0e] overflow-hidden">
+          {/* Featured Hero Preview Section */}
+          <section className="relative bg-gradient-to-b from-[#063525]/80 via-[#05291c]/85 to-transparent border-b border-emerald-300/15">
+            <div className="relative w-full aspect-[16/10] sm:aspect-[16/7.2] bg-[#042419] overflow-hidden">
               {heroBg && !heroImgFailed ? (
                 <img
                   src={heroBg}
@@ -628,37 +600,37 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                 <PosterArtBackdrop item={featured} />
               )}
 
-              {/* Cinematic gradient scrims */}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/25 to-black/30" />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/70 via-transparent to-black/25" />
+              {/* App emerald gradient scrims */}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#052b1e] via-[#052b1e]/25 to-[#042419]/30" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#042419]/75 via-transparent to-[#042419]/25" />
 
-              {/* Left title lockup matching Screenshot 1 */}
+              {/* Left title lockup */}
               <div className="pointer-events-none absolute left-4 sm:left-8 bottom-14 sm:bottom-16 z-10 max-w-[60%]">
                 <StylizedTitleLockup item={featured} />
               </div>
 
-              {/* Center circular play trigger (with amber/white ring like Screenshot 1) */}
+              {/* Center circular play trigger */}
               <button
                 type="button"
                 onClick={() => openPlayer('trailer', 0)}
                 aria-label={`Play trailer for ${featured.title}`}
-                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[68px] h-[68px] sm:w-[82px] sm:h-[82px] rounded-full bg-black/45 border-[2.5px] border-white/90 ring-2 ring-[#f59e0b]/85 flex items-center justify-center hover:scale-105 active:scale-95 transition cursor-pointer shadow-[0_6px_28px_rgba(0,0,0,0.7)]"
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[68px] h-[68px] sm:w-[82px] sm:h-[82px] rounded-full bg-[#053524]/65 border-[2.5px] border-[#fff8b0] ring-2 ring-[#ffc700]/80 flex items-center justify-center hover:scale-105 active:scale-95 transition cursor-pointer shadow-[0_6px_28px_rgba(0,0,0,0.65)]"
               >
-                <Play className="w-7 h-7 sm:w-9 sm:h-9 text-white fill-white ml-1" />
+                <Play className="w-7 h-7 sm:w-9 sm:h-9 text-[#ffe87a] fill-[#ffe87a] ml-1" />
               </button>
 
               {/* Bottom-left Trailer chip */}
               <button
                 type="button"
                 onClick={() => openPlayer('trailer', 0)}
-                className="absolute left-3 sm:left-6 bottom-3 z-20 px-3 py-1.5 rounded bg-black/80 border border-white/20 text-xs font-bold text-white hover:bg-neutral-900 active:scale-95 transition cursor-pointer whitespace-nowrap"
+                className="absolute left-3 sm:left-6 bottom-3 z-20 px-3 py-1.5 rounded-lg bg-[#053524]/85 border border-emerald-200/35 text-xs font-bold text-[#fff49c] hover:brightness-110 active:scale-95 transition cursor-pointer whitespace-nowrap"
               >
                 Trailer
               </button>
 
-              {/* Bottom-center red Recently added badge */}
+              {/* Bottom-center gold Recently added badge */}
               {featured.recentlyAdded && (
-                <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-0 z-20 px-3.5 py-1 rounded-t-sm bg-[#e50914] text-xs sm:text-sm font-extrabold text-white whitespace-nowrap shadow">
+                <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-0 z-20 px-3.5 py-1 rounded-t-md bg-gradient-to-b from-[#ffe26a] to-[#e59200] text-xs sm:text-sm font-extrabold text-[#4a1e00] whitespace-nowrap shadow">
                   Recently added
                 </span>
               )}
@@ -666,32 +638,29 @@ export const StudioModal: React.FC<StudioModalProps> = ({
 
             {/* Hero Details Block */}
             <div className="px-3.5 sm:px-6 pt-4 pb-5">
-              <div className="flex items-center gap-1.5 mb-1">
-                <NetflixMark className="w-3 h-5" />
-                <span className="text-[11px] font-bold tracking-[0.26em] text-neutral-300">
-                  {featured.format}
-                </span>
+              <div className="text-[11px] font-bold tracking-[0.22em] text-[#ffd541] mb-1">
+                {featured.format}
               </div>
 
-              <h1 className="text-[22px] sm:text-[32px] font-bold tracking-tight text-white leading-tight">
+              <h1 className="text-[22px] sm:text-[32px] font-extrabold tracking-tight text-white leading-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
                 {featured.title}
               </h1>
 
-              {/* Metadata line matching Screenshot 1 */}
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-neutral-200 tabular-nums">
-                <span className="font-bold text-[#46d369]">{featured.matchPercent}% match</span>
+              {/* Metadata line */}
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-emerald-50/90 tabular-nums">
+                <span className="font-bold text-[#86f528]">{featured.matchPercent}% match</span>
                 <span>{featured.year}</span>
-                <span className="px-1.5 py-[1px] rounded-[3px] bg-white/15 text-[10.5px] font-semibold text-neutral-100 leading-tight">
+                <span className="px-1.5 py-[1px] rounded-[4px] bg-[#053524]/80 border border-emerald-300/30 text-[10.5px] font-semibold text-emerald-100 leading-tight">
                   {featured.rating}
                 </span>
                 <span>{featured.durationLabel}</span>
-                <span className="px-1.5 py-[1px] rounded-[3px] border border-white/40 text-[10px] font-bold text-neutral-200 leading-tight">
+                <span className="px-1.5 py-[1px] rounded-[4px] border border-[#ffd541]/55 text-[10px] font-bold text-[#ffe87a] leading-tight">
                   {featured.quality}
                 </span>
               </div>
 
-              {/* Language selector tabs with active red underline */}
-              <div className="mt-3.5 flex items-center gap-5 overflow-x-auto border-b border-white/10 pb-0.5 no-scrollbar">
+              {/* Language selector tabs with active gold underline */}
+              <div className="mt-3.5 flex items-center gap-5 overflow-x-auto border-b border-emerald-300/20 pb-0.5 no-scrollbar">
                 {featured.languages.map((lang) => {
                   const active = lang === selectedLang;
                   return (
@@ -703,34 +672,34 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                         setSelectedLang(lang);
                       }}
                       className={`relative pb-2.5 text-[13px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1 transition cursor-pointer ${
-                        active ? 'text-white' : 'text-neutral-400 hover:text-neutral-200'
+                        active ? 'text-[#ffe87a]' : 'text-emerald-100/70 hover:text-white'
                       }`}
                     >
-                      {active && <Play className="w-2.5 h-2.5 fill-white text-white" />}
+                      {active && <Play className="w-2.5 h-2.5 fill-[#ffe87a] text-[#ffe87a]" />}
                       <span>{lang}</span>
                       {active && (
-                        <span className="absolute inset-x-0 bottom-0 h-[2.5px] bg-[#e50914] rounded-full" />
+                        <span className="absolute inset-x-0 bottom-0 h-[2.5px] bg-[#ffc700] rounded-full" />
                       )}
                     </button>
                   );
                 })}
               </div>
 
-              {/* Full-width Crisp White Play Button */}
+              {/* Full-width App-Themed Gold 3D Play Button */}
               <button
                 type="button"
                 onClick={() => openPlayer('episode', activeEpisodeIdx)}
-                className="mt-3.5 w-full h-11 sm:h-12 rounded-[4px] bg-white hover:bg-neutral-200 active:scale-[0.99] text-black font-bold text-[15px] flex items-center justify-center gap-2 transition cursor-pointer shadow"
+                className="btn-addcash-3d mt-3.5 w-full h-11 sm:h-12 rounded-xl text-[#4a1e00] font-black text-[15px] flex items-center justify-center gap-2 active:scale-[0.99] transition cursor-pointer"
               >
-                <Play className="w-5 h-5 fill-black text-black" />
+                <Play className="w-5 h-5 fill-[#4a1e00] text-[#4a1e00]" />
                 <span>Play</span>
               </button>
 
               {/* Compact synopsis & interactive actions */}
-              <p className="mt-3 text-[13px] leading-relaxed text-neutral-300 max-w-3xl">
+              <p className="mt-3 text-[13px] leading-relaxed text-emerald-50/90 max-w-3xl">
                 {featured.synopsis}
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-2 text-[11.5px] text-neutral-400">
+              <div className="mt-2 flex flex-wrap items-center gap-x-2 text-[11.5px] text-emerald-200/80">
                 <span>{featured.genres.join(' · ')}</span>
                 <span aria-hidden="true">·</span>
                 <span>Starring: {featured.cast.join(', ')}</span>
@@ -740,10 +709,10 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleMyList(featured.id)}
-                  className="flex flex-col items-center gap-1 text-[11px] font-semibold text-neutral-300 hover:text-white cursor-pointer min-w-[52px]"
+                  className="flex flex-col items-center gap-1 text-[11px] font-semibold text-emerald-100/85 hover:text-[#ffe87a] cursor-pointer min-w-[52px]"
                 >
                   {inList ? (
-                    <Check className="w-5 h-5 text-[#e50914]" />
+                    <Check className="w-5 h-5 text-[#ffd541]" />
                   ) : (
                     <Bookmark className="w-5 h-5" />
                   )}
@@ -752,15 +721,15 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleLike(featured.id)}
-                  className="flex flex-col items-center gap-1 text-[11px] font-semibold text-neutral-300 hover:text-white cursor-pointer min-w-[52px]"
+                  className="flex flex-col items-center gap-1 text-[11px] font-semibold text-emerald-100/85 hover:text-[#ffe87a] cursor-pointer min-w-[52px]"
                 >
-                  <ThumbsUp className={`w-5 h-5 ${isLiked ? 'text-[#46d369] fill-[#46d369]/25' : ''}`} />
+                  <ThumbsUp className={`w-5 h-5 ${isLiked ? 'text-[#86f528] fill-[#86f528]/25' : ''}`} />
                   <span>{isLiked ? 'Liked' : 'Rate'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openPlayer('trailer', 0)}
-                  className="flex flex-col items-center gap-1 text-[11px] font-semibold text-neutral-300 hover:text-white cursor-pointer min-w-[52px]"
+                  className="flex flex-col items-center gap-1 text-[11px] font-semibold text-emerald-100/85 hover:text-[#ffe87a] cursor-pointer min-w-[52px]"
                 >
                   <Play className="w-5 h-5" />
                   <span>Trailer</span>
@@ -771,8 +740,10 @@ export const StudioModal: React.FC<StudioModalProps> = ({
 
           {/* My List Row (if any saved) */}
           {myList.length > 0 && (
-            <section className="mt-4 px-3.5 sm:px-6">
-              <h2 className="text-[16px] sm:text-[18px] font-bold text-white mb-2.5">My List</h2>
+            <section className="mt-5 px-3.5 sm:px-6">
+              <h2 className="text-[16px] sm:text-[18px] font-extrabold text-[#ffe87a] drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)] mb-2.5">
+                My List
+              </h2>
               <div className="flex gap-2.5 sm:gap-3 overflow-x-auto pb-2 no-scrollbar">
                 {myList.map((id) => {
                   const item = STUDIO_TITLES[id];
@@ -790,8 +761,8 @@ export const StudioModal: React.FC<StudioModalProps> = ({
             </section>
           )}
 
-          {/* Netflix Catalog Rows (Screenshots 2 & 4) */}
-          <div className="space-y-6 mt-2">
+          {/* Catalog Rows */}
+          <div className="space-y-6 mt-5">
             {STUDIO_ROWS.map((row) => (
               <StudioCarouselRow
                 key={row.id}
@@ -808,9 +779,9 @@ export const StudioModal: React.FC<StudioModalProps> = ({
 
       {/* Fullscreen In-App Preview Player Overlay */}
       {playerOpen && (
-        <div className="fixed inset-0 z-[110] bg-black text-white flex flex-col">
+        <div className="fixed inset-0 z-[110] bg-[#041d14] text-white flex flex-col">
           {/* Player Top Bar */}
-          <div className="shrink-0 h-14 px-3 sm:px-6 bg-gradient-to-b from-black/95 to-transparent flex items-center justify-between gap-2">
+          <div className="shrink-0 h-14 px-3 sm:px-6 bg-gradient-to-b from-[#07442f] to-[#042419] border-b border-emerald-300/25 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
@@ -818,7 +789,7 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                 setPlayerOpen(false);
               }}
               aria-label="Close player"
-              className="flex items-center gap-2 text-sm font-semibold text-white hover:text-neutral-300 cursor-pointer"
+              className="flex items-center gap-2 text-sm font-bold text-[#ffe87a] hover:text-white cursor-pointer"
             >
               <ArrowLeft className="w-5 h-5" />
               <span className="truncate max-w-[200px] sm:max-w-md">
@@ -826,7 +797,7 @@ export const StudioModal: React.FC<StudioModalProps> = ({
               </span>
             </button>
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] font-semibold text-neutral-300 hidden sm:inline">
+              <span className="text-[11px] font-semibold text-emerald-100/85 hidden sm:inline">
                 Audio: {selectedLang}
               </span>
               <button
@@ -836,7 +807,7 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                   setIsMuted((m) => !m);
                 }}
                 aria-label={isMuted ? 'Unmute preview' : 'Mute preview'}
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-full bg-[#053524] border border-emerald-200/30 hover:brightness-110 flex items-center justify-center text-[#fff49c] cursor-pointer"
               >
                 {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
               </button>
@@ -844,8 +815,8 @@ export const StudioModal: React.FC<StudioModalProps> = ({
           </div>
 
           {/* Video Stage */}
-          <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-black px-2 sm:px-6">
-            <div className="relative w-full max-w-5xl aspect-video rounded-md overflow-hidden bg-[#111] shadow-2xl">
+          <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-[#031911] px-2 sm:px-6">
+            <div className="relative w-full max-w-5xl aspect-video rounded-xl overflow-hidden bg-[#053524] ring-1 ring-emerald-300/30 shadow-2xl">
               {heroBg && !heroImgFailed ? (
                 <img
                   src={heroBg}
@@ -859,7 +830,7 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                 <PosterArtBackdrop item={featured} />
               )}
 
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/35" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#042419]/88 via-black/20 to-[#042419]/35" />
 
               {/* Center Playback Controls */}
               <div className="absolute inset-0 flex items-center justify-center gap-6 sm:gap-10">
@@ -870,7 +841,7 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                     setProgress((p) => Math.max(0, p - 8));
                   }}
                   aria-label="Rewind 10 seconds"
-                  className="w-11 h-11 rounded-full bg-black/55 border border-white/25 flex items-center justify-center hover:bg-black/80 cursor-pointer"
+                  className="w-11 h-11 rounded-full bg-[#053524]/75 border border-emerald-200/35 text-[#fff49c] flex items-center justify-center hover:brightness-110 cursor-pointer"
                 >
                   <RotateCcw className="w-5 h-5" />
                 </button>
@@ -881,12 +852,12 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                     setIsPlaying((p) => !p);
                   }}
                   aria-label={isPlaying ? 'Pause' : 'Play'}
-                  className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 active:scale-95 transition cursor-pointer shadow-xl"
+                  className="btn-addcash-3d w-16 h-16 rounded-full text-[#4a1e00] flex items-center justify-center hover:scale-105 active:scale-95 transition cursor-pointer"
                 >
                   {isPlaying ? (
-                    <Pause className="w-7 h-7 fill-black" />
+                    <Pause className="w-7 h-7 fill-[#4a1e00]" />
                   ) : (
-                    <Play className="w-7 h-7 fill-black ml-1" />
+                    <Play className="w-7 h-7 fill-[#4a1e00] ml-1" />
                   )}
                 </button>
                 <button
@@ -896,7 +867,7 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                     setProgress((p) => Math.min(100, p + 8));
                   }}
                   aria-label="Forward 10 seconds"
-                  className="w-11 h-11 rounded-full bg-black/55 border border-white/25 flex items-center justify-center hover:bg-black/80 cursor-pointer"
+                  className="w-11 h-11 rounded-full bg-[#053524]/75 border border-emerald-200/35 text-[#fff49c] flex items-center justify-center hover:brightness-110 cursor-pointer"
                 >
                   <RotateCw className="w-5 h-5" />
                 </button>
@@ -904,15 +875,15 @@ export const StudioModal: React.FC<StudioModalProps> = ({
 
               {/* Caption / Tagline */}
               <div className="absolute bottom-14 inset-x-4 text-center pointer-events-none">
-                <p className="inline-block bg-black/70 px-3 py-1 rounded text-xs sm:text-sm font-semibold text-white">
+                <p className="inline-block bg-[#053524]/85 border border-amber-300/35 px-3 py-1 rounded text-xs sm:text-sm font-semibold text-[#fff49c]">
                   {featured.tagline}
                 </p>
               </div>
 
               {/* Scrubber Bar */}
-              <div className="absolute bottom-0 inset-x-0 p-3 sm:p-4 bg-gradient-to-t from-black via-black/75 to-transparent">
+              <div className="absolute bottom-0 inset-x-0 p-3 sm:p-4 bg-gradient-to-t from-[#042419] via-[#042419]/80 to-transparent">
                 <div className="flex items-center gap-3">
-                  <span className="text-[11px] font-semibold tabular-nums text-neutral-300 w-10">
+                  <span className="text-[11px] font-semibold tabular-nums text-emerald-100 w-10">
                     {formatTime(progress)}
                   </span>
                   <input
@@ -923,9 +894,9 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                     value={progress}
                     onChange={(e) => setProgress(Number(e.target.value))}
                     aria-label="Playback timeline"
-                    className="flex-1 accent-[#e50914] h-1.5 cursor-pointer"
+                    className="flex-1 accent-[#ffc700] h-1.5 cursor-pointer"
                   />
-                  <span className="text-[11px] font-semibold tabular-nums text-neutral-300 w-10 text-right">
+                  <span className="text-[11px] font-semibold tabular-nums text-emerald-100 w-10 text-right">
                     {playerMode === 'trailer' ? '2:28' : activeEpisode.duration}
                   </span>
                 </div>
@@ -934,10 +905,10 @@ export const StudioModal: React.FC<StudioModalProps> = ({
           </div>
 
           {/* Episode & Language Strip below player */}
-          <div className="shrink-0 max-h-[34vh] overflow-y-auto modal-scroll bg-[#0a0a0a] border-t border-white/10 px-3.5 sm:px-6 py-3.5">
+          <div className="shrink-0 max-h-[34vh] overflow-y-auto modal-scroll bg-[#053524] border-t border-emerald-300/25 px-3.5 sm:px-6 py-3.5">
             <div className="max-w-5xl mx-auto">
               <div className="flex items-center justify-between gap-2 mb-2.5">
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-extrabold text-[#ffe87a]">
                   {featured.format === 'FILM' ? 'Stream Options' : 'Episodes'}
                 </h3>
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -951,8 +922,8 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                       }}
                       className={`px-2.5 py-1 rounded text-[11px] font-bold whitespace-nowrap cursor-pointer ${
                         selectedLang === lang
-                          ? 'bg-[#e50914] text-white'
-                          : 'bg-white/10 text-neutral-300 hover:bg-white/20'
+                          ? 'bg-[#ffc700] text-[#4a1e00]'
+                          : 'bg-[#042419] border border-emerald-300/25 text-emerald-100 hover:brightness-110'
                       }`}
                     >
                       {lang}
@@ -969,20 +940,20 @@ export const StudioModal: React.FC<StudioModalProps> = ({
                       key={ep.number}
                       type="button"
                       onClick={() => openPlayer('episode', idx)}
-                      className={`w-full text-left rounded-md p-2.5 transition flex items-start justify-between gap-3 cursor-pointer ${
+                      className={`w-full text-left rounded-lg p-2.5 transition flex items-start justify-between gap-3 cursor-pointer ${
                         active
-                          ? 'bg-white/15 ring-1 ring-[#e50914]'
-                          : 'bg-white/5 hover:bg-white/10'
+                          ? 'bg-[#0d6042]/70 ring-1 ring-[#ffc700]'
+                          : 'bg-[#042419]/80 hover:bg-[#08442f]'
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="text-xs sm:text-[13px] font-bold text-white flex items-center gap-1.5">
-                          <Play className={`w-3 h-3 shrink-0 ${active ? 'text-[#e50914] fill-[#e50914]' : 'text-neutral-400'}`} />
+                          <Play className={`w-3 h-3 shrink-0 ${active ? 'text-[#ffd541] fill-[#ffd541]' : 'text-emerald-200'}`} />
                           <span className="truncate">{ep.title}</span>
                         </div>
-                        <p className="mt-1 text-[11px] text-neutral-400 line-clamp-2">{ep.summary}</p>
+                        <p className="mt-1 text-[11px] text-emerald-100/80 line-clamp-2">{ep.summary}</p>
                       </div>
-                      <span className="text-[11px] text-neutral-400 font-semibold shrink-0 tabular-nums">
+                      <span className="text-[11px] text-[#ffe87a] font-semibold shrink-0 tabular-nums">
                         {ep.duration}
                       </span>
                     </button>
@@ -1014,7 +985,7 @@ const StudioCarouselRow: React.FC<{
   return (
     <section className="px-3.5 sm:px-6">
       <div className="flex items-center justify-between mb-2.5">
-        <h2 className="text-[16px] sm:text-[19px] font-bold text-white tracking-tight">
+        <h2 className="text-[16px] sm:text-[19px] font-extrabold text-[#ffe87a] tracking-tight drop-shadow-[0_1.5px_2px_rgba(0,0,0,0.55)]">
           {heading}
         </h2>
         <div className="hidden sm:flex items-center gap-1">
@@ -1022,7 +993,7 @@ const StudioCarouselRow: React.FC<{
             type="button"
             onClick={() => nudge(-1)}
             aria-label={`Scroll ${heading} left`}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 rounded-full bg-[#053524] border border-emerald-200/30 text-[#fff49c] hover:brightness-110 flex items-center justify-center cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -1030,7 +1001,7 @@ const StudioCarouselRow: React.FC<{
             type="button"
             onClick={() => nudge(1)}
             aria-label={`Scroll ${heading} right`}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 rounded-full bg-[#053524] border border-emerald-200/30 text-[#fff49c] hover:brightness-110 flex items-center justify-center cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

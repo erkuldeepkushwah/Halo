@@ -1396,9 +1396,7 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
 
             {activeModal === 'studio' && (
               <StudioModal
-                unreadMailCount={unreadMailCount}
                 onClose={() => setActiveModal(null)}
-                onOpenMail={() => setActiveModal('mail')}
                 onToast={flashToast}
               />
             )}
