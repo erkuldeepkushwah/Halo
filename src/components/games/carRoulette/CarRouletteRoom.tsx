@@ -1368,12 +1368,12 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
         {showVictory && winnerBrand && (
           <div className="pointer-events-none absolute inset-0 z-40 bg-black/68 flex flex-col items-center justify-center px-4">
             <div className="w-full flex flex-col items-center animate-victory-pop">
-              <div className="relative flex items-center justify-center">
+              <div className="relative w-[270px] flex items-center justify-center">
                 <img
                   src="/assets/sprites/car/car_showdown.png"
                   alt={CAR_MAP[winnerBrand].name}
                   referrerPolicy="no-referrer"
-                  className="w-[245px] h-auto object-contain drop-shadow-[0_10px_24px_rgba(0,180,255,0.65)]"
+                  className="w-full h-auto object-contain drop-shadow-[0_10px_24px_rgba(0,180,255,0.65)]"
                 />
                 <img
                   src={CAR_MAP[winnerBrand].logo}
@@ -1381,12 +1381,16 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                   referrerPolicy="no-referrer"
                   className="absolute -left-2 -top-2 w-12 h-12 rounded-full object-contain drop-shadow-[0_0_12px_rgba(255,255,255,0.9)]"
                 />
-                <span
-                  className="absolute right-1 bottom-2 font-arcade text-[40px] text-[#ffe23b] leading-none"
-                  style={{ textShadow: '0 2px 0 #5c3300, 0 4px 12px rgba(0,0,0,0.85)' }}
+                <div
+                  className="absolute left-[68%] right-[2%] top-[46%] bottom-[4%] rounded-xl bg-gradient-to-b from-[#0b2a66] via-[#071a44] to-[#04102b] border-2 border-[#ffe23b] shadow-[0_0_18px_rgba(0,180,255,0.65),0_4px_12px_rgba(0,0,0,0.9)] flex items-center justify-center"
                 >
-                  x{CAR_MAP[winnerBrand].multiplier}
-                </span>
+                  <span
+                    className="font-arcade text-[34px] text-[#ffe23b] leading-none tabular-nums"
+                    style={{ textShadow: '0 2px 0 #5c3300, 0 3px 8px rgba(0,0,0,0.85)' }}
+                  >
+                    x{CAR_MAP[winnerBrand].multiplier}
+                  </span>
+                </div>
               </div>
 
               <div className="mt-2 w-[92%] py-2.5 bg-gradient-to-r from-transparent via-[#0b8cff] to-transparent border-y border-cyan-300/60 text-center shadow-[0_0_30px_rgba(11,140,255,0.85)]">

@@ -153,7 +153,7 @@ function useAnimatedTokens(
   game: Game | undefined,
   room: Room | undefined,
   onCaptureCoord?: (coord: Coord) => void,
-  onHomeReached?: () => void
+  onHomeReached?: (allHome: boolean) => void
 ) {
   const previous = useRef<number[][] | null>(null);
   const roomRef = useRef(room);
@@ -233,7 +233,8 @@ function useAnimatedTokens(
       } else {
         if (move.end === HOME_STEP) {
           soundFX.playLudoLanding();
-          onHomeRef.current?.();
+          const allHome = target[move.seat].every((s) => s >= HOME_STEP);
+          onHomeRef.current?.(allHome);
         }
         setAnimating(false);
       }
@@ -389,8 +390,8 @@ export function OnlineLudo({
     }, durationMs);
   }, []);
 
-  const handleHomeReached = useCallback(() => {
-    flashBanner('HOME +56! FREE DICE ROLL!', 1800);
+  const handleHomeReached = useCallback((allHome: boolean) => {
+    flashBanner(allHome ? 'ALL 4 HOME! FINISHED!' : 'HOME +56! FREE DICE ROLL!', 1800);
   }, [flashBanner]);
 
   const handleCaptureCoord = useCallback(

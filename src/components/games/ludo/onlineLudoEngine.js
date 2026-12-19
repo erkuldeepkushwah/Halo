@@ -149,10 +149,16 @@ function winnerByScore(players, state) {
   return 0;
 }
 
+const allTokensHome = tokens => Array.isArray(tokens) && tokens.every(step => step >= HOME_STEP);
+
 function nextEligibleTurn(state, count, fromIdx, isMagic = false) {
   for (let offset = 1; offset <= count; offset++) {
     const idx = (fromIdx + offset) % count;
-    if ((state.skips[idx] || 0) < MAX_SKIPS && (isMagic || (state.movesUsed[idx] || 0) < TOTAL_MOVES)) {
+    if (
+      (state.skips[idx] || 0) < MAX_SKIPS &&
+      !allTokensHome(state.tokens[idx]) &&
+      (isMagic || (state.movesUsed[idx] || 0) < TOTAL_MOVES)
+    ) {
       return idx;
     }
   }
@@ -187,7 +193,7 @@ function advance(players, state, now, grantBonus = false, isMagic = false) {
     }
   }
 
-  if (grantBonus && (state.skips[state.turn] || 0) < MAX_SKIPS) {
+  if (grantBonus && (state.skips[state.turn] || 0) < MAX_SKIPS && !allTokensHome(state.tokens[state.turn])) {
     state.phase = 'roll';
     state.bonus = true;
     state.deadline = now + TURN_MS;

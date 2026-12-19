@@ -301,3 +301,56 @@ test('online magic mode: shifting pickups, Breaker wall block & smash, +1 extra 
   assert.equal(r.state.magic.barriers.length, 0);
 });
 
+test('2v2 magic mode: player with all 4 tokens home gets no bonus roll and is skipped on future turns', () => {
+  let r = magicRoom('2v2');
+  // Seat 0 (team 0) has 3 tokens home and 1 token 1 step from home; teammate seat 2 still has tokens in play
+  r.state.tokens[0] = [56, 56, 56, 55];
+  r.state.tokens[2] = [10, -1, -1, -1];
+  r.state.tokens[1] = [10, -1, -1, -1];
+  r.state.tokens[3] = [10, -1, -1, -1];
+  r.state.magic.inventory[0].plus1 = 1;
+
+  // Even with +1 armed, sending the 4th token home passes the turn straight to seat 1 (no bonus roll)
+  r = updateGame(r, 'plus1', 'u0', 0, null, 0, 1100);
+  r = updateGame(r, 'roll', 'u0', 1, null, 1, 1200);
+  r = updateGame(r, 'move', 'u0', 2, 3, 0, 1300);
+  assert.deepEqual(r.state.tokens[0], [56, 56, 56, 56]);
+  assert.equal(r.status, 'playing');
+  assert.equal(r.state.turn, 1);
+  assert.equal(r.state.bonus, false);
+  assert.equal(r.state.magic.extraArmed, false);
+
+  // Rotate seats 1 -> 2 -> 3 -> must skip seat 0 and go straight to seat 1
+  r = updateGame(r, 'roll', 'u1', 3, null, 2, 1400);
+  r = updateGame(r, 'move', 'u1', 4, 0, 0, 1500);
+  assert.equal(r.state.turn, 2);
+
+  r = updateGame(r, 'roll', 'u2', 5, null, 2, 1600);
+  r = updateGame(r, 'move', 'u2', 6, 0, 0, 1700);
+  assert.equal(r.state.turn, 3);
+
+  r = updateGame(r, 'roll', 'u3', 7, null, 2, 1800);
+  r = updateGame(r, 'move', 'u3', 8, 0, 0, 1900);
+  assert.equal(r.state.turn, 1);
+});
+
+test('2v2 classic mode: player with all 4 tokens home is skipped on future turns', () => {
+  let r = room('2v2', makeDeck([1, 2, 2, 2]));
+  r.state.tokens[0] = [56, 56, 56, 55];
+  r.state.tokens[2] = [10, 0, 0, 0];
+  r = updateGame(r, 'roll', 'u0', 0, null, 1, 1100);
+  r = updateGame(r, 'move', 'u0', 1, 3, 0, 1200);
+  assert.equal(r.status, 'playing');
+  assert.equal(r.state.turn, 1);
+  assert.equal(r.state.bonus, false);
+
+  r = updateGame(r, 'roll', 'u1', 2, null, 2, 1300);
+  r = updateGame(r, 'move', 'u1', 3, 0, 0, 1400);
+  r = updateGame(r, 'roll', 'u2', 4, null, 2, 1500);
+  r = updateGame(r, 'move', 'u2', 5, 0, 0, 1600);
+  r = updateGame(r, 'roll', 'u3', 6, null, 2, 1700);
+  r = updateGame(r, 'move', 'u3', 7, 0, 0, 1800);
+  assert.equal(r.state.turn, 1);
+});
+
+

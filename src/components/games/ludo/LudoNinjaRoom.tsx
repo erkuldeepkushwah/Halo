@@ -81,6 +81,10 @@ type TurnPhase = 'waiting_roll' | 'rolling' | 'choose_token' | 'animating' | 'fi
 
 const CAPTURE_ASSIST_CHANCE = 0.3;
 
+function isSeatAllHome(seat: LudoSeat): boolean {
+  return seat.tokens.every((t) => t.step >= HOME_STEP);
+}
+
 /** Return a legal perimeter roll that lands on an opponent outside every safe square. */
 function findTargetCaptureRoll(
   seats: readonly LudoSeat[],
@@ -418,6 +422,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const magicInventoryRef = useRef<MagicInventoryByColor>(magicInventory);
   const extraTurnArmedRef = useRef<boolean>(extraTurnArmed);
   const consecutiveSixesRef = useRef<number>(0);
+  const finishOrderRef = useRef<LudoColor[]>([]);
   const isVisibleRef = useRef(isVisible);
   isVisibleRef.current = isVisible;
 
@@ -454,8 +459,16 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       phaseRef.current = 'finished';
       setPhase('finished');
 
+      const order = finishOrderRef.current;
       const ranked = [...finalSeats].sort((a, b) => {
         if (a.hasLeft !== b.hasLeft) return a.hasLeft ? 1 : -1;
+        const ai = order.indexOf(a.color);
+        const bi = order.indexOf(b.color);
+        if (ai !== -1 || bi !== -1) {
+          if (ai === -1) return 1;
+          if (bi === -1) return -1;
+          return ai - bi;
+        }
         if (b.score !== a.score) return b.score - a.score;
         if (b.homesReached !== a.homesReached) return b.homesReached - a.homesReached;
         return b.cutsMade - a.cutsMade;
@@ -521,7 +534,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       for (let offset = 1; offset <= n; offset++) {
         const idx = (fromIdx + offset) % n;
         const s = currentSeats[idx];
-        if (!s.hasLeft && (isMagic || s.movesUsed < TOTAL_MOVES)) {
+        if (!s.hasLeft && !isSeatAllHome(s) && (isMagic || s.movesUsed < TOTAL_MOVES)) {
           return idx;
         }
       }
@@ -536,28 +549,42 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       const currIdx = turnIndexRef.current;
       const currSeat = currentSeats[currIdx];
 
-      // Check if only 1 non-left player remains
-      const activeSeats = currentSeats.filter((s) => !s.hasLeft);
-      if (activeSeats.length <= 1) {
+      // Track exact order in which active players bring all 4 tokens Home
+      for (const s of currentSeats) {
+        if (!s.hasLeft && isSeatAllHome(s) && !finishOrderRef.current.includes(s.color)) {
+          finishOrderRef.current = [...finishOrderRef.current, s.color];
+        }
+      }
+      const finishedCount = finishOrderRef.current.length;
+      const targetWinners = activeContestRef.current.payouts.length;
+
+      // End match once all prize winner slots are filled by finished players
+      if (finishedCount >= targetWinners) {
+        const firstFinished = currentSeats.find((s) => s.color === finishOrderRef.current[0]);
         finishMatch(
           currentSeats,
-          activeSeats.length === 1
-            ? `${activeSeats[0].name} wins (Opponents Left)`
+          targetWinners === 1 && firstFinished
+            ? `${firstFinished.name} brought all 4 tokens Home!`
+            : `All ${targetWinners} winners finished Home!`
+        );
+        return;
+      }
+
+      // Check if only 1 active unfinished player remains (others left or finished)
+      const unfinishedActive = currentSeats.filter((s) => !s.hasLeft && !isSeatAllHome(s));
+      if (unfinishedActive.length <= 1) {
+        finishMatch(
+          currentSeats,
+          finishedCount > 0
+            ? 'Match Complete!'
+            : unfinishedActive.length === 1
+            ? `${unfinishedActive[0].name} wins (Opponents Left)`
             : 'Match Ended'
         );
         return;
       }
 
-      // Check if someone got all 4 tokens Home
-      const allHomeSeat = currentSeats.find(
-        (s) => !s.hasLeft && s.tokens.every((t) => t.step >= HOME_STEP)
-      );
-      if (allHomeSeat) {
-        finishMatch(currentSeats, `${allHomeSeat.name} brought all 4 tokens Home!`);
-        return;
-      }
-
-      if (stayOnCurrent && currSeat && !currSeat.hasLeft) {
+      if (stayOnCurrent && currSeat && !currSeat.hasLeft && !isSeatAllHome(currSeat)) {
         if (grantBonusSpin || isMagic || currSeat.movesUsed < TOTAL_MOVES) {
           setIsBonusSpin(grantBonusSpin);
           isBonusSpinRef.current = grantBonusSpin;
@@ -679,13 +706,19 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         let earnedBonusSpin = false;
         let finalSeats = updated;
 
-        // 1. Check Home reached (+56 bonus points + Bonus Spin!)
+        // 1. Check Home reached (+56 bonus points + Bonus Spin unless all 4 tokens are Home!)
         if (movedToken.step === HOME_STEP) {
-          earnedBonusSpin = true;
+          const allHomeNow = isSeatAllHome(mover);
+          earnedBonusSpin = !allHomeNow;
           finalSeats = finalSeats.map((s) =>
             s.color === color ? { ...s, homesReached: s.homesReached + 1 } : s
           );
-          flashBanner(`${mover.isHuman ? 'YOU' : mover.name} HOME! +56 · BONUS SPIN!`, 2000);
+          flashBanner(
+            allHomeNow
+              ? `${mover.isHuman ? 'YOU' : mover.name} ALL 4 HOME! FINISHED!`
+              : `${mover.isHuman ? 'YOU' : mover.name} HOME! +56 · BONUS SPIN!`,
+            2000
+          );
         }
 
         // Only the final tile counts. The home lane and Home have no perimeter index.
@@ -782,6 +815,15 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
         // Next turn decision after a short beat so player sees landing & capture
         setTimeout(() => {
           if (matchGenRef.current !== gen) return;
+          const moverAfter = finalSeats.find((s) => s.color === color);
+          const moverFinishedAll = Boolean(moverAfter && isSeatAllHome(moverAfter));
+          if (moverFinishedAll) {
+            extraTurnArmedRef.current = false;
+            setExtraTurnArmed(false);
+            consecutiveSixesRef.current = 0;
+            advanceToNextTurn(finalSeats, false, false);
+            return;
+          }
           const hadPlusOne = isMagic && extraTurnArmedRef.current;
           if (hadPlusOne) {
             extraTurnArmedRef.current = false;
@@ -829,7 +871,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const triggerRoll = useCallback((forcedRoll?: number) => {
     if (phaseRef.current !== 'waiting_roll') return;
     const activeSeat = seatsRef.current[turnIndexRef.current];
-    if (!activeSeat || activeSeat.hasLeft) return;
+    if (!activeSeat || activeSeat.hasLeft || isSeatAllHome(activeSeat)) return;
 
     const gen = matchGenRef.current;
     const isMagic = Boolean(activeContestRef.current.isMagic);
@@ -1019,7 +1061,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   useEffect(() => {
     if (view !== 'playing' || phase !== 'waiting_roll') return;
     const activeSeat = seats[turnIndex];
-    if (!activeSeat || activeSeat.isHuman || activeSeat.hasLeft) return;
+    if (!activeSeat || activeSeat.isHuman || activeSeat.hasLeft || isSeatAllHome(activeSeat)) return;
 
     const gen = matchGenRef.current;
     const delay = 680 + Math.floor(Math.random() * 320);
@@ -1230,6 +1272,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
       setIsBonusSpin(false);
       isBonusSpinRef.current = false;
       consecutiveSixesRef.current = 0;
+      finishOrderRef.current = [];
       extraTurnArmedRef.current = false;
       setExtraTurnArmed(false);
       setTimeLeft(TURN_SECONDS);
@@ -1479,8 +1522,16 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
   // Live standings for current rank badge under MOVES LEFT
   const rankedSeats = useMemo(() => {
+    const order = finishOrderRef.current;
     return [...seats].sort((a, b) => {
       if (a.hasLeft !== b.hasLeft) return a.hasLeft ? 1 : -1;
+      const ai = order.indexOf(a.color);
+      const bi = order.indexOf(b.color);
+      if (ai !== -1 || bi !== -1) {
+        if (ai === -1) return 1;
+        if (bi === -1) return -1;
+        return ai - bi;
+      }
       if (b.score !== a.score) return b.score - a.score;
       if (b.homesReached !== a.homesReached) return b.homesReached - a.homesReached;
       return b.cutsMade - a.cutsMade;
