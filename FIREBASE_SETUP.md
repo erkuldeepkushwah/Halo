@@ -45,3 +45,9 @@ Merge the updated `tigerKingEntries` and `tigerKingClaims` branches (legacy read
 - `tigerKingEventClaims/{eventId}/{uid}`: one claim per eligible signed-in account after the server-side event deadline, including rank, prize, totals, name and claim status.
 
 The ranking sorts stored total winnings descending and uses the UID for ties. Rank 1 with positive winnings can request ₹10,000; participating players ranked 2 or lower can request ₹30. A claim is recorded as pending review, not a wallet credit. The demo client reports its game results; RTDB can enforce the event deadline and a single claim but cannot establish the true rank of client-reported results. Review the stored ranking before approving a claim. A trusted server must settle and verify results for real payouts.
+
+## Practice opponents and online player avatars
+
+Ludo Ninja (2 and 4 players) and Snakes & Ladders use the 200 simulated profiles in `src/data/ludoBotProfiles.json`. The supplied per-mode match totals and win/loss records are preserved, and demo balances are seeded for those profiles. Opponent match changes are saved locally, separately from signed-in players' actual wallet and match statistics. The bot profiles and assets are not used to fill human online seats.
+
+Merge the new `haloLudoPlayerAvatars` rules and the updated `tigerKingEvents` avatar validation into the deployed rules. Real online Ludo players publish their chosen profile image to the avatar-only branch when playing; other room participants can view it. This does not change room data or expose the private wallet. Until these rules are deployed, existing online rooms continue to function with fallback avatars. Tiger King entries also store the actual selected photo with the event score.

@@ -8,7 +8,7 @@ import {
 } from './onlineLudoEngine.js';
 import { dieForSeat, MATCH_DICE_RULES } from './matchDice.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onValue, ref } from 'firebase/database';
+import { onValue, ref, set } from 'firebase/database';
 import {
   Check,
   ChevronLeft,
@@ -329,6 +329,7 @@ export function OnlineLudo({
   const [code, setCode] = useState('');
   const [input, setInput] = useState('');
   const [room, setRoom] = useState<Room | null>(null);
+  const [onlineAvatars, setOnlineAvatars] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [rollingDice, setRollingDice] = useState(false);
   const [error, setError] = useState('');
@@ -374,6 +375,26 @@ export function OnlineLudo({
   } | null>(null);
 
   const uid = auth.currentUser?.uid;
+  const roomPlayerIds = room?.players.map(p => p.uid).sort().join(',') ?? '';
+  useEffect(() => {
+    if (!uid || !avatarUrl) return;
+    void set(ref(db, `haloLudoPlayerAvatars/${uid}`), avatarUrl).catch(() => {
+      // Existing rooms remain playable until the matching avatar rules are deployed.
+    });
+  }, [uid, avatarUrl]);
+  useEffect(() => {
+    setOnlineAvatars({});
+    if (!uid || !roomPlayerIds) return;
+    const stop = roomPlayerIds.split(',').filter(id => id !== uid).map(id =>
+      onValue(ref(db, `haloLudoPlayerAvatars/${id}`), snapshot => {
+        const value = snapshot.val();
+        if (typeof value === 'string') {
+          setOnlineAvatars(current => ({ ...current, [id]: value }));
+        }
+      }, () => {})
+    );
+    return () => stop.forEach(unsubscribe => unsubscribe());
+  }, [uid, roomPlayerIds]);
   const effectiveMode = room?.mode ?? selectedMode;
   const capacity = effectiveMode === '1v1' ? 2 : 4;
   const remembered = savedCode();
@@ -898,6 +919,7 @@ export function OnlineLudo({
               color: p.color,
               name: p.name,
               avatarIndex: p.uid === uid ? 0 : (i % 3) + 1,
+              avatarUrl: p.uid === uid ? avatarUrl : onlineAvatars[p.uid],
               isHuman: p.uid === uid,
               moverLabel: p.uid === uid ? `${p.name} (You)` : p.name,
               tokens,
@@ -911,7 +933,7 @@ export function OnlineLudo({
               homesReached: tokens.filter((t) => t.step >= HOME_STEP).length,
             };
           }),
-    [room, game, uid, visual]
+    [room, game, uid, visual, avatarUrl, onlineAvatars]
   );
 
   const isMagicRoom = room?.variant === 'magic';
@@ -1153,6 +1175,7 @@ export function OnlineLudo({
       >
         <CountdownAvatar
           avatarIndex={seat.avatarIndex}
+          avatarUrl={seat.avatarUrl}
           isActive={isTurn}
           timeLeft={timeLeft}
           maxSeconds={ONLINE_TURN_SECONDS}
@@ -2134,6 +2157,7 @@ export function OnlineLudo({
                           }`}
                         >
                           <span className="flex items-center gap-2.5 truncate">
+                            {p && <img src={(p.uid === uid ? avatarUrl : onlineAvatars[p.uid]) || '/assets/sprites/avatar.png'} alt="" className="w-8 h-8 rounded-full object-cover border border-white/30 shrink-0" />}
                             <span
                               className="w-3 h-3 rounded-full shrink-0"
                               style={{
@@ -2377,6 +2401,7 @@ export function OnlineLudo({
                   <div className="flex items-center gap-3 pb-3 border-b border-indigo-400/25">
                     <CountdownAvatar
                       avatarIndex={seat.avatarIndex}
+          avatarUrl={seat.avatarUrl}
                       isActive={false}
                       timeLeft={ONLINE_TURN_SECONDS}
                       maxSeconds={ONLINE_TURN_SECONDS}
@@ -2468,7 +2493,7 @@ export function OnlineLudo({
                 isHuman: p.uid === uid,
                 score: seat?.score ?? 0,
                 avatarIndex: seat?.avatarIndex ?? 0,
-                avatarUrl: p.uid === uid ? avatarUrl : undefined,
+                avatarUrl: p.uid === uid ? avatarUrl : onlineAvatars[p.uid],
                 payout: roomPayouts[rankIdx] ?? 0,
                 hasLeft: seat?.hasLeft,
               };
@@ -2506,7 +2531,7 @@ export function OnlineLudo({
               isHuman: p.uid === uid,
               score: seat?.score ?? 0,
               avatarIndex: seat?.avatarIndex ?? 0,
-              avatarUrl: p.uid === uid ? avatarUrl : undefined,
+              avatarUrl: p.uid === uid ? avatarUrl : onlineAvatars[p.uid],
               payout: won ? prizeAmount : 0,
               hasLeft: seat?.hasLeft,
             }));

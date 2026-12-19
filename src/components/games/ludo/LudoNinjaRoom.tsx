@@ -25,6 +25,8 @@ import { MatchResultScreen } from './MatchResultScreen';
 import { auth } from '../../../firebase';
 import { savePracticeMatchStats } from './ludoStatsStore';
 import { LudoStatsPanel } from './LudoStatsPanel';
+import { chooseBotProfiles, recordBotMatch } from './botProfiles';
+import { BotProfileModal } from './BotProfileModal';
 import {
   MAX_MAGIC_CHARGES,
   MagicBarrier,
@@ -37,7 +39,6 @@ import {
   relocateMagicPickup,
 } from './magicLudo';
 import {
-  BOT_PLAYERS,
   COLOR_THEME,
   ContestFilter,
   Coord,
@@ -70,8 +71,6 @@ interface LudoNinjaRoomProps {
   onOpenLobbyModal: (modal: ModalType) => void;
   onToggleSound: () => void;
 }
-
-const OPPONENT_STATS_KEY = 'ludo_ninja_opponent_stats_v1';
 
 interface MatchRecordStats {
   total: number;
@@ -285,11 +284,7 @@ function pickBestAiToken(
 }
 
 function createInitialSeats(playerName: string, playerCount: 2 | 4, isMagic = false): LudoSeat[] {
-  const shuffledBots = [...BOT_PLAYERS];
-  for (let index = shuffledBots.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffledBots[index], shuffledBots[swapIndex]] = [shuffledBots[swapIndex], shuffledBots[index]];
-  }
+  const shuffledBots = chooseBotProfiles(playerCount - 1);
 
   const tableHandle = playerName === 'Player_44068..' ? 'User_9197xxx' : playerName;
   const initialStep = isMagic ? -1 : 0;
@@ -320,7 +315,9 @@ function createInitialSeats(playerName: string, playerCount: 2 | 4, isMagic = fa
     return {
       color,
       name: bot.name,
-      avatarIndex: bot.gender === 'female' ? 0 : 2,
+      avatarIndex: bot.avatarIndex,
+      avatarUrl: bot.avatarUrl,
+      botProfile: bot,
       isHuman: false,
       moverLabel,
       tokens: makeTokens(color),
@@ -381,15 +378,6 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const [showRules, setShowRules] = useState<boolean>(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
   const [inspectedSeatColor, setInspectedSeatColor] = useState<LudoColor | null>(null);
-  const [opponentStats, setOpponentStats] = useState<Record<string, MatchRecordStats>>(() => {
-    try {
-      const saved = localStorage.getItem(OPPONENT_STATS_KEY);
-      if (saved) return JSON.parse(saved) as Record<string, MatchRecordStats>;
-    } catch {
-      // ignore storage errors
-    }
-    return {};
-  });
   const [matchResult, setMatchResult] = useState<{
     rankings: LudoSeat[];
     humanRank: number;
@@ -506,24 +494,11 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           .catch(() => console.warn('Unable to sync bot Ludo match stats.'));
       }
 
-      setOpponentStats((prev) => {
-        const next = { ...prev };
-        ranked.forEach((seat, idx) => {
-          if (seat.isHuman) return;
-          const won = idx === 0 && !seat.hasLeft;
-          const curr = next[seat.name] || { total: 0, win: 0, lose: 0 };
-          next[seat.name] = {
-            total: curr.total + 1,
-            win: curr.win + (won ? 1 : 0),
-            lose: curr.lose + (won ? 0 : 1),
-          };
-        });
-        try {
-          localStorage.setItem(OPPONENT_STATS_KEY, JSON.stringify(next));
-        } catch {
-          // ignore storage errors
-        }
-        return next;
+      ranked.forEach((seat, idx) => {
+        if (!seat.botProfile) return;
+        const payout = !seat.hasLeft ? contest.payouts[idx]?.amount ?? 0 : 0;
+        recordBotMatch(seat.botProfile, contest.playerCount === 2 ? 'Ludo 2 Players' : 'Ludo 4 Players',
+          !seat.hasLeft && (idx === 0 || payout > 0), contest.entry, payout);
       });
 
       setMatchResult({
@@ -1615,17 +1590,15 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
               return (
                 <div key={s.color} className="ludo-seat" data-found={found}>
                   <div className="ludo-face">
-                    {!found ? <Search /> : s.avatarIndex < 2 ? (
-                      <div className={s.avatarIndex === 0 ? 'witch' : 'couple'} />
-                    ) : (
-                      <CountdownAvatar avatarIndex={s.avatarIndex} isActive timeLeft={30}
+                    {!found ? <Search /> : (
+                      <CountdownAvatar avatarIndex={s.avatarIndex} avatarUrl={s.isHuman ? player.avatarUrl : s.avatarUrl} isActive timeLeft={30}
                         hasLeft={false} color={s.color} size={48} />
                     )}
                   </div>
                   <b>{found ? (s.isHuman ? 'You' : s.name) : 'Searching...'}</b>
                   <span>
                     {found && <Check strokeWidth={3} />}
-                    {found ? (s.isHuman ? 'Joined' : 'Matched') : 'Finding...'}
+                    {found ? (s.isHuman ? 'Joined' : 'Bot') : 'Finding...'}
                   </span>
                 </div>
               );
@@ -1766,6 +1739,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   >
                     <CountdownAvatar
                       avatarIndex={topLeftSeat.avatarIndex}
+                      avatarUrl={topLeftSeat.isHuman ? player.avatarUrl : topLeftSeat.avatarUrl}
                       isActive={activeSeat.color === topLeftSeat.color}
                       timeLeft={timeLeft}
                       hasLeft={topLeftSeat.hasLeft}
@@ -1852,6 +1826,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   >
                     <CountdownAvatar
                       avatarIndex={topRightSeat.avatarIndex}
+                      avatarUrl={topRightSeat.isHuman ? player.avatarUrl : topRightSeat.avatarUrl}
                       isActive={activeSeat.color === topRightSeat.color}
                       timeLeft={timeLeft}
                       hasLeft={topRightSeat.hasLeft}
@@ -1978,6 +1953,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
               >
                 <CountdownAvatar
                   avatarIndex={humanSeat.avatarIndex}
+                      avatarUrl={humanSeat.isHuman ? player.avatarUrl : humanSeat.avatarUrl}
                   isActive={activeSeat.color === humanSeat.color}
                   timeLeft={timeLeft}
                   hasLeft={humanSeat.hasLeft}
@@ -2075,6 +2051,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                 >
                   <CountdownAvatar
                     avatarIndex={rightDockSeat.avatarIndex}
+                      avatarUrl={rightDockSeat.isHuman ? player.avatarUrl : rightDockSeat.avatarUrl}
                     isActive={activeSeat.color === rightDockSeat.color}
                     timeLeft={timeLeft}
                     hasLeft={rightDockSeat.hasLeft}
@@ -2446,13 +2423,16 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
           (() => {
             const seat = seats.find((s) => s.color === inspectedSeatColor);
             if (!seat) return null;
-            const stats: MatchRecordStats = seat.isHuman
-              ? {
-                  total: player.totalMatches || 0,
-                  win: player.totalWins || 0,
-                  lose: player.totalLosses || 0,
-                }
-              : opponentStats[seat.name] || { total: 0, win: 0, lose: 0 };
+            if (seat.botProfile) {
+              return <BotProfileModal profile={seat.botProfile}
+                mode={activeContest.playerCount === 2 ? 'Ludo 2 Players' : 'Ludo 4 Players'}
+                score={seat.score} onClose={() => setInspectedSeatColor(null)} />;
+            }
+            const stats: MatchRecordStats = {
+              total: player.totalMatches || 0,
+              win: player.totalWins || 0,
+              lose: player.totalLosses || 0,
+            };
             const winRate =
               stats.total > 0 ? Math.round((stats.win / stats.total) * 100) : 0;
 
@@ -2483,6 +2463,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   <div className="flex items-center gap-3 pb-3 border-b border-indigo-400/25">
                     <CountdownAvatar
                       avatarIndex={seat.avatarIndex}
+                      avatarUrl={seat.isHuman ? player.avatarUrl : seat.avatarUrl}
                       isActive={false}
                       timeLeft={TURN_SECONDS}
                       hasLeft={seat.hasLeft}
@@ -2517,7 +2498,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                     <LudoStatsPanel uid={auth.currentUser.uid} />
                   ) : (
                     <>
-                      <div className="mt-3 text-[10px] text-indigo-200">{seat.isHuman ? 'Local guest stats' : 'Bot · local stats'}</div>
+                      <div className="mt-3 text-[10px] text-indigo-200">{'Local guest stats'}</div>
                       
                   <div className="mt-3.5 grid grid-cols-3 gap-2">
                     <div className="rounded-xl bg-black/35 border border-indigo-300/30 py-2.5 px-2 text-center">
@@ -2575,9 +2556,10 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
               id: s.color,
               name: s.name,
               isHuman: s.isHuman,
+              isBot: !!s.botProfile,
               score: s.score,
               avatarIndex: s.avatarIndex,
-              avatarUrl: s.isHuman ? player.avatarUrl : undefined,
+              avatarUrl: s.isHuman ? player.avatarUrl : s.avatarUrl,
               payout:
                 !s.hasLeft && idx < activeContest.payouts.length
                   ? activeContest.payouts[idx].amount

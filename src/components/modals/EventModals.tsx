@@ -501,7 +501,7 @@ export const EventRankingModal: React.FC<{
             <div className="relative w-10 h-10 shrink-0">
               <div className="w-10 h-10 rounded-full p-[2px] bg-gradient-to-b from-slate-100 via-slate-300 to-slate-500">
                 <img
-                  src="/assets/sprites/avatar.png"
+                  src={player.avatarUrl || '/assets/sprites/avatar.png'}
                   alt={player.playerName}
                   referrerPolicy="no-referrer"
                   className="w-full h-full rounded-full object-cover"

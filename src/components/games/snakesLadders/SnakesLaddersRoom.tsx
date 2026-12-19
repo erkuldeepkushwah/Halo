@@ -19,7 +19,9 @@ import { LudoLobbyView } from '../ludo/LudoLobbyView';
 import { createMatchDeck, dieForSeat, MATCH_DICE_RULES } from '../ludo/matchDice.js';
 import { CountdownAvatar, DiceFace } from '../ludo/LudoPieces';
 import { MatchResultScreen } from '../ludo/MatchResultScreen';
-import { BOT_PLAYERS, LUDO_CONTESTS, LudoColor, LudoContest } from '../ludo/ludoTypes';
+import { chooseBotProfiles, recordBotMatch } from '../ludo/botProfiles';
+import { BotProfileModal } from '../ludo/BotProfileModal';
+import { LUDO_CONTESTS, LudoColor, LudoContest } from '../ludo/ludoTypes';
 import { SnakesLaddersBoard } from './SnakesLaddersBoard';
 import {
   LADDER_MAP,
@@ -127,11 +129,7 @@ function pickBestSnakeAiToken(
 }
 
 function createInitialSnakeSeats(playerName: string, playerCount: 2 | 4): SnakeSeat[] {
-  const shuffledBots = [...BOT_PLAYERS];
-  for (let i = shuffledBots.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffledBots[i], shuffledBots[j]] = [shuffledBots[j], shuffledBots[i]];
-  }
+  const shuffledBots = chooseBotProfiles(playerCount - 1);
 
   const makeTokens = (color: SnakeColor): SnakeToken[] =>
     Array.from({ length: SNAKE_TOKENS_PER_PLAYER }, (_, id) => ({
@@ -161,7 +159,9 @@ function createInitialSnakeSeats(playerName: string, playerCount: 2 | 4): SnakeS
     return {
       color,
       name: bot.name,
-      avatarIndex: idx === 0 ? 2 : idx === 1 ? 1 : 3,
+      avatarIndex: bot.avatarIndex,
+      avatarUrl: bot.avatarUrl,
+      botProfile: bot,
       isHuman: false,
       tokens: makeTokens(color),
       score: 0,
@@ -216,6 +216,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
     label: string;
     id: number;
   } | null>(null);
+  const [inspectedSeatColor, setInspectedSeatColor] = useState<SnakeColor | null>(null);
   const [showTopRank, setShowTopRank] = useState<boolean>(false);
   const [showRules, setShowRules] = useState<boolean>(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
@@ -310,6 +311,12 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
       }
 
       onRecordMatchOutcome?.(humanRank === 1 || prizeWon > 0);
+      ranked.forEach((seat, idx) => {
+        if (!seat.botProfile) return;
+        const payout = !seat.hasLeft ? contest.payouts[idx]?.amount ?? 0 : 0;
+        recordBotMatch(seat.botProfile, 'Snakes & Ladders',
+          !seat.hasLeft && (idx === 0 || payout > 0), contest.entry, payout);
+      });
       setMatchResult({ rankings: ranked, humanRank, prizeWon, reason });
     },
     [onAdjustBalance, onRecordMatchOutcome]
@@ -749,6 +756,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
       consecutiveSixesRef.current = 0;
       setTimeLeft(SNAKE_TURN_SECONDS);
       setMatchResult(null);
+      setInspectedSeatColor(null);
       setBoardEffect(null);
       setShowLeaveConfirm(false);
       setPhase('waiting_roll');
@@ -942,6 +950,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
                     ) : (
                       <CountdownAvatar
                         avatarIndex={s.avatarIndex}
+                        avatarUrl={s.isHuman ? player.avatarUrl : s.avatarUrl}
                         isActive
                         timeLeft={30}
                         hasLeft={false}
@@ -953,7 +962,7 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
                   <b>{found ? (s.isHuman ? 'You' : s.name) : 'Searching...'}</b>
                   <span>
                     {found && <Check strokeWidth={3} />}
-                    {found ? (s.isHuman ? 'Joined' : 'Matched') : 'Finding...'}
+                    {found ? (s.isHuman ? 'Joined' : 'Bot') : 'Finding...'}
                   </span>
                 </div>
               );
@@ -1089,14 +1098,17 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
               return (
                 <div key={seat.color} className="flex flex-col items-center">
                   {/* Avatar with live Ludo 30s radial countdown ring */}
+                  <button type="button" className="rounded-full" disabled={!seat.botProfile} aria-label={`View ${seat.name} profile`} onClick={() => setInspectedSeatColor(seat.color)}>
                   <CountdownAvatar
                     avatarIndex={seat.avatarIndex}
+                    avatarUrl={seat.isHuman ? player.avatarUrl : seat.avatarUrl}
                     isActive={isTurn}
                     timeLeft={timeLeft}
                     hasLeft={seat.hasLeft}
                     color={mapSnakeToLudoRingColor(seat.color)}
                     size={54}
                   />
+                  </button>
 
                   {/* Name (YOU (skips) or Bot name) */}
                   <div className="mt-1 text-[11px] font-extrabold text-white/95 truncate max-w-full tracking-wide">
@@ -1293,6 +1305,12 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
           </div>
         )}
 
+        {inspectedSeatColor && (() => {
+          const seat = seats.find(s => s.color === inspectedSeatColor);
+          if (!seat?.botProfile) return null;
+          return <BotProfileModal profile={seat.botProfile} mode="Snakes & Ladders" score={seat.score} onClose={() => setInspectedSeatColor(null)} />;
+        })()}
+
         {/* MATCH RESULT / VICTORY SCREEN */}
         {matchResult && (
           <MatchResultScreen
@@ -1302,9 +1320,10 @@ export const SnakesLaddersRoom: React.FC<SnakesLaddersRoomProps> = ({
               id: s.color,
               name: s.name,
               isHuman: s.isHuman,
+              isBot: !!s.botProfile,
               score: s.score,
               avatarIndex: s.avatarIndex,
-              avatarUrl: s.isHuman ? player.avatarUrl : undefined,
+              avatarUrl: s.isHuman ? player.avatarUrl : s.avatarUrl,
               payout:
                 !s.hasLeft && idx < activeContest.payouts.length
                   ? activeContest.payouts[idx].amount

@@ -9,6 +9,7 @@ export interface MatchResultRow {
   id: string;
   name: string;
   isHuman: boolean;
+  isBot?: boolean;
   score: number;
   avatarIndex: number;
   avatarUrl?: string;
@@ -38,11 +39,11 @@ const ResultSeatAvatar: React.FC<{
   isHuman: boolean;
   avatarUrl?: string;
 }> = ({ avatarIndex, isHuman, avatarUrl }) => {
-  if (isHuman && avatarUrl) {
+  if (avatarUrl) {
     return (
       <img
         src={avatarUrl}
-        alt="You"
+        alt={isHuman ? "You" : "Player"}
         referrerPolicy="no-referrer"
         className="w-full h-full object-cover block"
       />
@@ -368,6 +369,7 @@ export const MatchResultScreen: React.FC<MatchResultScreenProps> = ({
                   >
                     {isHuman ? 'You' : entry.name}
                   </div>
+                  {entry.isBot && <div className="text-[10px] font-semibold text-sky-200">Bot</div>}
                   {entry.hasLeft && (
                     <div className="text-[10.5px] font-semibold text-rose-200/90 leading-tight mt-0.5">
                       Left match

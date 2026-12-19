@@ -1,3 +1,4 @@
+import type { BotProfile } from './botProfiles';
 export type LudoColor = 'yellow' | 'blue' | 'red' | 'green';
 
 export type ContestFilter = 'all' | 'magic' | '1v1' | '1winner' | '2winners' | '3winners';
@@ -38,6 +39,8 @@ export interface LudoSeat {
   color: LudoColor;
   name: string;
   avatarIndex: number;
+  avatarUrl?: string;
+  botProfile?: BotProfile;
   isHuman: boolean;
   moverLabel: string;
   tokens: LudoToken[];
@@ -322,32 +325,6 @@ export function canTokenMove(
   }
   return token.step < HOME_STEP && token.step + diceValue <= HOME_STEP;
 }
-
-export type LudoBotGender = 'male' | 'female';
-
-export const BOT_PLAYERS: { name: string; gender: LudoBotGender }[] = [
-  { name: 'Aarav', gender: 'male' },
-  { name: 'Rohan', gender: 'male' },
-  { name: 'Vivaan', gender: 'male' },
-  { name: 'Arjun', gender: 'male' },
-  { name: 'Kabir', gender: 'male' },
-  { name: 'Liam', gender: 'male' },
-  { name: 'Noah', gender: 'male' },
-  { name: 'Ethan', gender: 'male' },
-  { name: 'Lucas', gender: 'male' },
-  { name: 'Oliver', gender: 'male' },
-  { name: 'Ananya', gender: 'female' },
-  { name: 'Diya', gender: 'female' },
-  { name: 'Aadhya', gender: 'female' },
-  { name: 'Myra', gender: 'female' },
-  { name: 'Saanvi', gender: 'female' },
-  { name: 'Emma', gender: 'female' },
-  { name: 'Olivia', gender: 'female' },
-  { name: 'Sophia', gender: 'female' },
-  { name: 'Ava', gender: 'female' },
-];
-
-export const BOT_NAMES = BOT_PLAYERS.map((bot) => bot.name);
 
 export const LUDO_CONTESTS: LudoContest[] = [
   {

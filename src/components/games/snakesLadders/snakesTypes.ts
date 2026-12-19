@@ -1,3 +1,4 @@
+import type { BotProfile } from '../ludo/botProfiles';
 export type SnakeColor = 'yellow' | 'red' | 'blue' | 'purple';
 
 export interface SnakeToken {
@@ -11,6 +12,8 @@ export interface SnakeSeat {
   color: SnakeColor;
   name: string;
   avatarIndex: number;
+  avatarUrl?: string;
+  botProfile?: BotProfile;
   isHuman: boolean;
   tokens: SnakeToken[];
   score: number;

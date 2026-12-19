@@ -428,6 +428,7 @@ export const CouplePortraitAvatar: React.FC<{ className?: string }> = ({ classNa
 /** Circular Avatar with radial countdown progress ring */
 export const CountdownAvatar: React.FC<{
   avatarIndex: number;
+  avatarUrl?: string;
   isActive: boolean;
   timeLeft: number;
   maxSeconds?: number;
@@ -438,6 +439,7 @@ export const CountdownAvatar: React.FC<{
   timerBadgePosition?: 'top-right' | 'top-left';
 }> = ({
   avatarIndex,
+  avatarUrl,
   isActive,
   timeLeft,
   maxSeconds = TURN_SECONDS,
@@ -470,6 +472,7 @@ export const CountdownAvatar: React.FC<{
     : '#4ae52a';
 
   const renderAvatar = () => {
+    if (avatarUrl) return <img src={avatarUrl} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />;
     if (avatarIndex === 0) {
       return <WitchGirlAvatar />;
     }

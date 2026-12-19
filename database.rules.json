@@ -441,7 +441,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
             },
             "avatar": {
-              ".validate": "newData.isString() && newData.val().beginsWith('/assets/sprites/') && newData.val().length <= 200"
+              ".validate": "newData.isString() && newData.val().length <= 100000 && (newData.val() === root.child('haloPlayers').child($uid).child('profile/avatarUrl').val() || newData.val() === '/assets/sprites/avatar.png') && (newData.val().beginsWith('/assets/sprites/') || newData.val().beginsWith('data:image/webp;base64,') || newData.val().beginsWith('data:image/jpeg;base64,'))"
             },
             "ringClass": {
               ".validate": "newData.isString() && newData.val().length <= 100"
@@ -576,6 +576,13 @@
             }
           }
         }
+      }
+    },
+    "haloLudoPlayerAvatars": {
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password'",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child($uid).child('welcomeBonusClaimed').val() === true && newData.exists()",
+        ".validate": "newData.isString() && newData.val() === root.child('haloPlayers').child($uid).child('profile/avatarUrl').val() && newData.val().length <= 100000 && (newData.val().beginsWith('/assets/sprites/') || newData.val().beginsWith('data:image/webp;base64,') || newData.val().beginsWith('data:image/jpeg;base64,'))"
       }
     }
   }

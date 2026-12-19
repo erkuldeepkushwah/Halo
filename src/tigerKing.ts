@@ -90,7 +90,7 @@ export function useTigerKing(uid: string | undefined, player: PlayerState, ready
         totalWon: Number((Math.max(0, Number(current?.totalWon) || 0) + totalWon).toFixed(2)),
         totalBet: Number((Math.max(0, Number(current?.totalBet) || 0) + totalBet).toFixed(2)),
         vip: player.vipLevel,
-        avatar: '/assets/sprites/avatar.png',
+        avatar: player.avatarUrl || '/assets/sprites/avatar.png',
         ringClass: 'from-slate-100 via-slate-300 to-slate-500',
         badgeBg: 'bg-slate-600',
         updatedAt: serverTimestamp(),
@@ -100,7 +100,7 @@ export function useTigerKing(uid: string | undefined, player: PlayerState, ready
     } catch {
       setError('Tiger King round could not be saved. Check RTDB rules and connection.');
     }
-  }, [uid, ready, player.playerName, player.vipLevel]);
+  }, [uid, ready, player.playerName, player.vipLevel, player.avatarUrl]);
 
   const previousRoundId = roundId ? String(Number(roundId) - ROUND_DURATION) : null;
   return { roundId, previousRoundId, serverOffset, history, error, recordRound };
