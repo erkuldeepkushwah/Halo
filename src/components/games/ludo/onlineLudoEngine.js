@@ -14,6 +14,45 @@ const MAX_SKIPS = 3;
 const HOME_STEP = 56;
 const HOME_BONUS_POINTS = 56;
 
+/**
+ * @param {string | undefined | null} mode
+ * @returns {boolean}
+ */
+const isFourPlayerFfaMode = mode =>
+  mode === '4p-1w' || mode === '4p-2w' || mode === '4p-3w';
+/**
+ * @param {string | undefined | null} mode
+ * @returns {boolean}
+ */
+const isFourPlayerMode = mode => mode === '2v2' || isFourPlayerFfaMode(mode);
+/**
+ * @param {string | undefined | null} mode
+ * @returns {number}
+ */
+const winnerCountForMode = mode =>
+  mode === '4p-3w' ? 3 : mode === '4p-2w' ? 2 : 1;
+/**
+ * @param {string | undefined | null} mode
+ * @param {number} entryAmount
+ * @returns {number[]}
+ */
+const payoutsForRoom = (mode, entryAmount) => {
+  const entry = Number(entryAmount) || 0;
+  if (entry <= 0) return [];
+  if (mode === '1v1' || mode === '2v2') return [entry * 2];
+  const pool = entry * 4;
+  if (mode === '4p-1w') return [pool];
+  if (mode === '4p-2w') {
+    const first = Math.round(pool * 0.65);
+    return [first, pool - first];
+  }
+  if (mode === '4p-3w') {
+    const first = Math.round(pool * 0.5);
+    const second = Math.round(pool * 0.3);
+    return [first, second, pool - first - second];
+  }
+  return [entry * 2];
+};
 const colorsFor = mode => mode === '1v1' ? ['yellow', 'red'] : COLORS;
 const square = (color, step) => step >= 0 && step <= 50 ? (OFFSET[color] + step) % 52 : null;
 
@@ -54,8 +93,28 @@ function normalizeMagic(rawMagic, count) {
   };
 }
 
+function normalizeFinishOrder(raw, count) {
+  const source = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object'
+    ? Object.keys(raw)
+        .sort((a, b) => Number(a) - Number(b))
+        .map(k => raw[k])
+    : [];
+  const list = source
+    .filter(v => v !== null && v !== undefined)
+    .map(Number)
+    .filter(n => Number.isInteger(n) && n >= 0 && n < count);
+  return [...new Set(list)];
+}
+
 function playerAt(uid, name, mode, index) {
-  return { uid, name, color: colorsFor(mode)[index], team: index % 2 };
+  return {
+    uid,
+    name,
+    color: colorsFor(mode)[index],
+    team: isFourPlayerFfaMode(mode) ? index : index % 2,
+  };
 }
 
 // Legacy flat decks always contained four of each face. Reserve those for
@@ -92,7 +151,7 @@ export function resolveOnlineDeck(deck, seatCount) {
   });
 }
 
-function initialState(count, now, deck = newOnlineDeck(), isMagic = false) {
+function initialState(count, now, deck = newOnlineDeck(), isMagic = false, mode = count === 2 ? '1v1' : '2v2') {
   const initialStep = isMagic ? -1 : 0;
   const base = {
     tokens: Array.from({ length: count }, () => [initialStep, initialStep, initialStep, initialStep]),
@@ -108,6 +167,9 @@ function initialState(count, now, deck = newOnlineDeck(), isMagic = false) {
     deadline: now + TURN_MS,
     winner: -1,
   };
+  if (isFourPlayerFfaMode(mode)) {
+    base.finishOrder = [];
+  }
   if (isMagic) {
     base.magic = {
       pickups: generateInitialMagicPickups(3, 3, 3),
@@ -165,8 +227,89 @@ function nextEligibleTurn(state, count, fromIdx, isMagic = false) {
   return -1;
 }
 
-function advance(players, state, now, grantBonus = false, isMagic = false) {
+/**
+ * @param {any[]} players
+ * @param {{ finishOrder?: any; skips?: number[]; tokens: number[][] }} state
+ * @returns {number[]}
+ */
+function rankFfaSeats(players, state) {
+  const order = normalizeFinishOrder(state.finishOrder, players.length);
+  return players
+    .map((_, idx) => idx)
+    .sort((a, b) => {
+      const aLeft = (state.skips[a] || 0) >= MAX_SKIPS;
+      const bLeft = (state.skips[b] || 0) >= MAX_SKIPS;
+      if (aLeft !== bLeft) return aLeft ? 1 : -1;
+      const ai = order.indexOf(a);
+      const bi = order.indexOf(b);
+      if (ai !== -1 || bi !== -1) {
+        if (ai === -1) return 1;
+        if (bi === -1) return -1;
+        return ai - bi;
+      }
+      const scoreDiff = seatScore(state.tokens[b]) - seatScore(state.tokens[a]);
+      if (scoreDiff !== 0) return scoreDiff;
+      const homesA = state.tokens[a].filter(t => t >= HOME_STEP).length;
+      const homesB = state.tokens[b].filter(t => t >= HOME_STEP).length;
+      if (homesB !== homesA) return homesB - homesA;
+      return a - b;
+    });
+}
+
+function advance(players, state, now, grantBonus = false, isMagic = false, mode = '2v2') {
   const count = players.length;
+
+  if (isFourPlayerFfaMode(mode)) {
+    const finishOrder = normalizeFinishOrder(state.finishOrder, count);
+    for (let i = 0; i < count; i++) {
+      if ((state.skips[i] || 0) < MAX_SKIPS && allTokensHome(state.tokens[i]) && !finishOrder.includes(i)) {
+        finishOrder.push(i);
+      }
+    }
+    state.finishOrder = finishOrder;
+
+    const targetWinners = winnerCountForMode(mode);
+    const activeUnfinished = [];
+    for (let i = 0; i < count; i++) {
+      if ((state.skips[i] || 0) < MAX_SKIPS && !allTokensHome(state.tokens[i])) {
+        activeUnfinished.push(i);
+      }
+    }
+
+    if (finishOrder.length >= targetWinners || activeUnfinished.length <= 1) {
+      state.phase = 'finished';
+      state.winner = rankFfaSeats(players, state)[0];
+      state.deadline = 0;
+      state.bonus = false;
+      if (state.magic) state.magic.extraArmed = false;
+      return;
+    }
+
+    if (grantBonus && (state.skips[state.turn] || 0) < MAX_SKIPS && !allTokensHome(state.tokens[state.turn])) {
+      state.phase = 'roll';
+      state.bonus = true;
+      state.deadline = now + TURN_MS;
+      return;
+    }
+
+    const nextIdx = nextEligibleTurn(state, count, state.turn, isMagic);
+    if (nextIdx === -1) {
+      state.phase = 'finished';
+      state.winner = rankFfaSeats(players, state)[0];
+      state.deadline = 0;
+      state.bonus = false;
+      if (state.magic) state.magic.extraArmed = false;
+      return;
+    }
+
+    state.turn = nextIdx;
+    state.phase = 'roll';
+    state.bonus = false;
+    state.streak = 0;
+    if (state.magic) state.magic.extraArmed = false;
+    state.deadline = now + TURN_MS;
+    return;
+  }
 
   // Check if an entire team left due to 3 skips
   const activeTeams = new Set(
@@ -243,12 +386,12 @@ function executeMagicOrClassicRoll(room, state, seat, rolled, now, isMagic, isMa
       state.magic.extraArmed = false;
       state.streak = 0;
       state.magic.lastEvent = `plus1_reroll:${seat}:${rolled}`;
-      advance(room.players, state, now, true, true);
+      advance(room.players, state, now, true, true, room.mode);
       return;
     }
     state.streak = 0;
     if (isMagic) state.magic.lastEvent = `nomove:${seat}:${rolled}`;
-    advance(room.players, state, now, false, isMagic);
+    advance(room.players, state, now, false, isMagic, room.mode);
   }
 }
 
@@ -268,6 +411,7 @@ function updateGame(room, action, uid, revision, tokenId, die, now) {
     skips: Array.isArray(old.skips) ? [...old.skips] : Array(count).fill(0),
     bonus: Boolean(old.bonus),
     streak: Number(old.streak) || 0,
+    ...(isFourPlayerFfaMode(room.mode) ? { finishOrder: normalizeFinishOrder(old.finishOrder, count) } : {}),
   };
   if (isMagic) {
     state.magic = normalizeMagic(old.magic, count);
@@ -284,7 +428,7 @@ function updateGame(room, action, uid, revision, tokenId, die, now) {
       state.magic.extraArmed = false;
       state.magic.lastEvent = `timeout:${timedOutSeat}`;
     }
-    advance(room.players, state, now, false, isMagic);
+    advance(room.players, state, now, false, isMagic, room.mode);
   } else {
     if (seat !== state.turn || now >= state.deadline) throw Error('Not your turn or turn expired.');
 
@@ -419,30 +563,30 @@ function updateGame(room, action, uid, revision, tokenId, die, now) {
           state.streak = 0;
           eventParts.push(`plus1_extra:${seat}`);
           state.magic.lastEvent = eventParts.join('|');
-          advance(room.players, state, now, true, true);
+          advance(room.players, state, now, true, true, room.mode);
         } else if (captured || next === HOME_STEP) {
           state.magic.lastEvent = eventParts.join('|');
-          advance(room.players, state, now, true, true);
+          advance(room.players, state, now, true, true, room.mode);
         } else if (!blockedByBarrier && state.roll === 6) {
           if (state.streak >= 3) {
             state.streak = 0;
             eventParts.push(`threesix:${seat}`);
             state.magic.lastEvent = eventParts.join('|');
-            advance(room.players, state, now, false, true);
+            advance(room.players, state, now, false, true, room.mode);
           } else {
             state.magic.lastEvent = eventParts.join('|');
-            advance(room.players, state, now, true, true);
+            advance(room.players, state, now, true, true, room.mode);
           }
         } else {
           state.streak = 0;
           state.magic.lastEvent = eventParts.join('|');
-          advance(room.players, state, now, false, true);
+          advance(room.players, state, now, false, true, room.mode);
         }
       } else {
         state.streak = state.roll === 6 ? (state.streak || 0) + 1 : 0;
         const sixBonus = state.roll === 6 && state.streak <= 2;
         const earnedBonus = captured || next === HOME_STEP || sixBonus;
-        advance(room.players, state, now, earnedBonus, false);
+        advance(room.players, state, now, earnedBonus, false, room.mode);
       }
     } else {
       throw Error('Invalid action for this phase.');
@@ -454,6 +598,11 @@ function updateGame(room, action, uid, revision, tokenId, die, now) {
 
 export {
   colorsFor,
+  isFourPlayerFfaMode,
+  isFourPlayerMode,
+  winnerCountForMode,
+  payoutsForRoom,
+  rankFfaSeats,
   playerAt,
   initialState,
   legalMoves,

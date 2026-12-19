@@ -8,6 +8,8 @@ import {
   legalMoves,
   updateGame,
   seatScore,
+  payoutsForRoom,
+  rankFfaSeats,
   TURN_MS,
   TOTAL_MOVES,
 } from '../src/components/games/ludo/onlineLudoEngine.js';
@@ -353,4 +355,137 @@ test('2v2 classic mode: player with all 4 tokens home is skipped on future turns
   assert.equal(r.state.turn, 1);
 });
 
+function magicFfaRoom(mode) {
+  return {
+    mode,
+    variant: 'magic',
+    entryAmount: 50,
+    status: 'playing',
+    players: Array.from({ length: 4 }, (_, i) => playerAt('u' + i, 'Player ' + i, mode, i)),
+    state: initialState(4, 1000, undefined, true, mode),
+  };
+}
 
+test('4p-1w magic mode: individual teams, seat 0 captures & blocks seat 2, ends on 1st finisher', () => {
+  let r = magicFfaRoom('4p-1w');
+  assert.deepEqual(r.players.map(p => p.team), [0, 1, 2, 3]);
+  assert.deepEqual(r.state.finishOrder, []);
+  assert.deepEqual(payoutsForRoom('4p-1w', 50), [200]);
+
+  // Seat 0 (yellow) captures seat 2 (red) on global 5 — NOT blocked by 2v2 teammate rule
+  r.state.tokens[0] = [4, -1, -1, -1]; // yellow global 4, roll 1 -> global 5
+  r.state.tokens[2] = [31, -1, -1, -1]; // red global 5 (26 + 31 = 57 % 52 = 5)
+  r = updateGame(r, 'roll', 'u0', 0, null, 1, 1100);
+  r = updateGame(r, 'move', 'u0', 1, 0, 0, 1200);
+  assert.equal(r.state.tokens[2][0], -1);
+  assert.equal(r.state.turn, 0);
+  assert.equal(r.state.bonus, true);
+
+  // Seat 0 places a Breaker wall that halts seat 2 (red)
+  r.state.magic.inventory[0].breaker = 1;
+  r = updateGame(r, 'breaker', 'u0', 2, 29, 0, 1300); // global 29 (red step 3)
+  r.state.tokens[2][0] = 1; // red global 27
+  r.state.turn = 2;
+  r.state.bonus = false;
+  r = updateGame(r, 'roll', 'u2', 3, null, 5, 1400);
+  r = updateGame(r, 'move', 'u2', 4, 0, 0, 1500);
+  assert.equal(r.state.tokens[2][0], 3);
+  assert.equal(r.state.magic.barriers.length, 0);
+
+  // Seat 2 brings all 4 tokens home -> 4p-1w ends immediately with winner = 2
+  r.state.tokens[2] = [56, 56, 56, 55];
+  r.state.turn = 2;
+  r = updateGame(r, 'roll', 'u2', 5, null, 1, 1600);
+  r = updateGame(r, 'move', 'u2', 6, 3, 0, 1700);
+  assert.equal(r.status, 'finished');
+  assert.equal(r.state.winner, 2);
+  assert.deepEqual(r.state.finishOrder, [2]);
+});
+
+test('4p-2w magic mode: continues after 1st finisher (skipping them), ends on 2nd finisher, exact payouts', () => {
+  assert.deepEqual(payoutsForRoom('4p-2w', 10), [26, 14]);
+  assert.deepEqual(payoutsForRoom('4p-2w', 50), [130, 70]);
+  assert.deepEqual(payoutsForRoom('4p-2w', 100), [260, 140]);
+
+  let r = magicFfaRoom('4p-2w');
+  r.state.tokens[0] = [56, 56, 56, 55];
+  r.state.tokens[1] = [10, -1, -1, -1];
+  r.state.tokens[2] = [56, 56, 56, 55];
+  r.state.tokens[3] = [10, -1, -1, -1];
+  r.state.magic.inventory[0].plus1 = 1;
+
+  // Seat 0 finishes first even with +1 armed -> no bonus roll, advances to seat 1
+  r = updateGame(r, 'plus1', 'u0', 0, null, 0, 1100);
+  r = updateGame(r, 'roll', 'u0', 1, null, 1, 1200);
+  r = updateGame(r, 'move', 'u0', 2, 3, 0, 1300);
+  assert.equal(r.status, 'playing');
+  assert.deepEqual(r.state.finishOrder, [0]);
+  assert.equal(r.state.turn, 1);
+  assert.equal(r.state.bonus, false);
+
+  // Seat 1 moves, then seat 2 finishes 2nd -> match ends with finishOrder [0, 2]
+  r = updateGame(r, 'roll', 'u1', 3, null, 2, 1400);
+  r = updateGame(r, 'move', 'u1', 4, 0, 0, 1500);
+  assert.equal(r.state.turn, 2);
+
+  r = updateGame(r, 'roll', 'u2', 5, null, 1, 1600);
+  r = updateGame(r, 'move', 'u2', 6, 3, 0, 1700);
+  assert.equal(r.status, 'finished');
+  assert.deepEqual(r.state.finishOrder, [0, 2]);
+  assert.equal(r.state.winner, 0);
+  const ranked = rankFfaSeats(r.players, r.state);
+  assert.deepEqual(ranked.slice(0, 2), [0, 2]);
+});
+
+test('4p-3w magic mode: tracks 3 finishers in exact order, skips finished seats, exact payouts', () => {
+  assert.deepEqual(payoutsForRoom('4p-3w', 10), [20, 12, 8]);
+  assert.deepEqual(payoutsForRoom('4p-3w', 50), [100, 60, 40]);
+  assert.deepEqual(payoutsForRoom('4p-3w', 100), [200, 120, 80]);
+
+  let r = magicFfaRoom('4p-3w');
+  r.state.tokens[0] = [56, 56, 56, 55];
+  r.state.tokens[1] = [10, -1, -1, -1];
+  r.state.tokens[2] = [56, 56, 56, 55];
+  r.state.tokens[3] = [56, 56, 56, 55];
+
+  // Seat 0 finishes 1st
+  r = updateGame(r, 'roll', 'u0', 0, null, 1, 1100);
+  r = updateGame(r, 'move', 'u0', 1, 3, 0, 1200);
+  assert.equal(r.status, 'playing');
+  assert.deepEqual(r.state.finishOrder, [0]);
+  assert.equal(r.state.turn, 1);
+
+  // Seat 1 moves
+  r = updateGame(r, 'roll', 'u1', 2, null, 2, 1300);
+  r = updateGame(r, 'move', 'u1', 3, 0, 0, 1400);
+  assert.equal(r.state.turn, 2);
+
+  // Seat 2 finishes 2nd
+  r = updateGame(r, 'roll', 'u2', 4, null, 1, 1500);
+  r = updateGame(r, 'move', 'u2', 5, 3, 0, 1600);
+  assert.equal(r.status, 'playing');
+  assert.deepEqual(r.state.finishOrder, [0, 2]);
+  assert.equal(r.state.turn, 3);
+
+  // Seat 3 finishes 3rd -> match ends with [0, 2, 3]
+  r = updateGame(r, 'roll', 'u3', 6, null, 1, 1700);
+  r = updateGame(r, 'move', 'u3', 7, 3, 0, 1800);
+  assert.equal(r.status, 'finished');
+  assert.deepEqual(r.state.finishOrder, [0, 2, 3]);
+  assert.equal(r.state.winner, 0);
+  assert.deepEqual(rankFfaSeats(r.players, r.state), [0, 2, 3, 1]);
+});
+
+test('4p-3w magic mode: finishes early when skips leave at most 1 active unfinished player', () => {
+  let r = magicFfaRoom('4p-3w');
+  r.state.tokens[0] = [56, 56, 56, 56];
+  r.state.finishOrder = [0];
+  r.state.skips = [0, 0, 3, 2];
+  r.state.turn = 3;
+  r.state.deadline = 1000 + TURN_MS;
+
+  r = updateGame(r, 'timeout', 'u1', 0, null, 0, 1000 + TURN_MS);
+  assert.equal(r.status, 'finished');
+  assert.equal(r.state.winner, 0);
+  assert.deepEqual(rankFfaSeats(r.players, r.state).slice(0, 2), [0, 1]);
+});

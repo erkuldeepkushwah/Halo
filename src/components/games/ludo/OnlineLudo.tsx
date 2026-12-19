@@ -1,5 +1,11 @@
 import './LudoLobby.css';
-import { resolveOnlineDeck } from './onlineLudoEngine.js';
+import {
+  isFourPlayerFfaMode,
+  payoutsForRoom,
+  rankFfaSeats,
+  resolveOnlineDeck,
+  winnerCountForMode,
+} from './onlineLudoEngine.js';
 import { dieForSeat, MATCH_DICE_RULES } from './matchDice.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
@@ -50,6 +56,26 @@ import type { EntryAmount, Game, Mode, Room, Variant } from './onlineLudoStore';
 
 const ENTRY_AMOUNTS: readonly EntryAmount[] = [0, 10, 20, 50, 100];
 const ONLINE_TURN_SECONDS = 60;
+const RANK_LABELS = ['1st', '2nd', '3rd', '4th'] as const;
+
+function formatModeLabel(mode: Mode): string {
+  switch (mode) {
+    case '4p-1w':
+      return '4P · 1 Winner';
+    case '4p-2w':
+      return '4P · 2 Winners';
+    case '4p-3w':
+      return '4P · 3 Winners';
+    case '2v2':
+      return '2 vs 2';
+    default:
+      return '1 vs 1';
+  }
+}
+
+function formatPayoutSummary(payouts: number[]): string {
+  return payouts.map((amt, i) => `${RANK_LABELS[i] ?? `#${i + 1}`} ₹${amt}`).join(' · ');
+}
 
 function toArray<T>(val: unknown): T[] {
   if (Array.isArray(val)) return val.filter(Boolean) as T[];
@@ -295,7 +321,9 @@ export function OnlineLudo({
   const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
   const [screen, setScreen] = useState<'setup' | 'room'>('setup');
   const [selectedMode, setSelectedMode] = useState<Mode>(mode);
-  const [selectedVariant, setSelectedVariant] = useState<Variant>('classic');
+  const [selectedVariant, setSelectedVariant] = useState<Variant>(
+    isFourPlayerFfaMode(mode) ? 'magic' : 'classic'
+  );
   const [entryAmount, setEntryAmount] = useState<EntryAmount>(0);
   const [code, setCode] = useState('');
   const [input, setInput] = useState('');
@@ -478,11 +506,31 @@ export function OnlineLudo({
     );
   }, [code, screen, uid, refundStakeForRoom]);
 
-  // Settle entry payout to winner's main wallet and record match outcome when match finishes
+  // Settle entry payout to winner(s)' main wallet and record match outcome when match finishes
   useEffect(() => {
     if (!room?.state || room.state.phase !== 'finished') return;
-    const me = room.players.find((p) => p.uid === uid);
-    const didWin = Boolean(me && me.team === room.state.winner);
+    const isFfa = isFourPlayerFfaMode(room.mode);
+    const roomEntry = Number(room.entryAmount) || 0;
+    const myIdx = room.players.findIndex((p) => p.uid === uid);
+    const me = myIdx >= 0 ? room.players[myIdx] : undefined;
+
+    let didWin = false;
+    let payout = 0;
+    let payoutLabel = `Online Ludo ${room.mode} Win`;
+
+    if (isFfa) {
+      const ordered = rankFfaSeats(room.players, room.state);
+      const myRank = myIdx >= 0 ? ordered.indexOf(myIdx) + 1 : 0;
+      const targetWinners = winnerCountForMode(room.mode);
+      const ffaPayouts = payoutsForRoom(room.mode, roomEntry);
+      didWin = myRank >= 1 && myRank <= targetWinners;
+      payout = didWin && roomEntry > 0 ? (ffaPayouts[myRank - 1] ?? 0) : 0;
+      payoutLabel = `Online Ludo ${formatModeLabel(room.mode)} (Rank #${myRank})`;
+    } else {
+      didWin = Boolean(me && me.team === room.state.winner);
+      payout = didWin && roomEntry > 0 ? roomEntry * 2 : 0;
+    }
+
     const key = stakeRoomKey(code, room.createdAt);
 
     if (outcomeRecordedRef.current !== key) {
@@ -490,7 +538,6 @@ export function OnlineLudo({
       latestRef.current.onRecordMatchOutcome?.(didWin);
     }
 
-    const roomEntry = Number(room.entryAmount) || 0;
     const ledger = readStakeLedger();
     const record = ledger[key];
 
@@ -510,10 +557,9 @@ export function OnlineLudo({
     }
 
     const adjust = latestRef.current.onAdjustBalance;
-    if (didWin && roomEntry > 0 && adjust) {
-      const payout = roomEntry * 2;
+    if (didWin && payout > 0 && adjust) {
       soundFX.playWin();
-      adjust(payout, `Online Ludo ${room.mode} Win`, 0);
+      adjust(payout, payoutLabel, 0);
     } else if (!didWin) {
       soundFX.playLoss();
     }
@@ -1011,17 +1057,29 @@ export function OnlineLudo({
   const bottomLeftSeat = seats.find((s) => s.color === boardCorners.bl);
   const bottomRightSeat = seats.find((s) => s.color === boardCorners.br);
 
+  const isFfaRoom = isFourPlayerFfaMode(room?.mode);
+
   const rankedSeats = useMemo(() => {
+    if (isFfaRoom && room && game) {
+      return rankFfaSeats(room.players, game)
+        .map((idx) => seats[idx])
+        .filter((s): s is LudoSeat => Boolean(s));
+    }
     return [...seats].sort((a, b) => {
       if (a.hasLeft !== b.hasLeft) return a.hasLeft ? 1 : -1;
       if (b.score !== a.score) return b.score - a.score;
       return b.homesReached - a.homesReached;
     });
-  }, [seats]);
+  }, [isFfaRoom, room, game, seats]);
 
   const myLiveRank = Math.max(1, rankedSeats.findIndex((s) => s.isHuman) + 1);
   const roomEntryAmount = Number(room?.entryAmount) || (stakeRef.current?.code === code ? stakeRef.current.amount : 0);
-  const prizeAmount = roomEntryAmount > 0 ? roomEntryAmount * 2 : 0;
+  const roomPayouts = useMemo(
+    () => payoutsForRoom(room?.mode ?? selectedMode, roomEntryAmount),
+    [room?.mode, selectedMode, roomEntryAmount]
+  );
+  const prizeAmount = roomEntryAmount > 0 ? (roomPayouts[0] ?? 0) : 0;
+  const myLivePrize = isFfaRoom ? (roomPayouts[myLiveRank - 1] ?? 0) : prizeAmount;
 
   const activeSeat = seats[game?.turn ?? 0] || seats[0];
   const isBonusTurn = Boolean(game?.bonus);
@@ -1323,8 +1381,8 @@ export function OnlineLudo({
                   <span className="uppercase tracking-wide tabular-nums">
                     Rank #{myLiveRank}
                   </span>
-                  {prizeAmount > 0 && (
-                    <span className="text-[#34f5a8] tabular-nums">₹{prizeAmount}</span>
+                  {myLivePrize > 0 && (
+                    <span className="text-[#34f5a8] tabular-nums">₹{myLivePrize}</span>
                   )}
                 </button>
               </div>
@@ -1742,6 +1800,47 @@ export function OnlineLudo({
                               );
                             })}
                           </div>
+                          {selectedVariant === 'magic' && (
+                            <div className="mt-2 grid grid-cols-3 gap-1.5">
+                              {(
+                                [
+                                  { id: '4p-1w', title: '4P · 1 Win', sub: '1st: 4×' },
+                                  { id: '4p-2w', title: '4P · 2 Win', sub: '65% · 35%' },
+                                  { id: '4p-3w', title: '4P · 3 Win', sub: '50·30·20%' },
+                                ] as const
+                              ).map((opt) => {
+                                const selected = selectedMode === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    onClick={() => {
+                                      soundFX.playClick();
+                                      setError('');
+                                      setNeedCashError(false);
+                                      setSelectedMode(opt.id);
+                                    }}
+                                    className={`min-h-[48px] rounded-[12px] px-1.5 py-1.5 flex items-center justify-center gap-1.5 text-left transition-all cursor-pointer active:scale-[0.98] ${
+                                      selected
+                                        ? 'border-[1.5px] border-[#6ae5ff] bg-gradient-to-b from-[#123978] via-[#0d285c] to-[#0a214f] shadow-[0_0_14px_rgba(68,218,255,0.4),inset_0_1px_1px_rgba(190,245,255,0.28)]'
+                                        : 'border border-[#4c65a6]/85 bg-[#0c1a4d]/85 hover:border-[#6e8ad4]'
+                                    }`}
+                                  >
+                                    <RadioIndicator selected={selected} compact />
+                                    <span className="flex flex-col leading-tight min-w-0">
+                                      <span className="font-bold text-white text-[11.5px] sm:text-[12px] whitespace-nowrap">
+                                        {opt.title}
+                                      </span>
+                                      <span className="font-semibold text-amber-300/95 text-[9.5px] tabular-nums whitespace-nowrap">
+                                        {opt.sub}
+                                      </span>
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
 
                         <div className="mt-4">
@@ -1764,6 +1863,9 @@ export function OnlineLudo({
                                     setError('');
                                     setNeedCashError(false);
                                     setSelectedVariant(opt.id);
+                                    if (opt.id === 'classic' && isFourPlayerFfaMode(selectedMode)) {
+                                      setSelectedMode('2v2');
+                                    }
                                   }}
                                   className={`min-h-[44px] rounded-[12px] px-2.5 py-2 flex items-center gap-2 text-left whitespace-nowrap transition-all cursor-pointer active:scale-[0.98] ${
                                     selected
@@ -1815,6 +1917,11 @@ export function OnlineLudo({
                               );
                             })}
                           </div>
+                          {entryAmount > 0 && isFourPlayerFfaMode(selectedMode) && (
+                            <p className="mt-2 text-center text-[11.5px] font-bold text-[#34f5a8] tabular-nums">
+                              Prize Split: {formatPayoutSummary(payoutsForRoom(selectedMode, entryAmount))}
+                            </p>
+                          )}
                         </div>
 
                         {error && (
@@ -1966,9 +2073,17 @@ export function OnlineLudo({
                         {room.variant === 'magic' ? 'Magic Mode' : 'Classic'}
                       </span>
                       <span aria-hidden="true"> · </span>
-                      {room.mode === '2v2' ? '2 vs 2 · 4 Players' : '1 vs 1 · 2 Players'}
+                      {room.mode === '2v2'
+                        ? '2 vs 2 · 4 Players'
+                        : room.mode === '1v1'
+                        ? '1 vs 1 · 2 Players'
+                        : formatModeLabel(room.mode)}
                       <span aria-hidden="true"> · </span>
-                      {roomEntryAmount > 0 ? `Entry ₹${roomEntryAmount} · Win ₹${prizeAmount}` : 'Free Room'}
+                      {roomEntryAmount > 0
+                        ? isFfaRoom
+                          ? `Entry ₹${roomEntryAmount} · ${formatPayoutSummary(roomPayouts)}`
+                          : `Entry ₹${roomEntryAmount} · Win ₹${prizeAmount}`
+                        : 'Free Room'}
                     </p>
                     <h2 className="mt-1 text-lg font-extrabold text-white">Private Room Code</h2>
                     <div className="mt-2.5 flex items-center justify-center gap-3 rounded-[14px] border border-[#4a7ce0]/70 bg-[#07133c] px-4 py-3">
@@ -2155,7 +2270,12 @@ export function OnlineLudo({
                   <div>
                     <h3 className="font-arcade text-lg text-amber-300 leading-none">Top Rank</h3>
                     <p className="text-[10.5px] font-semibold text-indigo-200 mt-0.5">
-                      Room {code} · {prizeAmount > 0 ? `Win ₹${prizeAmount}` : 'Friendly Match'}
+                      Room {code} ·{' '}
+                      {roomEntryAmount > 0
+                        ? isFfaRoom
+                          ? formatPayoutSummary(roomPayouts)
+                          : `Win ₹${prizeAmount}`
+                        : 'Friendly Match'}
                     </p>
                   </div>
                 </div>
@@ -2203,9 +2323,16 @@ export function OnlineLudo({
                           </span>
                         )}
                       </div>
-                      <span className="text-sm font-black text-amber-300 tabular-nums shrink-0">
-                        {s.score} pts
-                      </span>
+                      <div className="flex flex-col items-end shrink-0">
+                        <span className="text-sm font-black text-amber-300 tabular-nums leading-tight">
+                          {s.score} pts
+                        </span>
+                        {isFfaRoom && (roomPayouts[idx] ?? 0) > 0 && (
+                          <span className="text-[10px] font-bold text-[#34f5a8] tabular-nums leading-tight">
+                            ₹{roomPayouts[idx]}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -2364,6 +2491,41 @@ export function OnlineLudo({
 
         {/* Photo-Matched Match Result Overlay when Online Match Finishes */}
         {screen === 'room' && room && game && game.phase === 'finished' && (() => {
+          if (isFfaRoom) {
+            const ordered = rankFfaSeats(room.players, game);
+            const myRank = myIndex >= 0 ? ordered.indexOf(myIndex) + 1 : 0;
+            const targetWinners = winnerCountForMode(room.mode);
+            const didWin = myRank >= 1 && myRank <= targetWinners;
+            const prizeWon = didWin ? (roomPayouts[myRank - 1] ?? 0) : 0;
+            const sortedRankings = ordered.map((seatIdx, rankIdx) => {
+              const p = room.players[seatIdx];
+              const seat = seats[seatIdx];
+              return {
+                id: p.uid,
+                name: p.name,
+                isHuman: p.uid === uid,
+                score: seat?.score ?? 0,
+                avatarIndex: seat?.avatarIndex ?? 0,
+                avatarUrl: p.uid === uid ? avatarUrl : undefined,
+                payout: roomPayouts[rankIdx] ?? 0,
+                hasLeft: seat?.hasLeft,
+              };
+            });
+
+            return (
+              <MatchResultScreen
+                didWin={didWin}
+                prizeWon={prizeWon}
+                rankings={sortedRankings}
+                onGoToLobby={() => {
+                  soundFX.playClick();
+                  saveCode(null);
+                  onClose();
+                }}
+              />
+            );
+          }
+
           const myTeam = myIndex >= 0 ? room.players[myIndex]?.team : -1;
           const didWin = myTeam === game.winner;
           const sortedRankings = room.players
@@ -2438,6 +2600,13 @@ export function OnlineLudo({
                   <strong className="text-amber-300">Bonus Rolls &amp; Captures:</strong> Rolling a{' '}
                   <strong>6</strong>, cutting an opponent, or reaching Home grants a{' '}
                   <strong>Free Bonus Dice Roll</strong>!
+                </li>
+                <li>
+                  <strong className="text-sky-300">Magic 4P Winner Modes:</strong> Play individual
+                  <strong> 4P 1 Winner</strong> (1st takes 4×), <strong>4P 2 Winners</strong>{' '}
+                  (65% / 35%), or <strong>4P 3 Winners</strong> (50% / 30% / 20%). Every player can
+                  cut or block any opponent, finished players are skipped with no extra rolls, and
+                  the match ends once all winner spots are filled.
                 </li>
                 <li>
                   <strong className="text-amber-300">60s Turn Timer &amp; 3-Skip Forfeit:</strong>{' '}

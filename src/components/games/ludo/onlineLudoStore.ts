@@ -5,7 +5,7 @@ import type { LudoColor } from './ludoTypes';
 import type { MagicBarrier, MagicInventory, MagicPickup } from './magicLudo';
 import { playerAt, initialState, updateGame } from './onlineLudoEngine.js';
 
-export type Mode = '1v1' | '2v2';
+export type Mode = '1v1' | '2v2' | '4p-1w' | '4p-2w' | '4p-3w';
 export type Variant = 'classic' | 'magic';
 export type EntryAmount = 0 | 10 | 20 | 50 | 100;
 export type RoomPlayer = { uid: string; name: string; color: LudoColor; team: number };
@@ -30,6 +30,7 @@ export type Game = {
   revision: number;
   deadline: number;
   winner: number;
+  finishOrder?: number[];
   magic?: OnlineMagicState;
 };
 export type Room = {
@@ -72,23 +73,26 @@ export async function callRoom(data: Record<string, unknown>): Promise<{
   if (typeof name !== 'string' || !name.trim()) throw Error('Complete your Halo profile first.');
   const { action, mode, variant, code, revision, tokenId, face, entryAmount, balance } = data;
   if (action === 'create') {
-    if (mode !== '1v1' && mode !== '2v2') throw Error('Invalid mode.');
-    const safeVariant: Variant = variant === 'magic' ? 'magic' : 'classic';
+    const validModes: Mode[] = ['1v1', '2v2', '4p-1w', '4p-2w', '4p-3w'];
+    if (!validModes.includes(mode as Mode)) throw Error('Invalid mode.');
+    const safeMode = mode as Mode;
+    const isFfa = safeMode === '4p-1w' || safeMode === '4p-2w' || safeMode === '4p-3w';
+    const safeVariant: Variant = isFfa ? 'magic' : (variant === 'magic' ? 'magic' : 'classic');
     const safeEntry = [0, 10, 20, 50, 100].includes(Number(entryAmount)) ? Number(entryAmount) : 0;
     const createdAt = now();
     for (let i = 0; i < 15; i++) {
       const c = String(100000 + randomInt(900000));
       const room: Room = {
-        mode,
+        mode: safeMode,
         ...(safeVariant === 'magic' ? { variant: 'magic' as const } : {}),
         entryAmount: safeEntry,
         owner: user.uid,
         createdAt,
         status: 'waiting',
-        players: [playerAt(user.uid, name, mode, 0) as RoomPlayer],
+        players: [playerAt(user.uid, name, safeMode, 0) as RoomPlayer],
       };
       const result = await runTransaction(ref(db, 'haloLudoRooms/' + c), old => old === null ? room : undefined, { applyLocally: false });
-      if (result.committed) return { data: { code: c, entryAmount: safeEntry, createdAt, mode, variant: safeVariant } };
+      if (result.committed) return { data: { code: c, entryAmount: safeEntry, createdAt, mode: safeMode, variant: safeVariant } };
     }
     throw Error('Could not allocate a room. Try again.');
   }
@@ -157,7 +161,7 @@ export async function callRoom(data: Record<string, unknown>): Promise<{
             ...room,
             players,
             status: 'playing',
-            state: initialState(count, now(), undefined, roomVariant === 'magic'),
+            state: initialState(count, now(), undefined, roomVariant === 'magic', room.mode),
           };
         }
         return { ...room, players };
