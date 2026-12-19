@@ -404,6 +404,80 @@
           ".validate": false
         }
       }
+    },
+    "haloLudoStats": {
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child(auth.uid).child('welcomeBonusClaimed').val() === true",
+        "online": {
+          "$code": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child(auth.uid).child('welcomeBonusClaimed').val() === true && $code.matches(/^[1-9][0-9]{5}$/) && newData.exists() && root.child('haloLudoRooms').child($code).child('status').val() === 'finished' && root.child('haloLudoRooms').child($code).child('state/phase').val() === 'finished' && (root.child('haloLudoRooms').child($code).child('players/0/uid').val() === auth.uid || root.child('haloLudoRooms').child($code).child('players/1/uid').val() === auth.uid || root.child('haloLudoRooms').child($code).child('players/2/uid').val() === auth.uid || root.child('haloLudoRooms').child($code).child('players/3/uid').val() === auth.uid) && ((newData.child('seat').val() === 0 && root.child('haloLudoRooms').child($code).child('players/0/uid').val() === $uid) || (newData.child('seat').val() === 1 && root.child('haloLudoRooms').child($code).child('players/1/uid').val() === $uid) || (newData.child('seat').val() === 2 && root.child('haloLudoRooms').child($code).child('players/2/uid').val() === $uid) || (newData.child('seat').val() === 3 && root.child('haloLudoRooms').child($code).child('players/3/uid').val() === $uid))",
+            ".validate": "newData.hasChildren(['seat','mode','variant','createdAt','winner','tokens','skips','finishOrder','score'])",
+            "seat": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 3"
+            },
+            "mode": {
+              ".validate": "newData.isString() && newData.val() === root.child('haloLudoRooms').child($code).child('mode').val()"
+            },
+            "variant": {
+              ".validate": "newData.val() === (root.child('haloLudoRooms').child($code).child('variant').val() === 'magic' ? 'magic' : 'classic')"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber() && newData.val() === root.child('haloLudoRooms').child($code).child('createdAt').val()"
+            },
+            "winner": {
+              ".validate": "newData.isNumber() && newData.val() === root.child('haloLudoRooms').child($code).child('state/winner').val()"
+            },
+            "tokens": {
+              ".validate": "newData.hasChildren(['0','1']) && (root.child('haloLudoRooms').child($code).child('mode').val() === '1v1' || newData.hasChildren(['2','3']))",
+              "$seatIndex": {
+                ".validate": "($seatIndex === '0' || $seatIndex === '1' || (($seatIndex === '2' || $seatIndex === '3') && root.child('haloLudoRooms').child($code).child('mode').val() !== '1v1')) && newData.hasChildren(['0','1','2','3'])",
+                "$token": {
+                  ".validate": "$token.matches(/^[0-3]$/) && newData.isNumber() && newData.val() === root.child('haloLudoRooms').child($code).child('state/tokens').child($seatIndex).child($token).val()"
+                }
+              }
+            },
+            "skips": {
+              ".validate": "newData.hasChildren(['0','1']) && (root.child('haloLudoRooms').child($code).child('mode').val() === '1v1' || newData.hasChildren(['2','3']))",
+              "$seatIndex": {
+                ".validate": "($seatIndex === '0' || $seatIndex === '1' || (($seatIndex === '2' || $seatIndex === '3') && root.child('haloLudoRooms').child($code).child('mode').val() !== '1v1')) && newData.isNumber() && newData.val() === root.child('haloLudoRooms').child($code).child('state/skips').child($seatIndex).val()"
+              }
+            },
+            "finishOrder": {
+              ".validate": "newData.hasChildren(['0','1','2','3'])",
+              "$position": {
+                ".validate": "$position.matches(/^[0-3]$/) && newData.isNumber() && newData.val() === (root.child('haloLudoRooms').child($code).child('state/finishOrder').child($position).exists() ? root.child('haloLudoRooms').child($code).child('state/finishOrder').child($position).val() : -1)"
+              }
+            },
+            "score": {
+              ".validate": "newData.isNumber() && ((newData.parent().child('seat').val() === 0 && newData.val() === ((newData.parent().child('tokens/0/0').val() >= 56 ? 112 : (newData.parent().child('tokens/0/0').val() > 0 ? newData.parent().child('tokens/0/0').val() : 0)) + (newData.parent().child('tokens/0/1').val() >= 56 ? 112 : (newData.parent().child('tokens/0/1').val() > 0 ? newData.parent().child('tokens/0/1').val() : 0)) + (newData.parent().child('tokens/0/2').val() >= 56 ? 112 : (newData.parent().child('tokens/0/2').val() > 0 ? newData.parent().child('tokens/0/2').val() : 0)) + (newData.parent().child('tokens/0/3').val() >= 56 ? 112 : (newData.parent().child('tokens/0/3').val() > 0 ? newData.parent().child('tokens/0/3').val() : 0)))) || (newData.parent().child('seat').val() === 1 && newData.val() === ((newData.parent().child('tokens/1/0').val() >= 56 ? 112 : (newData.parent().child('tokens/1/0').val() > 0 ? newData.parent().child('tokens/1/0').val() : 0)) + (newData.parent().child('tokens/1/1').val() >= 56 ? 112 : (newData.parent().child('tokens/1/1').val() > 0 ? newData.parent().child('tokens/1/1').val() : 0)) + (newData.parent().child('tokens/1/2').val() >= 56 ? 112 : (newData.parent().child('tokens/1/2').val() > 0 ? newData.parent().child('tokens/1/2').val() : 0)) + (newData.parent().child('tokens/1/3').val() >= 56 ? 112 : (newData.parent().child('tokens/1/3').val() > 0 ? newData.parent().child('tokens/1/3').val() : 0)))) || (newData.parent().child('seat').val() === 2 && newData.val() === ((newData.parent().child('tokens/2/0').val() >= 56 ? 112 : (newData.parent().child('tokens/2/0').val() > 0 ? newData.parent().child('tokens/2/0').val() : 0)) + (newData.parent().child('tokens/2/1').val() >= 56 ? 112 : (newData.parent().child('tokens/2/1').val() > 0 ? newData.parent().child('tokens/2/1').val() : 0)) + (newData.parent().child('tokens/2/2').val() >= 56 ? 112 : (newData.parent().child('tokens/2/2').val() > 0 ? newData.parent().child('tokens/2/2').val() : 0)) + (newData.parent().child('tokens/2/3').val() >= 56 ? 112 : (newData.parent().child('tokens/2/3').val() > 0 ? newData.parent().child('tokens/2/3').val() : 0)))) || (newData.parent().child('seat').val() === 3 && newData.val() === ((newData.parent().child('tokens/3/0').val() >= 56 ? 112 : (newData.parent().child('tokens/3/0').val() > 0 ? newData.parent().child('tokens/3/0').val() : 0)) + (newData.parent().child('tokens/3/1').val() >= 56 ? 112 : (newData.parent().child('tokens/3/1').val() > 0 ? newData.parent().child('tokens/3/1').val() : 0)) + (newData.parent().child('tokens/3/2').val() >= 56 ? 112 : (newData.parent().child('tokens/3/2').val() > 0 ? newData.parent().child('tokens/3/2').val() : 0)) + (newData.parent().child('tokens/3/3').val() >= 56 ? 112 : (newData.parent().child('tokens/3/3').val() > 0 ? newData.parent().child('tokens/3/3').val() : 0)))))"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "practice": {
+          "$id": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child(auth.uid).child('welcomeBonusClaimed').val() === true && auth.uid === $uid && $id.matches(/^[0-9a-f-]{36}$/) && newData.exists() && (!data.exists() || (newData.child('won').val() === data.child('won').val() && newData.child('score').val() === data.child('score').val() && newData.child('variant').val() === data.child('variant').val() && newData.child('playerCount').val() === data.child('playerCount').val()))",
+            ".validate": "newData.hasChildren(['won','score','variant','playerCount'])",
+            "won": {
+              ".validate": "newData.isBoolean()"
+            },
+            "score": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 448"
+            },
+            "variant": {
+              ".validate": "newData.val() === 'classic' || newData.val() === 'magic'"
+            },
+            "playerCount": {
+              ".validate": "newData.val() === 2 || newData.val() === 4"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -22,6 +22,9 @@ import { LudoLobbyView } from './LudoLobbyView';
 import { CountdownAvatar, DiceFace, SkipDots } from './LudoPieces';
 import { MagicBreakerIcon, MagicDiceIcon, MagicPlusOneIcon } from './MagicIcons';
 import { MatchResultScreen } from './MatchResultScreen';
+import { auth } from '../../../firebase';
+import { savePracticeMatchStats } from './ludoStatsStore';
+import { LudoStatsPanel } from './LudoStatsPanel';
 import {
   MAX_MAGIC_CHARGES,
   MagicBarrier,
@@ -410,6 +413,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   // Refs for async safety (prevent stale closures or orphaned timers)
   const duelBot = useRef(createDuelBot());
   const matchGenRef = useRef<number>(0);
+  const statsMatchId = useRef<string>('');
   const seatsRef = useRef<LudoSeat[]>(seats);
   const turnIndexRef = useRef<number>(turnIndex);
   const phaseRef = useRef<TurnPhase>(phase);
@@ -496,6 +500,11 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
 
       const humanWon = humanRank === 1 || prizeWon > 0;
       onRecordMatchOutcome?.(humanWon);
+      if (statsMatchId.current && humanSeat) {
+        void savePracticeMatchStats(statsMatchId.current, humanWon, humanSeat.score,
+          contest.isMagic ? 'magic' : 'classic', contest.playerCount)
+          .catch(() => console.warn('Unable to sync bot Ludo match stats.'));
+      }
 
       setOpponentStats((prev) => {
         const next = { ...prev };
@@ -1254,6 +1263,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
   const prepareMatchBoard = useCallback(
     (contest: LudoContest) => {
       matchGenRef.current += 1;
+      statsMatchId.current = crypto.randomUUID();
       duelBot.current = createDuelBot();
       const isMagic = Boolean(contest.isMagic);
       const deck = createMatchDeck(contest.playerCount);
@@ -2503,7 +2513,12 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                     </div>
                   </div>
 
-                  {/* Total / Win / Lose Cards */}
+                  {seat.isHuman && auth.currentUser && !auth.currentUser.isAnonymous ? (
+                    <LudoStatsPanel uid={auth.currentUser.uid} />
+                  ) : (
+                    <>
+                      <div className="mt-3 text-[10px] text-indigo-200">{seat.isHuman ? 'Local guest stats' : 'Bot · local stats'}</div>
+                      
                   <div className="mt-3.5 grid grid-cols-3 gap-2">
                     <div className="rounded-xl bg-black/35 border border-indigo-300/30 py-2.5 px-2 text-center">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-sky-200">
@@ -2544,6 +2559,8 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                       />
                     </div>
                   </div>
+                    </>
+                  )}
                 </div>
               </div>
             );

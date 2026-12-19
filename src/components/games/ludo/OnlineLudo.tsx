@@ -52,6 +52,8 @@ import {
   getTokenGridCoord,
 } from './ludoTypes';
 import { callRoom } from './onlineLudoStore';
+import { saveOnlineMatchStats } from './ludoStatsStore';
+import { LudoStatsPanel } from './LudoStatsPanel';
 import type { EntryAmount, Game, Mode, Room, Variant } from './onlineLudoStore';
 
 const ENTRY_AMOUNTS: readonly EntryAmount[] = [0, 10, 20, 50, 100];
@@ -312,7 +314,6 @@ export function OnlineLudo({
   avatarUrl,
   soundEnabled,
   onToggleSound,
-  playerStats,
   onRecordMatchOutcome,
   onOpenAddCash,
   onAdjustBalance,
@@ -505,6 +506,13 @@ export function OnlineLudo({
       }
     );
   }, [code, screen, uid, refundStakeForRoom]);
+
+  useEffect(() => {
+    if (!code || room?.status !== 'finished' || room.state?.phase !== 'finished') return;
+    void saveOnlineMatchStats(code, room).catch(() => {
+      console.warn('Ludo stats sync pending; re-open the finished room to retry.');
+    });
+  }, [code, room]);
 
   // Settle entry payout to winner(s)' main wallet and record match outcome when match finishes
   useEffect(() => {
@@ -2341,10 +2349,7 @@ export function OnlineLudo({
           (() => {
             const seat = seats.find((s) => s.color === inspectedSeatColor);
             if (!seat) return null;
-            const stats =
-              seat.isHuman && playerStats ? playerStats : { total: 0, win: 0, lose: 0 };
-            const winRate =
-              stats.total > 0 ? Math.round((stats.win / stats.total) * 100) : 0;
+            const inspectedUid = room?.players.find(p => p.color === seat.color)?.uid;
 
             return (
               <div
@@ -2403,45 +2408,7 @@ export function OnlineLudo({
                     </div>
                   </div>
 
-                  <div className="mt-3.5 grid grid-cols-3 gap-2">
-                    <div className="rounded-xl bg-black/35 border border-indigo-300/30 py-2.5 px-2 text-center">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-sky-200">
-                        Total
-                      </div>
-                      <div className="mt-0.5 text-xl font-black text-white tabular-nums">
-                        {stats.total}
-                      </div>
-                    </div>
-                    <div className="rounded-xl bg-emerald-950/75 border border-emerald-400/50 py-2.5 px-2 text-center">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                        Win
-                      </div>
-                      <div className="mt-0.5 text-xl font-black text-lime-300 tabular-nums">
-                        {stats.win}
-                      </div>
-                    </div>
-                    <div className="rounded-xl bg-rose-950/70 border border-rose-400/45 py-2.5 px-2 text-center">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300">
-                        Lose
-                      </div>
-                      <div className="mt-0.5 text-xl font-black text-rose-300 tabular-nums">
-                        {stats.lose}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 rounded-xl bg-black/30 border border-indigo-400/20 p-2.5">
-                    <div className="flex items-center justify-between text-[11px] font-bold mb-1">
-                      <span className="text-indigo-200">Win Rate</span>
-                      <span className="text-amber-300 tabular-nums">{winRate}%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-indigo-950 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all"
-                        style={{ width: `${winRate}%` }}
-                      />
-                    </div>
-                  </div>
+                  <LudoStatsPanel uid={inspectedUid} />
                 </div>
               </div>
             );

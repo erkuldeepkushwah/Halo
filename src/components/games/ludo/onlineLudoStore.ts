@@ -4,6 +4,7 @@ import { randomInt } from './matchDice.js';
 import type { LudoColor } from './ludoTypes';
 import type { MagicBarrier, MagicInventory, MagicPickup } from './magicLudo';
 import { playerAt, initialState, updateGame } from './onlineLudoEngine.js';
+import { saveOnlineMatchStats } from './ludoStatsStore';
 
 export type Mode = '1v1' | '2v2' | '4p-1w' | '4p-2w' | '4p-3w';
 export type Variant = 'classic' | 'magic';
@@ -176,6 +177,14 @@ export async function callRoom(data: Record<string, unknown>): Promise<{
   }, { applyLocally: false });
   if (problem) throw Error(problem);
   if (!result.committed && action !== 'join') throw Error('Room changed. Try again.');
+  const finalRoom = result.snapshot.val() as Room | null;
+  if (result.committed && finalRoom?.status === 'finished') {
+    // All players are recorded by the client that commits the final move,
+    // even when the other participants have already left.
+    void saveOnlineMatchStats(code as string, finalRoom).catch(() => {
+      console.warn('Unable to sync finished Ludo match stats.');
+    });
+  }
   return {
     data: {
       code,
