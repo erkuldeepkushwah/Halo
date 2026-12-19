@@ -551,7 +551,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
           }, 600);
         }
         if (playerPayout > 0) {
-          soundFX.playWin();
+          soundFX.playHaloEffect('winner');
           onAdjustRef.current(
             playerPayout,
             `Cricket Battle (${winTeam.shortName} x${winTeam.multiplier})`,
@@ -721,6 +721,10 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
     return () => window.clearInterval(iv);
   }, [phase, runRouletteSpin]);
 
+  useEffect(() => {
+    if (phase === 'betting' && timer > 0 && timer <= 5) soundFX.playHaloEffect('countdown');
+  }, [phase, timer]);
+
   const placeTeamBet = (teamId: CricketTeamId) => {
     if (phase !== 'betting') {
       flashDrawingNotice('The game is drawing a lottery, waiting for the next round!');
@@ -771,7 +775,7 @@ export const CricketBattleRoom: React.FC<CricketBattleRoomProps> = ({
       return;
     }
 
-    soundFX.playCoin();
+    soundFX.playHaloEffect('chip');
     onAdjustBalance(-needed, 'Cricket Battle Rebet', needed);
     setMyBets((prev) => {
       const next = { ...prev };

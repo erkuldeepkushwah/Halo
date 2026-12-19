@@ -6,6 +6,17 @@ class SoundManager {
   private landingSource?: AudioBufferSourceNode;
   private turnSource?: AudioBufferSourceNode;
   private soundEnabled = true;
+  private background: HTMLAudioElement | null = null;
+  private backgroundTrack: 'lobby' | 'car-race' | 'cricket' | null = null;
+  private effects = new Set<HTMLAudioElement>();
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerdown', () => {
+        if (this.soundEnabled && this.background?.paused) void this.background.play().catch(() => {});
+      });
+    }
+  }
 
   public get enabled() {
     return this.soundEnabled;
@@ -13,7 +24,36 @@ class SoundManager {
 
   public set enabled(value: boolean) {
     this.soundEnabled = value;
-    if (!value) this.stopLudoTurn();
+    if (!value) {
+      this.stopLudoTurn();
+      this.background?.pause();
+      for (const effect of this.effects) { effect.pause(); effect.currentTime = 0; }
+      this.effects.clear();
+    } else if (this.background) {
+      void this.background.play().catch(() => {});
+    }
+  }
+
+  public setBackground(track: 'lobby' | 'car-race' | 'cricket' | null) {
+    if (this.backgroundTrack === track) return;
+    this.background?.pause();
+    this.background = null;
+    this.backgroundTrack = track;
+    if (!track || typeof Audio === 'undefined') return;
+    const audio = new Audio(`/assets/halo-audio/${track}.mp3`);
+    audio.loop = true;
+    audio.volume = 0.24;
+    this.background = audio;
+    if (this.enabled) void audio.play().catch(() => {});
+  }
+
+  public playHaloEffect(effect: 'countdown' | 'chip' | 'winner') {
+    if (!this.enabled || typeof Audio === 'undefined') return;
+    const audio = new Audio(`/assets/halo-audio/${effect}.mp3`);
+    audio.volume = effect === 'winner' ? 0.65 : 0.45;
+    this.effects.add(audio);
+    audio.addEventListener('ended', () => this.effects.delete(audio), { once: true });
+    void audio.play().catch(() => this.effects.delete(audio));
   }
 
   public preloadLudoSounds() {

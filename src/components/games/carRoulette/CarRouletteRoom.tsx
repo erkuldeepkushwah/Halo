@@ -549,7 +549,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
           }, 600);
         }
         if (playerPayout > 0) {
-          soundFX.playWin();
+          soundFX.playHaloEffect('winner');
           onAdjustRef.current(
             playerPayout,
             `Car Roulette (${winDef.name} x${winDef.multiplier})`,
@@ -718,6 +718,10 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
     return () => window.clearInterval(iv);
   }, [phase, runCarSpin]);
 
+  useEffect(() => {
+    if (phase === 'betting' && timer > 0 && timer <= 5) soundFX.playHaloEffect('countdown');
+  }, [phase, timer]);
+
   const placeCarBet = (brandId: CarBrandId) => {
     if (phase !== 'betting') {
       flashDrawing('The game is drawing a lottery, waiting for the next round!');
@@ -764,7 +768,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
       onOpenLobbyModal('add_cash');
       return;
     }
-    soundFX.playCoin();
+    soundFX.playHaloEffect('chip');
     onAdjustBalance(-needed, 'Car Roulette Repeat', needed);
     setMyBets((prev) => {
       const next = { ...prev };

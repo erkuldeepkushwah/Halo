@@ -288,6 +288,16 @@ function Lobby({ user, guest, changeGuest, pendingMode, onAuthPending }: {
   }, [player.soundEnabled]);
 
   useEffect(() => {
+    const track = !user && !guest ? null
+      : !activeGame || gameMinimized ? 'lobby'
+      : activeGame.id === 'car-roulette' ? 'car-race'
+      : activeGame.id === 'cricket-battle' ? 'cricket'
+      : null;
+    soundFX.setBackground(track);
+    return () => soundFX.setBackground(null);
+  }, [user, guest, activeGame?.id, gameMinimized]);
+
+  useEffect(() => {
     if (!user && !guest) return;
     try {
       localStorage.setItem(EVENT_STORAGE_KEY, JSON.stringify(eventState));
