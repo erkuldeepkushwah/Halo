@@ -362,7 +362,7 @@ export const EventRankingModal: React.FC<{
                 {/* Name + Total Bet */}
                 <div className="flex-1 min-w-0 leading-tight">
                   <div className="text-[12.5px] font-bold text-[#e3a384] truncate">
-                    {row.isSelf ? `${row.name} (You)` : row.isBot ? `${row.name} · Bot` : row.name}
+                    {row.isSelf ? `${row.name} (You)` : row.name}
                   </div>
                   <div className="text-[12.5px] font-extrabold text-[#d49679] tabular-nums mt-0.5">
                     {row.totalBet}

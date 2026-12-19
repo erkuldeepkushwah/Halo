@@ -1110,7 +1110,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                     badgeBg: seat.badgeBg,
                   });
                 }}
-                aria-label={`View ${seat.name} · Bot profile`}
+                aria-label={`View ${seat.name} profile`}
                 data-testid={`car-seat-${seat.id}`}
                 className={`relative ${seatWin ? 'z-[36]' : 'z-20'} flex flex-col items-center w-full active:scale-92 transition cursor-pointer`}
               >
@@ -1142,7 +1142,7 @@ export const CarRouletteRoom: React.FC<CarRouletteRoomProps> = ({
                   }`}
                 />
                 <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px] shadow">
-                  Bot · {seat.name}
+                  {seat.name}
                 </span>
               </button>
             );

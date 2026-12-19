@@ -11,7 +11,7 @@ export function BotProfileModal({ profile, mode, score, onClose }: {
   const stats = getBotStats(profile, mode);
   return (
     <div className="absolute inset-0 z-[60] bg-black/75 flex items-center justify-center p-4" onClick={onClose}>
-      <div role="dialog" aria-label={profile.name + ' bot profile'} className="w-full max-w-[336px] rounded-2xl bg-gradient-to-b from-[#1e2d8f] via-[#15206b] to-[#0b1240] border-2 border-sky-400/70 p-4 text-white shadow-xl" onClick={event => event.stopPropagation()}>
+      <div role="dialog" aria-label={profile.name + ' profile'} className="w-full max-w-[336px] rounded-2xl bg-gradient-to-b from-[#1e2d8f] via-[#15206b] to-[#0b1240] border-2 border-sky-400/70 p-4 text-white shadow-xl" onClick={event => event.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
           <span className="text-xs font-black uppercase tracking-wider text-sky-200">Player Profile</span>
           <button type="button" className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center" aria-label="Close profile" onClick={onClose}><X className="w-5 h-5" /></button>
@@ -20,7 +20,6 @@ export function BotProfileModal({ profile, mode, score, onClose }: {
           <img src={profile.avatarUrl} alt={profile.name} className="w-16 h-16 rounded-full object-cover border-2 border-amber-300" />
           <div className="min-w-0 flex-1">
             <div className="font-black text-lg truncate">{profile.name}</div>
-            <div className="text-xs text-sky-200">Bot · simulated profile</div>
             <div className="mt-1 text-xs font-bold text-amber-300">VIP {profile.vipLevel} · Score {score}</div>
           </div>
         </div>

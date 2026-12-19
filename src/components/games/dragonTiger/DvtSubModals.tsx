@@ -1032,7 +1032,7 @@ export const PlayersListModal: React.FC<{
 
               {/* Name */}
               <div className="flex-1 min-w-0 text-center text-[15px] font-bold text-[#f7d8b5] truncate">
-                {p.isBot ? 'Bot · ' : p.id === 'self' ? 'You · ' : ''}{p.name}
+                {p.id === 'self' ? 'You · ' : ''}{p.name}
               </div>
 
               {/* Gold Balance + Last Win */}
@@ -1120,7 +1120,7 @@ export const PlayerInfoModal: React.FC<{
             </div>
 
             <div className="min-w-0">
-              <div className="text-[15px] font-extrabold text-white truncate">{target.name}{target.isBot ? ' · Bot' : target.id === 'self' ? ' · You' : ''}</div>
+              <div className="text-[15px] font-extrabold text-white truncate">{target.name}{target.id === 'self' ? ' · You' : ''}</div>
               <div className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-slate-400">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span className="truncate">{target.region}</span>

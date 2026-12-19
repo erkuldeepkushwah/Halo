@@ -369,7 +369,6 @@ export const MatchResultScreen: React.FC<MatchResultScreenProps> = ({
                   >
                     {isHuman ? 'You' : entry.name}
                   </div>
-                  {entry.isBot && <div className="text-[10px] font-semibold text-sky-200">Bot</div>}
                   {entry.hasLeft && (
                     <div className="text-[10.5px] font-semibold text-rose-200/90 leading-tight mt-0.5">
                       Left match

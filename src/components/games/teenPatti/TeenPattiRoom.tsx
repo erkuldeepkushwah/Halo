@@ -1268,7 +1268,7 @@ export const TeenPattiRoom: React.FC<TeenPattiRoomProps> = ({
                     )}
                   </div>
                   <span className="mt-0.5 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[8.5px] font-bold text-white/95 leading-tight">
-                    {seat.name} · Bot
+                    {seat.name}
                   </span>
                   {isWinner && (
                     <span className="absolute -top-5 text-[15px] font-black text-amber-300 drop-shadow-[0_2px_2px_#000] whitespace-nowrap">

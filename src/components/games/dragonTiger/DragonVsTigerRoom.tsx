@@ -1749,7 +1749,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                   badgeBg: seat.badgeBg,
                 });
               }}
-              aria-label={`View ${seat.name} · Bot profile`}
+              aria-label={`View ${seat.name} profile`}
               className={`absolute ${seatWin ? 'z-[36]' : 'z-20'} ${
                 isLeft ? 'left-[0.5%]' : 'right-[0.5%]'
               } ${topPos} flex flex-col items-center w-[56px] active:scale-92 transition cursor-pointer`}
@@ -1782,7 +1782,7 @@ export const DragonVsTigerRoom: React.FC<DragonVsTigerRoomProps> = ({
                 }`}
               />
               <span className="-mt-1 px-1 py-[0.5px] rounded-full bg-black/80 text-[8.5px] font-bold text-[#ffdc9c] truncate max-w-[56px] shadow">
-                Bot · {seat.name}
+                {seat.name}
               </span>
             </button>
           );

@@ -1152,7 +1152,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
                     badgeBg: seat.badgeBg,
                   });
                 }}
-                aria-label={`View ${seat.name} · Bot`}
+                aria-label={`View ${seat.name}`}
                 className="absolute z-20 flex flex-col items-center w-[54px] cursor-pointer active:scale-95 transition"
                 style={{
                   top: topPct,
@@ -1189,7 +1189,7 @@ export const AndarBaharRoom: React.FC<AndarBaharRoomProps> = ({
                   />
                 </div>
                 <span className="mt-[-4px] px-1.5 py-0.5 rounded bg-black/80 text-[8.5px] font-bold text-white truncate max-w-[58px]">
-                  Bot · {seat.name}
+                  {seat.name}
                 </span>
               </button>
             );

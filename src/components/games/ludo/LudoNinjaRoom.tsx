@@ -1598,7 +1598,7 @@ export const LudoNinjaRoom: React.FC<LudoNinjaRoomProps> = ({
                   <b>{found ? (s.isHuman ? 'You' : s.name) : 'Searching...'}</b>
                   <span>
                     {found && <Check strokeWidth={3} />}
-                    {found ? (s.isHuman ? 'Joined' : 'Bot') : 'Finding...'}
+                    {found ? 'Joined' : 'Finding...'}
                   </span>
                 </div>
               );

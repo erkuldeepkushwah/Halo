@@ -947,7 +947,7 @@ export const CrashRoom: React.FC<CrashRoomProps> = ({
                         row.isUser ? 'text-amber-300 font-bold' : 'text-slate-400'
                       }`}
                     >
-                      {row.isUser ? 'You · ' : 'Bot · '}{row.name}
+                      {row.isUser ? 'You · ' : ''}{row.name}
                     </span>
                   </div>
 

@@ -707,7 +707,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                         alt=""
                         className="w-7 h-7 rounded-full object-contain shrink-0"
                       />
-                      <span className="truncate font-semibold text-slate-800">{rec.user}{rec.isBot ? ' · Bot' : ' · You'}</span>
+                      <span className="truncate font-semibold text-slate-800">{rec.user}{rec.isBot ? '' : ' · You'}</span>
                     </div>
                     <span className="text-center font-bold text-slate-800 tabular-nums">{rec.pass}</span>
                     <span className="text-right font-bold text-slate-900 tabular-nums">
@@ -803,7 +803,7 @@ export const MineSweeperRoom: React.FC<MineSweeperRoomProps> = ({
                     className="flex items-center justify-between py-2 text-xs text-slate-800"
                   >
                     <span className="text-slate-500 tabular-nums">{rec.time}</span>
-                    <span className="font-bold">{rec.user}{rec.isBot ? ' · Bot' : ' · You'}</span>
+                    <span className="font-bold">{rec.user}{rec.isBot ? '' : ' · You'}</span>
                     <span className="font-black text-emerald-700 tabular-nums">
                       {rec.pass} Open · ₹{rec.bonus.toFixed(2)}
                     </span>

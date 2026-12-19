@@ -379,7 +379,7 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
                   )}
                   <img src={s.sprite} alt={s.name} className="w-12 h-12 rounded-full object-cover drop-shadow" />
                   <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[7.5px] font-bold text-[#ffdc9c]">
-                    {s.name} · Bot
+                    {s.name}
                   </span>
                 </button>
               )
@@ -415,7 +415,7 @@ export const GaneshaGoldRoom: React.FC<GaneshaGoldRoomProps> = ({
                   </span>
                 )}
                 <span className="-mt-1 px-1.5 py-[0.5px] rounded-full bg-black/75 text-[7.5px] font-bold text-[#ffdc9c]">
-                  {s.name} · Bot
+                  {s.name}
                 </span>
               </button>
             ))}
