@@ -1,6 +1,6 @@
 import { accountKey } from '../../firebase';
 import React, { useEffect, useState } from 'react';
-import { onValue, ref, runTransaction, serverTimestamp } from 'firebase/database';
+import { onValue, ref, remove, runTransaction, serverTimestamp } from 'firebase/database';
 import { auth, db } from '../../firebase';
 import { HelpCircle, Share2, X } from 'lucide-react';
 import { PlayerState } from '../../types/app';
@@ -91,10 +91,18 @@ export const EventRankingModal: React.FC<{
     if (!roundId) return;
     return onValue(
       ref(db, `tigerKingEventClaims/${roundId}/${uid}`),
-      snapshot => setClaimStatus(snapshot.exists() ? 'submitted' : 'available'),
+      snapshot => {
+        const submitted = snapshot.exists();
+        setClaimStatus(submitted ? 'submitted' : 'available');
+        if (submitted && roundId !== tigerKing.roundId) {
+          void remove(ref(db, `tigerKingPlayerEvents/${uid}/${roundId}`))
+            .then(() => setSelectedRound('current'))
+            .catch(() => undefined);
+        }
+      },
       () => setClaimStatus('error')
     );
-  }, [isTigerKing, roundId, uid]);
+  }, [isTigerKing, roundId, tigerKing.roundId, uid]);
 
   useEffect(() => {
     if (isTigerKing) return;
@@ -112,10 +120,8 @@ export const EventRankingModal: React.FC<{
   const selfRankBonus = tigerKingPrize(selfRank, self);
   const roundEnded = !!event && serverNow >= event.timer.endAt;
   const remaining = event && serverNow > 0 ? Math.max(0, Math.ceil((event.timer.endAt - serverNow) / 1000)) : 0;
-  const pastRounds = [...new Set([
-    ...(tigerKing.previousRoundId ? [tigerKing.previousRoundId] : []),
-    ...tigerKing.history,
-  ])].filter(id => !!tigerKing.roundId && Number(id) < Number(tigerKing.roundId))
+  const pastRounds = [...new Set(tigerKing.history)]
+    .filter(id => !!tigerKing.roundId && Number(id) < Number(tigerKing.roundId))
     .sort((a, b) => Number(b) - Number(a));
   const handleTigerKingClaim = async () => {
     if (!uid || !event || !roundEnded || !self || selfRankBonus <= 0 || claimBusy) return;
@@ -139,6 +145,8 @@ export const EventRankingModal: React.FC<{
       setClaimMessage(result.committed
         ? `₹${selfRankBonus.toLocaleString('en-IN')} claim saved for review.`
         : 'A claim has already been submitted for this event.');
+      await remove(ref(db, `tigerKingPlayerEvents/${uid}/${event.id}`)).catch(() => undefined);
+      setSelectedRound('current');
     } catch {
       setClaimStatus('error');
       setClaimMessage('Claim could not be saved. Please try again.');

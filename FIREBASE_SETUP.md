@@ -35,13 +35,13 @@ The previous deployed Halo rules already allow owner-written extra playerState f
 
 ## Tiger King ranking
 
-The lobby opens the Tiger King ranking once on entry. Close it with the X or tap outside; reopen it from Get ₹10,000. Each event lasts 24 hours and uses a shared, immutable server-time window. The current ranking automatically changes to the next event when its timer expires. Completed results stay available in the event selector.
+The lobby opens the Tiger King ranking once on entry. Close it with the X or tap outside; reopen it from Get ₹10,000. Each event lasts 24 hours and uses a shared, immutable server-time window. The current ranking automatically changes to the next event when its timer expires. A completed result stays in the player's event selector only until its claim is submitted, then the UI returns to the current ranking.
 
 Merge the updated `tigerKingEntries` and `tigerKingClaims` branches (legacy read-only), plus the new `tigerKingEvents`, `tigerKingPlayerEvents` and `tigerKingEventClaims` branches in `database.rules.json` with your existing deployed rules. Do not erase other apps' rules or existing legacy results.
 
 - `tigerKingEvents/{eventId}/timer`: immutable event start and end timestamps.
 - `tigerKingEvents/{eventId}/entries/{uid}`: completed Dragon VS Tiger round totals, including stake, winnings and profile fields. Entries stop accepting writes once the timer expires.
-- `tigerKingPlayerEvents/{uid}/{eventId}`: player's event history for selecting completed results.
+- `tigerKingPlayerEvents/{uid}/{eventId}`: player's unclaimed completed results. The marker is removed after that event's claim is stored.
 - `tigerKingEventClaims/{eventId}/{uid}`: one claim per eligible signed-in account after the server-side event deadline, including rank, prize, totals, name and claim status.
 
 The ranking sorts stored total winnings descending and uses the UID for ties. Rank 1 with positive winnings can request ₹10,000; participating players ranked 2 or lower can request ₹30. A claim is recorded as pending review, not a wallet credit. The demo client reports its game results; RTDB can enforce the event deadline and a single claim but cannot establish the true rank of client-reported results. Review the stored ranking before approving a claim. A trusted server must settle and verify results for real payouts.

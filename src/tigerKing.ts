@@ -102,8 +102,7 @@ export function useTigerKing(uid: string | undefined, player: PlayerState, ready
     }
   }, [uid, ready, player.playerName, player.vipLevel, player.avatarUrl]);
 
-  const previousRoundId = roundId ? String(Number(roundId) - ROUND_DURATION) : null;
-  return { roundId, previousRoundId, serverOffset, history, error, recordRound };
+  return { roundId, serverOffset, history, error, recordRound };
 }
 
 export function useTigerKingEvent(uid: string | undefined, roundId: string | null) {

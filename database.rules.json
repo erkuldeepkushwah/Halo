@@ -466,7 +466,7 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
         "$event": {
-          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child($uid).child('welcomeBonusClaimed').val() === true && root.child('tigerKingEvents').child($event).child('entries').child($uid).exists() && newData.val() === true",
+          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child($uid).child('welcomeBonusClaimed').val() === true && ((root.child('tigerKingEvents').child($event).child('entries').child($uid).exists() && newData.val() === true) || (!newData.exists() && data.val() === true && root.child('tigerKingEventClaims').child($event).child($uid).exists()))",
           ".validate": "newData.val() === true"
         }
       }
