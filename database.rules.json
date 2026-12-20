@@ -410,7 +410,7 @@
         ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password'",
         "timer": {
           ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('haloPlayers').child(auth.uid).child('welcomeBonusClaimed').val() === true && $event.matches(/^[0-9]{13}$/) && !data.exists() && newData.exists()",
-          ".validate": "newData.hasChildren(['startAt','endAt']) && newData.child('startAt').isNumber() && newData.child('startAt').val() % 18000000 === 0 && newData.child('startAt').val() <= now && newData.child('endAt').isNumber() && newData.child('endAt').val() === newData.child('startAt').val() + 18000000 && now < newData.child('endAt').val()",
+          ".validate": "newData.hasChildren(['startAt','endAt']) && newData.child('startAt').isNumber() && newData.child('startAt').val() % 86400000 === 0 && newData.child('startAt').val() <= now && newData.child('endAt').isNumber() && newData.child('endAt').val() === newData.child('startAt').val() + 86400000 && now < newData.child('endAt').val()",
           "startAt": {
             ".validate": "newData.isNumber()"
           },

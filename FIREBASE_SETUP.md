@@ -35,7 +35,7 @@ The previous deployed Halo rules already allow owner-written extra playerState f
 
 ## Tiger King ranking
 
-The lobby opens the Tiger King ranking once on entry. Close it with the X or tap outside; reopen it from Get ₹10,000. Each event lasts five hours and uses a shared, immutable server-time window. The current ranking automatically changes to the next event when its timer expires. Completed results stay available in the event selector.
+The lobby opens the Tiger King ranking once on entry. Close it with the X or tap outside; reopen it from Get ₹10,000. Each event lasts 24 hours and uses a shared, immutable server-time window. The current ranking automatically changes to the next event when its timer expires. Completed results stay available in the event selector.
 
 Merge the updated `tigerKingEntries` and `tigerKingClaims` branches (legacy read-only), plus the new `tigerKingEvents`, `tigerKingPlayerEvents` and `tigerKingEventClaims` branches in `database.rules.json` with your existing deployed rules. Do not erase other apps' rules or existing legacy results.
 

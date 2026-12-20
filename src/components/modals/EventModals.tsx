@@ -295,7 +295,7 @@ export const EventRankingModal: React.FC<{
                 <>
                   <p>1. The top winner can claim <strong>₹10,000</strong>. Rank #2 and below can claim <strong>₹30</strong> if they completed a Dragon VS Tiger round.</p>
                   <p>2. Claims open only after the event ends. Each event allows one claim per player.</p>
-                  <p>3. The next ranking starts automatically when the five-hour countdown ends.</p>
+                  <p>3. The next ranking starts automatically when the 24-hour countdown ends.</p>
                 </>
               ) : <>
               <p>Local demo profiles only. This preview is not a verified prize ranking.</p>

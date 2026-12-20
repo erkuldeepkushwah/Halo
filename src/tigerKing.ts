@@ -3,7 +3,7 @@ import { onValue, ref, runTransaction, serverTimestamp, set } from 'firebase/dat
 import { db } from './firebase';
 import type { PlayerState, TigerKingEntry } from './types/app';
 
-const ROUND_DURATION = 5 * 60 * 60 * 1000;
+const ROUND_DURATION = 24 * 60 * 60 * 1000;
 
 interface TigerKingTimer {
   startAt: number;
